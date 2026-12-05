@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAP et Carnet IA · Télécharger et payer</title>
+<style>
+:root{--bleu:#1A237E;--violet:#6A1B9A;--vert:#2E7D32;--orange:#E65100;--rouge:#B71C1C;--fond:#F4F5F9;--gris:#666}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:#111;font:16px/1.5 system-ui,-apple-system,Roboto,Arial,sans-serif}
+header{background:var(--bleu);color:#fff;padding:22px 16px 18px;text-align:center}
+header h1{margin:0;font-size:24px}header p{margin:4px 0 0;opacity:.85;font-size:14px}
+main{max-width:640px;margin:0 auto;padding:16px}
+section{background:#fff;border-radius:16px;padding:16px;margin-bottom:14px}
+h2{margin:0 0 10px;font-size:18px;color:var(--bleu)}
+.n{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--bleu);color:#fff;align-items:center;justify-content:center;font-size:14px;margin-right:6px}
+.choix{display:flex;gap:8px;flex-wrap:wrap}
+.choix button{flex:1;min-width:130px;border:2px solid var(--bleu);background:#fff;color:var(--bleu);border-radius:12px;padding:12px;font-size:16px;font-weight:bold}
+.choix button.on{background:var(--bleu);color:#fff}
+label.l{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid #ddd;border-radius:12px;margin:6px 0;cursor:pointer}
+label.l input{margin-top:4px;transform:scale(1.25)}
+label.l b{color:var(--bleu)}label.l small{display:block;color:var(--gris)}
+.prix{margin-left:auto;font-weight:bold;white-space:nowrap;color:var(--violet)}
+details{border:1px solid #ddd;border-radius:12px;margin:6px 0;padding:6px 10px}
+summary{font-weight:bold;color:var(--bleu);cursor:pointer;padding:4px 0}
+.total{font-size:22px;font-weight:bold;color:var(--vert)}
+.note{font-size:13px;color:var(--gris)}
+.num{background:#FFF8E1;border-radius:12px;padding:10px;margin:6px 0;font-size:16px}
+.num b{font-size:19px;letter-spacing:.5px}
+input[type=text],input[type=tel],select{width:100%;font-size:16px;padding:12px;border:1px solid #bbb;border-radius:10px;margin:4px 0 10px}
+.envoyer{width:100%;border:0;border-radius:14px;background:var(--vert);color:#fff;font-size:18px;font-weight:bold;padding:15px}
+.envoyer:disabled{opacity:.5}
+.err{color:var(--rouge);font-weight:bold}
+#etat{text-align:center}#etat .gros{font-size:44px}
+.telecharger{display:block;text-align:center;text-decoration:none;border-radius:14px;background:var(--bleu);color:#fff;font-size:18px;font-weight:bold;padding:14px;margin:8px 0 4px}
+.telecharger.carnet{background:var(--violet)}
+.bientot{display:block;text-align:center;border-radius:14px;background:#E0E0E0;color:#555;font-weight:bold;padding:14px;margin:8px 0 4px}
+ol.etapes{margin:6px 0 0;padding-left:22px;font-size:14px;color:#333}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Wahab Couture · TAP et Carnet IA</h1>
+  <p>Télécharger l'application, puis payer l'abonnement</p>
+</header>
+<main>
+
+<section id="telechargement">
+  <h2>📥 D'abord : télécharger l'application</h2>
+  <div>
+    <a id="lienCarnet" class="telecharger carnet" href="#" hidden>📒 Télécharger Carnet IA</a>
+    <span id="bientotCarnet" class="bientot">📒 Carnet IA : lien bientôt disponible</span>
+    <div class="note" id="versionCarnet"></div>
+  </div>
+  <div style="margin-top:10px">
+    <a id="lienTap" class="telecharger" href="#" hidden>✂ Télécharger TAP</a>
+    <span id="bientotTap" class="bientot">✂ TAP : lien bientôt disponible</span>
+    <div class="note" id="versionTap"></div>
+  </div>
+  <p class="note" style="margin-top:12px"><b>Pour installer :</b></p>
+  <ol class="etapes">
+    <li>Touchez le bouton, puis téléchargez le fichier (.apk).</li>
+    <li>Ouvrez le fichier. Si le téléphone le demande, autorisez « Installer des applications inconnues » pour votre navigateur ou « Mes fichiers ».</li>
+    <li>Touchez « Installer », puis ouvrez l'application et créez votre compte (essai gratuit de 14 jours pour Carnet IA).</li>
+  </ol>
+  <p class="note">Vous avez déjà l'application par Google Play ? Désinstallez-la d'abord. Pour Carnet IA, vos données reviennent quand vous vous reconnectez à votre compte.</p>
+</section>
+
+<h2 style="text-align:center;margin:18px 0 10px">💳 Ensuite : payer votre abonnement</h2>
+
+<section id="etape1">
+  <h2><span class="n">1</span>Pour quelle application ?</h2>
+  <div class="choix">
+    <button id="bTap" class="on" type="button">✂ TAP</button>
+    <button id="bCarnet" type="button">📒 Carnet IA</button>
+  </div>
+</section>
+
+<section id="etape2">
+  <h2><span class="n">2</span>Que voulez-vous ?</h2>
+  <div id="offres"></div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>Total à payer</h2>
+  <div class="total" id="total">0 F</div>
+  <div class="note" id="detail"></div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>Payez à ce numéro</h2>
+  <div id="numeros"></div>
+  <p class="note">Envoyez <b>exactement</b> le total. Gardez le SMS de confirmation : vous aurez besoin de sa <b>référence</b> (ID de transaction).</p>
+</section>
+
+<section id="formulaire">
+  <h2><span class="n">5</span>Après avoir payé</h2>
+  <label class="note" for="identifiant">Le numéro (ou l'e-mail) de votre compte TAP / Carnet IA</label>
+  <input id="identifiant" type="text" placeholder="ex. 76 00 00 00" autocomplete="off">
+  <label class="note" for="telephone">Le numéro qui a payé (si différent)</label>
+  <input id="telephone" type="tel" placeholder="ex. 76 00 00 00">
+  <label class="note" for="operateur">Payé avec</label>
+  <select id="operateur"></select>
+  <label class="note" for="reference">La référence du paiement (ID de transaction, dans votre SMS)</label>
+  <input id="reference" type="text" placeholder="ex. CI241204.1530.A12345" autocomplete="off">
+  <p class="err" id="erreur" hidden></p>
+  <button class="envoyer" id="envoyer" type="button">✔ J'ai payé, débloquer</button>
+  <p class="note">Le déblocage est automatique : quelques minutes après votre paiement, ouvrez l'application.</p>
+</section>
+
+<section id="etat" hidden>
+  <div class="gros" id="etatIcone">⏳</div>
+  <h2 id="etatTitre">Vérification du paiement…</h2>
+  <p id="etatTexte" class="note"></p>
+  <div id="complement" hidden style="text-align:left">
+    <p class="note"><b>Depuis le même téléphone</b> : envoyez simplement le reste, le déblocage sera automatique.<br>
+    <b>Depuis un autre numéro</b> : après avoir payé, tapez ici la référence de ce 2e paiement.</p>
+    <input id="refComplement" type="text" placeholder="Référence du 2e paiement" autocomplete="off">
+    <button class="envoyer" id="envoyerComplement" type="button">✔ J'ai envoyé le reste</button>
+  </div>
+  <button class="envoyer" id="corriger" type="button" style="background:var(--orange);margin-bottom:8px" hidden>✏ Corriger et renvoyer</button>
+  <button class="envoyer" id="nouveau" type="button" style="background:var(--bleu)">Faire un autre paiement</button>
+</section>
+
+<p class="note" style="text-align:center">Une question ? WhatsApp : <b id="whatsapp"></b></p>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+{
+// =====================================================================
+// A REMPLIR PAR WAHAB COUTURE
+// =====================================================================
+// 1. Firebase → projet Carnet IA → Paramètres du projet → Vos applications → Web (</>) :
+//    copiez ici l'objet firebaseConfig.
+const firebaseConfig = {
+  apiKey: "AIzaSyBGejuMzJy5FYBUzU6P_c4QDaf_IaE8xhQ",
+  authDomain: "carnet-ia.firebaseapp.com",
+  projectId: "carnet-ia",
+  storageBucket: "carnet-ia.firebasestorage.app",
+  messagingSenderId: "347125848414",
+  appId: "1:347125848414:web:74a5dca885f75b2c6a57cf"
+};
+// 2. Vos numéros qui reçoivent l'argent (laissez "" pour cacher un opérateur).
+const NUMEROS = {
+  "Orange": 76 77 32 74
+  "Moov":   63 98 43 59
+  "Wave":   76 77 32 74
+};
+const NOM_BENEFICIAIRE = "Wahab Couture";
+const WHATSAPP = "60 67 44 55";
+
+// =====================================================================
+// LES PRIX — les mêmes que dans le Vérificateur (Catalogue.kt)
+// =====================================================================
+const TAP_ABONNEMENT = 3000, TAP_PREMIUM = 8000;
+const PRIX_MODELE = 1000, PRIX_MODELE_VESTE = 1000, PART_PREMIUM = 0.60;
+const REMISE_5_A_10 = 0.90, REMISE_PLUS_DE_10 = 0.75;
+const FORMULES_CARNET = [
+  {id:"mensuel", nom:"Carnet IA · 1 mois", prix:1500},
+  {id:"6mois",   nom:"Carnet IA · 6 mois", prix:7500},
+  {id:"annuel",  nom:"Carnet IA · 1 an",   prix:13500}
+];
+const GROUPES_CARNET = [
+  ["pantalon","Pantalon",2000],["chemise","Chemise",2000],["tunique","Tunique",2000],["gilet","Gilet",2000],
+  ["veste","Veste",3000],["robe","Robe",2000],["jupe","Jupe",2000],["haut","Haut femme",2000]
+];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const francs = v => Math.round(v).toLocaleString("fr-FR").replace(/ | /g," ") + " F";
+const arrondi = v => Math.round(v / 50) * 50;
+const prixModele = cle => (cle.split("|")[1] === "Veste" ? PRIX_MODELE_VESTE : PRIX_MODELE);
+
+let app = "tap";
+let modeles = [];        // cles « Femme|Robe|Robe évasée » qui ont des vidéos
+let db = null;
+let demandeId = null;
+let ecoute = null;
+
+function prixModeles(cles){
+  const base = cles.reduce((s,c) => s + prixModele(c), 0);
+  const part = cles.length > 10 ? REMISE_PLUS_DE_10 : (cles.length >= 5 ? REMISE_5_A_10 : 1);
+  return arrondi(base * part);
+}
+function prixPremiumVideos(){ return TAP_PREMIUM + arrondi(modeles.reduce((s,c) => s + prixModele(c), 0) * PART_PREMIUM); }
+
+function ligne(type, name, value, titre, sous, prix, coche){
+  return `<label class="l"><input type="${type}" name="${name}" value="${esc(value)}"${coche?" checked":""}>
+    <span><b>${esc(titre)}</b>${sous?`<small>${esc(sous)}</small>`:""}</span><span class="prix">${esc(prix)}</span></label>`;
+}
+
+function afficherOffres(){
+  let h = "";
+  if (app === "tap") {
+    h += ligne("radio","formule","","Rien (seulement des vidéos)","", "", true);
+    h += ligne("radio","formule","tap_abonnement","Abonnement TAP · 1 mois","25 patrons","3 000 F");
+    h += ligne("radio","formule","tap_premium","Premium · 1 mois","60 patrons, vidéos de traçage et 3D (sans les vidéos de montage)", francs(TAP_PREMIUM));
+    // « Premium + toutes les vidéos » = 8 000 F + 60 % du prix total des vidéos de montage : proposé seulement quand des vidéos existent
+    if (modeles.length) {
+      const totalVideos = modeles.reduce((s,c) => s + prixModele(c), 0);
+      h += ligne("radio","formule","tap_premium_videos","Premium + TOUTES les vidéos de montage",
+        `1 mois de Premium (${francs(TAP_PREMIUM)}) + 60 % du prix des ${modeles.length} vidéo(s) (${francs(arrondi(totalVideos * PART_PREMIUM))} au lieu de ${francs(totalVideos)}) ; vidéos gardées à vie`,
+        francs(prixPremiumVideos()));
+    } else {
+      h += `<p class="note" style="margin-top:12px"><b>Vidéos de montage : bientôt disponibles.</b> ${francs(PRIX_MODELE)} le modèle (veste comprise), 90 % à partir de 5 modèles, 75 % au-delà de 10. Avec Premium : ${francs(TAP_PREMIUM)} + 60 % du prix des vidéos.</p>`;
+    }
+    if (modeles.length) {
+      h += `<p class="note" style="margin-top:12px"><b>Ou choisissez des modèles de montage</b> (à vie) : ${francs(PRIX_MODELE)} le modèle, 90 % à partir de 5, 75 % au-delà de 10.</p>`;
+      const groupes = {};
+      modeles.forEach(c => { const p = c.split("|"); (groupes[p[0] + " · " + p[1]] ||= []).push(c); });
+      Object.keys(groupes).sort().forEach(g => {
+        h += `<details><summary>${esc(g)} (${groupes[g].length})</summary>` +
+          groupes[g].map(c => ligne("checkbox","modele",c,c.split("|")[2],"",francs(prixModele(c)))).join("") + `</details>`;
+      });
+    }
+  } else {
+    h += ligne("radio","formule","","Rien (seulement des formules vidéo)","", "", true);
+    FORMULES_CARNET.forEach(f => h += ligne("radio","formule","carnet_"+f.id,f.nom,"", francs(f.prix)));
+    h += `<p class="note" style="margin-top:12px"><b>Formules en vidéo</b> (à vie)</p>`;
+    GROUPES_CARNET.forEach(([id,nom,prix]) => h += ligne("checkbox","groupe","carnet_formule:"+id,nom,"",francs(prix)));
+  }
+  $("offres").innerHTML = h;
+  $("offres").querySelectorAll("input").forEach(i => i.addEventListener("change", calculer));
+  calculer();
+}
+
+function articles(){
+  const a = [];
+  const f = document.querySelector('input[name=formule]:checked');
+  if (f && f.value) a.push(f.value);
+  if (app === "tap") {
+    if (!(f && f.value === "tap_premium_videos"))
+      document.querySelectorAll('input[name=modele]:checked').forEach(i => a.push("tap_montage:" + i.value));
+  } else {
+    document.querySelectorAll('input[name=groupe]:checked').forEach(i => a.push(i.value));
+  }
+  return a;
+}
+
+function calculer(){
+  const a = articles();
+  let total = 0; const det = [];
+  a.forEach(x => {
+    if (x === "tap_abonnement") { total += TAP_ABONNEMENT; det.push("Abonnement TAP"); }
+    else if (x === "tap_premium") { total += TAP_PREMIUM; det.push("Premium"); }
+    else if (x === "tap_premium_videos") { total += prixPremiumVideos(); det.push("Premium + toutes les vidéos"); }
+    else if (x.startsWith("carnet_formule:")) { const g = GROUPES_CARNET.find(g => "carnet_formule:"+g[0] === x); if (g) { total += g[2]; det.push(g[1]); } }
+    else if (x.startsWith("carnet_")) { const f = FORMULES_CARNET.find(f => "carnet_"+f.id === x); if (f) { total += f.prix; det.push(f.nom); } }
+  });
+  const ms = a.filter(x => x.startsWith("tap_montage:")).map(x => x.slice(12));
+  if (ms.length) {
+    total += prixModeles(ms);
+    const base = ms.reduce((s,c) => s + prixModele(c), 0);
+    det.push(ms.length + " modèle(s) de montage" + (prixModeles(ms) < base ? ` (au lieu de ${francs(base)})` : ""));
+  }
+  $("total").textContent = francs(total);
+  $("detail").textContent = det.join(" + ");
+  return total;
+}
+
+function afficherNumeros(){
+  const ops = Object.keys(NUMEROS).filter(k => NUMEROS[k]);
+  $("numeros").innerHTML = ops.map(k => `<div class="num">${esc(k)} : <b>${esc(NUMEROS[k])}</b><br><span class="note">au nom de ${esc(NOM_BENEFICIAIRE)}</span></div>`).join("");
+  $("operateur").innerHTML = ops.map(k => `<option>${esc(k)}</option>`).join("");
+  $("whatsapp").textContent = WHATSAPP;
+}
+
+function erreur(t){ $("erreur").textContent = t; $("erreur").hidden = !t; }
+
+async function envoyer(){
+  erreur("");
+  const a = articles(); const total = calculer();
+  const identifiant = $("identifiant").value.trim();
+  const reference = $("reference").value.trim();
+  if (!a.length || total <= 0) return erreur("Choisissez ce que vous voulez (étape 2).");
+  if (identifiant.length < 4) return erreur("Écrivez le numéro ou l'e-mail de votre compte.");
+  if (reference.length < 5) return erreur("Écrivez la référence du paiement (dans votre SMS).");
+  if (!db) return erreur("Pas de connexion. Vérifiez internet et rechargez la page.");
+  $("envoyer").disabled = true;
+  try {
+    const doc = await db.collection("demandesPaiement").add({
+      app, identifiant: identifiant.slice(0,79), telephone: ($("telephone").value.trim() || identifiant).slice(0,40),
+      operateur: $("operateur").value || "", reference: reference.slice(0,59), articles: a, montant: Math.round(total),
+      date: firebase.firestore.FieldValue.serverTimestamp(), statut: "en_attente"
+    });
+    demandeId = doc.id;
+    try { localStorage.setItem("demandePaiement", demandeId); } catch(e) {}
+    suivre();
+  } catch (e) {
+    erreur("L'envoi n'a pas marché : " + (e.message || e) + ". Réessayez.");
+  }
+  $("envoyer").disabled = false;
+}
+
+function suivre(){
+  ["etape1","etape2","formulaire"].forEach(id => $(id).hidden = true);
+  $("etat").hidden = false;
+  if (ecoute) ecoute();
+  ecoute = db.collection("demandesPaiement").doc(demandeId).onSnapshot(s => {
+    const d = s.data() || {};
+    const st = d.statut || "en_attente";
+    const note = d.note || "";
+    const manque = Number(d.manque || 0);
+    const T = {
+      en_attente: ["⏳","Vérification du paiement…","Dès que le paiement est reçu, votre compte est débloqué tout seul. Gardez cette page ouverte ou revenez plus tard."],
+      validee:    ["✅","C'est débloqué !","Ouvrez l'application (ou fermez-la et rouvrez-la). Merci pour votre confiance." + (note ? " " + note : "")],
+      incomplet:  ["⚠️","Il manque " + francs(manque), note + " Envoyez " + francs(manque) + " au même numéro pour terminer."],
+      a_verifier: ["🔎","Wahab Couture vérifie votre paiement","Vous serez débloqué après vérification. Une question : WhatsApp " + WHATSAPP + "."],
+      refusee:    ["❌","Paiement non validé", (note || "Nous n'avons pas trouvé ce paiement.") + " Une question : WhatsApp " + WHATSAPP + "."]
+    }[st] || ["⏳","…",""];
+    $("etatIcone").textContent = T[0]; $("etatTitre").textContent = T[1]; $("etatTexte").textContent = T[2];
+    $("complement").hidden = st !== "incomplet";
+    $("corriger").hidden = st !== "refusee";
+    dernier = d;
+  }, () => { $("etatTexte").textContent = "Connexion perdue. Rechargez la page."; });
+}
+
+$("bTap").onclick = () => { app = "tap"; $("bTap").classList.add("on"); $("bCarnet").classList.remove("on"); afficherOffres(); };
+$("bCarnet").onclick = () => { app = "carnet"; $("bCarnet").classList.add("on"); $("bTap").classList.remove("on"); afficherOffres(); };
+$("envoyer").onclick = envoyer;
+let dernier = null;
+
+// Le client a paye le reste depuis un autre numero : il tape la reference du 2e paiement
+$("envoyerComplement").onclick = async () => {
+  const ref = $("refComplement").value.trim();
+  if (ref.length < 5 || !dernier || !demandeId) { $("etatTexte").textContent = "Écrivez la référence du 2e paiement."; return; }
+  $("envoyerComplement").disabled = true;
+  try {
+    await db.collection("demandesPaiement").add({
+      app: dernier.app || app, identifiant: (dernier.identifiant || "").slice(0,79), telephone: (dernier.telephone || "").slice(0,40),
+      operateur: dernier.operateur || "", reference: ref.slice(0,59), articles: ["complement:" + demandeId],
+      montant: Math.max(1, Math.round(Number(dernier.manque || 0))),
+      date: firebase.firestore.FieldValue.serverTimestamp(), statut: "en_attente"
+    });
+    $("refComplement").value = "";
+    $("etatTexte").textContent = "Merci ! Vérification du 2e paiement…";
+  } catch (e) { $("etatTexte").textContent = "L'envoi n'a pas marché : " + (e.message || e); }
+  $("envoyerComplement").disabled = false;
+};
+
+// Refuse (compte introuvable…) : on revient au formulaire, la référence est gardée
+$("corriger").onclick = () => {
+  if (ecoute) ecoute(); demandeId = null;
+  try { localStorage.removeItem("demandePaiement"); } catch(e) {}
+  ["etape1","etape2","formulaire"].forEach(id => $(id).hidden = false); $("etat").hidden = true;
+  $("identifiant").focus();
+};
+$("nouveau").onclick = () => {
+  if (ecoute) ecoute(); demandeId = null;
+  try { localStorage.removeItem("demandePaiement"); } catch(e) {}
+  ["etape1","etape2","formulaire"].forEach(id => $(id).hidden = false); $("etat").hidden = true;
+  $("reference").value = "";
+};
+
+afficherNumeros();
+afficherOffres();
+try {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+  // les liens de telechargement : dans Firestore (config/carnetVersion et config/tapVersion), champ « lien »
+  [["carnetVersion","Carnet"],["tapVersion","Tap"]].forEach(([doc, nom]) => {
+    db.collection("config").doc(doc).get().then(d => {
+      const lien = d.exists ? String(d.get("lien") || "") : "";
+      if (!lien.startsWith("https://")) return;
+      const a = $("lien" + nom); a.href = lien; a.target = "_blank"; a.rel = "noopener"; a.hidden = false;
+      $("bientot" + nom).hidden = true;
+      const v = d.get("versionName"); if (v) $("version" + nom).textContent = "Version " + v;
+    }).catch(() => {});
+  });
+  db.collection("tapMontages").get().then(s => {
+    modeles = [...new Set(s.docs.map(d => d.get("cle")).filter(Boolean))].sort();
+    if (app === "tap") afficherOffres();
+  }).catch(() => {});
+  let ancien = null;
+  try { ancien = localStorage.getItem("demandePaiement"); } catch(e) {}
+  if (ancien) { demandeId = ancien; suivre(); }
+} catch (e) {
+  erreur("La page n'est pas encore configurée (firebaseConfig).");
+}
+}
+</script>
+</body>
+</html>
