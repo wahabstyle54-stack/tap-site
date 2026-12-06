@@ -98,7 +98,7 @@ ol.etapes{margin:6px 0 0;padding-left:22px;font-size:14px;color:#333}
   <h2><span class="n">5</span>Après avoir payé</h2>
   <label class="note" for="identifiant">Le numéro (ou l'e-mail) de votre compte TAP / Carnet IA</label>
   <input id="identifiant" type="text" placeholder="ex. 76 00 00 00" autocomplete="off">
-  <label class="note" for="telephone">Le numéro qui a payé (si différent)</label>
+  <label class="note" for="telephone" id="labelTelephone">Le numéro qui a payé (si différent)</label>
   <input id="telephone" type="tel" placeholder="ex. 76 00 00 00">
   <label class="note" for="operateur">Payé avec</label>
   <select id="operateur"></select>
@@ -280,6 +280,14 @@ function extraireRef(t){
   return t;
 }
 
+// Compte Google : le champ « numéro qui a payé » devient obligatoire
+function majTelephone(){
+  const google = $("identifiant").value.includes("@");
+  $("labelTelephone").textContent = google
+    ? "Le numéro Orange / Moov / Wave qui a payé (obligatoire avec un compte Google)"
+    : "Le numéro qui a payé (si différent)";
+}
+
 function erreur(t){ $("erreur").textContent = t; $("erreur").hidden = !t; }
 
 async function envoyer(){
@@ -289,6 +297,9 @@ async function envoyer(){
   const reference = extraireRef($("reference").value);
   if (!a.length || total <= 0) return erreur("Choisissez ce que vous voulez (étape 2).");
   if (identifiant.length < 4) return erreur("Écrivez le numéro ou l'e-mail de votre compte.");
+  // compte Google (e-mail) : le numéro qui a payé est obligatoire, sinon le déblocage ne peut pas être automatique
+  if (identifiant.includes("@") && $("telephone").value.replace(/\D/g, "").length < 8)
+    return erreur("Vous êtes connecté avec Google : écrivez le numéro Orange / Moov / Wave qui a payé.");
   if (reference.length < 5) return erreur("Écrivez la référence du paiement (dans votre SMS).");
   if (!db) return erreur("Pas de connexion. Vérifiez internet et rechargez la page.");
   $("envoyer").disabled = true;
@@ -359,6 +370,7 @@ $("corriger").onclick = () => {
   try { localStorage.removeItem("demandePaiement"); } catch(e) {}
   ["etape1","etape2","formulaire"].forEach(id => $(id).hidden = false); $("etat").hidden = true;
   $("identifiant").focus();
+  majTelephone();
 };
 $("nouveau").onclick = () => {
   if (ecoute) ecoute(); demandeId = null;
@@ -392,6 +404,8 @@ try {
 } catch (e) {
   erreur("La page n'est pas encore configurée (firebaseConfig).");
 }
+$("identifiant").addEventListener("input", majTelephone);
+majTelephone();
 }
 </script>
 </body>
