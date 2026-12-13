@@ -22,18 +22,20 @@
 
 <section id="fr">
 <h1>Politique de confidentialité — Carnet IA</h1>
-<p class="doux">Dernière mise à jour : 21 novembre 2026</p>
+<p class="doux">Dernière mise à jour : 13 décembre 2026</p>
 
-<p>Carnet IA est une application de gestion d'atelier de couture (agenda, commandes, clients, mesures, personnel, statistiques, mesures par photo, formules en vidéo). Elle est éditée par <strong>Wahab Couture</strong> (Abdou Wahabou Traoré, Bamako, Mali). Cette page explique quelles données l'application utilise, pourquoi, et comment vous gardez le contrôle.</p>
+<p>Carnet IA est une application de gestion d'atelier de couture (agenda, commandes, clients, mesures, personnel, boutique, statistiques, mesures par photo, assistant vocal, formules en vidéo). Elle est éditée par <strong>Wahab Couture</strong> (Abdou Wahabou Traoré, Bamako, Mali). Cette page explique quelles données l'application utilise, pourquoi, et comment vous gardez le contrôle.</p>
 
 <h2>1. Les données que nous traitons</h2>
 <ul>
   <li><strong>Votre compte</strong> : numéro de téléphone et mot de passe, ou votre compte Google ; une adresse e-mail de secours si vous la donnez (pour récupérer un mot de passe oublié).</li>
-  <li><strong>Les données de votre atelier</strong>, que vous saisissez vous-même : nom et logo de l'atelier, clients (nom, téléphone, adresse si donnée, recommandations), mesures, commandes, rendez-vous, paiements reçus, dépenses, employés, travaux et paie.</li>
+  <li><strong>Les données de votre atelier</strong>, que vous saisissez vous-même : nom et logo de l'atelier, clients (nom, téléphone, adresse si donnée, recommandations), mesures, commandes, rendez-vous, paiements reçus, dépenses, employés, travaux et paie, et la boutique (modèles, tissus, stocks, ventes, commandes et dépenses de la boutique).</li>
   <li><strong>Les photos</strong> que vous ajoutez : tissus, modèles, logo.</li>
   <li><strong>Les recommandations vocales</strong> : si vous enregistrez à la voix les recommandations d'un client (avec le micro du téléphone), ce petit fichier audio est gardé dans la fiche du client et sauvegardé en ligne comme une photo. Le micro n'est utilisé que lorsque vous touchez le bouton d'enregistrement.</li>
   <li><strong>Les photos de mesure par IA</strong> : quand vous utilisez « Mesures photo IA », la photo est envoyée de façon sécurisée au service d'intelligence artificielle de Google (Firebase AI Logic) uniquement pour estimer la taille de vêtement. C'est la taille obtenue qui est enregistrée dans la fiche du client.</li>
-  <li><strong>Les achats</strong> : les abonnements et les vidéos des formules sont payés par Google Play. Nous ne voyons jamais vos numéros de carte bancaire ; nous recevons seulement la confirmation de l'achat.</li>
+  <li><strong>L'assistant vocal</strong> : quand vous touchez « Parler », le micro écoute votre phrase. Selon le mode, elle est comprise par la reconnaissance vocale de votre téléphone (Google), ou l'enregistrement est envoyé de façon sécurisée à Firebase AI Logic (Gemini) pour comprendre ce que vous demandez. Nous ne gardons pas l'enregistrement : seul le résultat (par exemple une mesure ou une commande que vous validez) est enregistré. Le micro n'est utilisé que lorsque vous touchez « Parler ».</li>
+  <li><strong>Les contacts du téléphone (facultatif)</strong> : seulement si vous l'autorisez, Carnet IA lit les contacts du téléphone pour vous aider à proposer vos modèles à vos clients (Boutique → Proposer aux clients). Seuls les contacts que vous choisissez d'ajouter à votre carnet sont enregistrés dans votre compte ; les autres ne quittent jamais votre téléphone. Ils ne sont jamais vendus ni partagés. Vous pouvez retirer cette autorisation à tout moment dans les réglages d'Android.</li>
+  <li><strong>Les achats</strong> : les abonnements et les vidéos des formules sont payés par Google Play. Nous ne voyons jamais vos numéros de carte bancaire ; nous recevons seulement la confirmation de l'achat. Un abonnement peut aussi être activé par Wahab Couture après un paiement mobile money fait sur notre site web : nous recevons alors le numéro de téléphone du paiement, l'opérateur, la référence et le montant, seulement pour vérifier le paiement.</li>
   <li><strong>Les rapports de plantage</strong> : si l'application plante, Firebase Crashlytics nous envoie un rapport technique (modèle du téléphone, version d'Android, endroit du code en cause) pour corriger le problème.</li>
   <li><strong>La protection de l'application</strong> : Firebase App Check et Play Integrity vérifient que l'application est authentique, pour empêcher les abus.</li>
 </ul>
@@ -53,9 +55,10 @@
 
 <h2>4. Les services d'autres entreprises</h2>
 <p>Carnet IA utilise des services de Google : Firebase Authentication, Cloud Firestore, Firebase AI Logic, Firebase Crashlytics, Firebase App Check, Google Play Billing et Google Play Integrity. Ces services traitent les données selon les règles de confidentialité de Google : <a href="https://policies.google.com/privacy">policies.google.com/privacy</a>.</p>
+<p>Nous utilisons aussi <strong>Cloudflare Workers</strong>, notre petit serveur de vérification : il reçoit les reçus d'achat Google Play et un jeton de connexion, pour vérifier les abonnements et autoriser les fonctions d'IA. Il ne conserve pas les données de votre atelier.</p>
 
 <h2>5. Vos employés et votre assistant</h2>
-<p>Le propriétaire de l'atelier peut inviter des employés et un assistant avec un code d'atelier. Un employé ne voit jamais le nom ni le téléphone de vos clients, ni les prix ; il voit seulement ses propres travaux et ce que vous lui envoyez. Le propriétaire peut retirer un accès à tout moment.</p>
+<p>Le propriétaire de l'atelier peut inviter des employés et un assistant avec un code d'atelier. Un employé ne voit jamais le nom ni le téléphone de vos clients, ni les prix ; il voit seulement ses propres travaux et ce que vous lui envoyez. L'assistant peut travailler dans la boutique sans voir les montants ; pour retirer une dépense ou corriger un stock, il fait une demande que le propriétaire accepte ou refuse. Le propriétaire peut retirer un accès à tout moment.</p>
 
 <h2>6. Durée de conservation</h2>
 <p>Vos données sont gardées tant que votre compte existe. À la fin d'un abonnement, l'accès est limité mais vos données sont conservées, pour que vous les retrouviez si vous vous réabonnez. Quand vous supprimez votre compte, vos données sont effacées.</p>
@@ -82,18 +85,20 @@ E-mail : <a href="mailto:wahabstyle54@gmail.com">wahabstyle54@gmail.com</a></p>
 
 <section id="en" lang="en">
 <h1>Privacy Policy — Carnet IA</h1>
-<p class="doux">Last updated: November 21, 2026</p>
+<p class="doux">Last updated: December 13, 2026</p>
 
-<p>Carnet IA is a tailoring workshop management app (agenda, orders, clients, measurements, staff, statistics, photo-based sizing, pattern-formula videos). It is published by <strong>Wahab Couture</strong> (Abdou Wahabou Traoré, Bamako, Mali). This page explains what data the app uses, why, and how you stay in control.</p>
+<p>Carnet IA is a tailoring workshop management app (agenda, orders, clients, measurements, staff, shop, statistics, photo-based sizing, voice assistant, pattern-formula videos). It is published by <strong>Wahab Couture</strong> (Abdou Wahabou Traoré, Bamako, Mali). This page explains what data the app uses, why, and how you stay in control.</p>
 
 <h2>1. Data we process</h2>
 <ul>
   <li><strong>Your account</strong>: phone number and password, or your Google account; a backup email address if you provide one (to recover a forgotten password).</li>
-  <li><strong>Your workshop data</strong>, entered by you: workshop name and logo, clients (name, phone, address if provided, notes), measurements, orders, appointments, payments received, expenses, staff, work and pay.</li>
+  <li><strong>Your workshop data</strong>, entered by you: workshop name and logo, clients (name, phone, address if provided, notes), measurements, orders, appointments, payments received, expenses, staff, work and pay, and the shop (designs, fabrics, stock, sales, shop orders and expenses).</li>
   <li><strong>Photos</strong> you add: fabrics, models, logo.</li>
   <li><strong>Voice notes</strong>: if you record a client's instructions by voice (with the phone's microphone), this small audio file is kept in the client's file and backed up online like a photo. The microphone is used only when you tap the record button.</li>
   <li><strong>AI sizing photos</strong>: when you use “AI photo measurements”, the photo is sent securely to Google's AI service (Firebase AI Logic) only to estimate the garment size. The resulting size is saved in the client's file.</li>
-  <li><strong>Purchases</strong>: subscriptions and formula videos are paid through Google Play. We never see your card numbers; we only receive the purchase confirmation.</li>
+  <li><strong>Voice assistant</strong>: when you tap “Speak”, the microphone listens to your sentence. Depending on the mode, it is understood by your phone's speech recognition (Google), or the recording is sent securely to Firebase AI Logic (Gemini) to understand your request. We do not keep the recording: only the result (for example a measurement or an order you confirm) is saved. The microphone is used only when you tap “Speak”.</li>
+  <li><strong>Phone contacts (optional)</strong>: only if you allow it, Carnet IA reads your phone contacts to help you offer your designs to your clients (Shop → Offer to clients). Only the contacts you choose to add to your book are saved in your account; the others never leave your phone. They are never sold or shared. You can remove this permission at any time in Android settings.</li>
+  <li><strong>Purchases</strong>: subscriptions and formula videos are paid through Google Play. We never see your card numbers; we only receive the purchase confirmation. A subscription can also be activated by Wahab Couture after a mobile money payment made on our website: we then receive the payment phone number, operator, reference and amount, only to verify the payment.</li>
   <li><strong>Crash reports</strong>: if the app crashes, Firebase Crashlytics sends us a technical report (device model, Android version, location in the code) so we can fix it.</li>
   <li><strong>App protection</strong>: Firebase App Check and Play Integrity verify that the app is genuine, to prevent abuse.</li>
 </ul>
@@ -113,9 +118,10 @@ E-mail : <a href="mailto:wahabstyle54@gmail.com">wahabstyle54@gmail.com</a></p>
 
 <h2>4. Third-party services</h2>
 <p>Carnet IA uses Google services: Firebase Authentication, Cloud Firestore, Firebase AI Logic, Firebase Crashlytics, Firebase App Check, Google Play Billing and Google Play Integrity. These services process data under Google's privacy policy: <a href="https://policies.google.com/privacy">policies.google.com/privacy</a>.</p>
+<p>We also use <strong>Cloudflare Workers</strong>, our small verification server: it receives Google Play purchase receipts and a sign-in token to check subscriptions and allow AI features. It does not keep your workshop data.</p>
 
 <h2>5. Your employees and assistant</h2>
-<p>The workshop owner can invite employees and an assistant with a workshop code. An employee never sees your clients' names, phone numbers or prices; they only see their own work and what you send them. The owner can remove access at any time.</p>
+<p>The workshop owner can invite employees and an assistant with a workshop code. An employee never sees your clients' names, phone numbers or prices; they only see their own work and what you send them. The assistant can work in the shop without seeing amounts; to remove an expense or correct a stock, they send a request that the owner accepts or refuses. The owner can remove access at any time.</p>
 
 <h2>6. Retention</h2>
 <p>Your data is kept as long as your account exists. When a subscription ends, access is limited but your data is kept so you can find it again if you resubscribe. When you delete your account, your data is erased.</p>
