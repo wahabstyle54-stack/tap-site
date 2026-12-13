@@ -23,26 +23,47 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-si
 </style></head><body><div class="w">
 <a href="./">← Retour au site TAP</a>
 <h1>Politique de confidentialité</h1>
-<div class="date">TAP, Traçage Automatique des Patrons · Mise à jour : 11 octobre 2026</div>
+<div class="date">TAP, Traçage Automatique des Patrons · Mise à jour : 13 décembre 2026</div>
 
-<div class="box"><p>En résumé : TAP enregistre vos mesures et vos clients sur votre téléphone. L'application ne les envoie ni à l'auteur ni à une autre entreprise, et elle ne contient aucune publicité.</p></div>
+<div class="box"><p>En résumé : TAP enregistre vos clients, vos mesures et vos patrons sur votre téléphone et dans votre compte en ligne (Google Firebase), pour que vous les retrouviez si vous changez de téléphone. Ces données servent seulement à faire fonctionner TAP. Elles ne sont jamais vendues, et TAP ne contient aucune publicité.</p></div>
 
 <h2>Qui est responsable</h2>
-<p>L'application TAP est éditée par Abdou Wahabou Traoré, Mali. Contact : <a href="mailto:wahabstyle54@gmail.com">wahabstyle54@gmail.com</a></p>
+<p>L'application TAP est éditée par Abdou Wahabou Traoré (Wahab Couture), Bamako, Mali. Contact : <a href="mailto:wahabstyle54@gmail.com">wahabstyle54@gmail.com</a></p>
 
-<h2>Les informations que vous saisissez</h2>
-<p>Pour tracer les patrons, vous saisissez des informations dans l'application :</p>
+<h2>Les données que TAP utilise</h2>
 <ul>
-<li>les mesures de vos clients (dos, tour de cou, épaule, poitrine, longueurs…) ;</li>
-<li>pour le carnet d'enregistrement : un nom, un numéro de téléphone, un numéro de client, des dates de dépôt et de récupération, des notes et l'état du paiement.</li>
+<li><strong>Votre compte</strong> : votre numéro de téléphone ou votre adresse e-mail, et votre nom si vous vous connectez avec Google. Le mot de passe est géré par Google Firebase : nous ne le voyons jamais. Ce compte est le même que celui de Carnet IA.</li>
+<li><strong>Vos clients</strong> : nom, numéro de téléphone, numéro de client, dates de dépôt et de récupération, notes, état du paiement et mesures (dos, tour de cou, épaule, poitrine, longueurs…).</li>
+<li><strong>Vos patrons</strong> : les patrons que vous enregistrez et les noms que vous donnez aux champs de mesure.</li>
+<li><strong>Les clients de Carnet IA</strong> : si vous utilisez aussi Carnet IA avec le même compte, TAP lit vos clients et vos fiches de mesures pour tracer leurs patrons.</li>
+<li><strong>Votre abonnement et vos achats</strong> : la formule, les dates, et le reçu Google Play de vos achats (pas votre numéro de carte).</li>
+<li><strong>Les rapports d'erreur</strong> : quand TAP rencontre une erreur, un rapport technique (modèle de téléphone, version d'Android, description de l'erreur) est envoyé à Firebase Crashlytics pour la corriger.</li>
 </ul>
-<p>Ces informations restent enregistrées dans la mémoire de votre téléphone. Elles ne sont pas transmises à l'auteur de TAP.</p>
+
+<h2>Pourquoi nous utilisons ces données</h2>
+<ul>
+<li>faire fonctionner TAP : tracer les patrons à partir des mesures, garder votre carnet de clients ;</li>
+<li>sauvegarder vos clients et vos patrons en ligne, pour les retrouver sur un autre téléphone ;</li>
+<li>gérer votre compte et votre abonnement ;</li>
+<li>trouver et corriger les erreurs de l'application.</li>
+</ul>
+<p>Nous ne vendons pas vos données, nous ne les louons pas, et nous ne les utilisons pas pour de la publicité.</p>
+
+<h2>Où sont gardées vos données</h2>
+<p>Sur votre téléphone, et dans votre compte en ligne chez Google Firebase. Les échanges entre votre téléphone et nos services sont chiffrés. Seul votre compte (et, pour Carnet IA, les membres de votre atelier que vous avez invités) peut lire vos données.</p>
+
+<h2>Les services utilisés</h2>
+<ul>
+<li><strong>Google Firebase</strong> : Authentication (le compte), Firestore (la sauvegarde en ligne), Crashlytics (les rapports d'erreur).</li>
+<li><strong>Google Play</strong> : le paiement de l'abonnement et des recharges.</li>
+<li><strong>Cloudflare Workers</strong> : notre petit serveur de vérification. Il reçoit le reçu Google Play et un jeton de connexion pour vérifier l'achat et activer votre abonnement. Il ne conserve pas vos clients ni vos mesures.</li>
+<li><strong>YouTube</strong> : les vidéos de montage s'ouvrent depuis YouTube. Quand vous regardez une vidéo, les règles de confidentialité de YouTube s'appliquent.</li>
+</ul>
 
 <h2>Ce que TAP ne fait pas</h2>
 <ul>
-<li>Pas de compte à créer.</li>
-<li>Pas de publicité, pas de service d'analyse, pas de suivi de votre activité.</li>
-<li>Pas d'accès à votre position, à vos contacts, à votre micro ou à votre caméra.</li>
+<li>Pas de publicité, pas de suivi de votre activité pour la publicité.</li>
+<li>Pas d'accès à votre position, à vos contacts, à votre micro ni à votre caméra. La lecture à voix haute des explications utilise la voix de votre téléphone, sur le téléphone.</li>
 <li>Aucune vente ni cession de données à des tiers.</li>
 </ul>
 
@@ -50,19 +71,23 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-si
 <p>Vous pouvez exporter un patron en PDF, l'imprimer ou l'enregistrer. Ces fichiers sont créés sur votre téléphone. Vous choisissez ensuite à qui vous les envoyez, par exemple par WhatsApp. Cet envoi dépend de l'application que vous utilisez et de ses propres règles.</p>
 
 <h2>Les données de vos clients</h2>
-<p>Si vous êtes couturier ou couturière, vous enregistrez des informations sur vos clients. Vous en êtes responsable, comme dans un carnet papier : gardez votre téléphone protégé par un code ou une empreinte.</p>
+<p>Si vous êtes couturier ou couturière, vous enregistrez des informations sur vos clients. Vous en êtes responsable, comme dans un carnet papier : gardez votre téléphone protégé par un code ou une empreinte, et n'enregistrez que ce qui est utile à votre travail.</p>
 
 <h2>Conserver ou supprimer vos données</h2>
 <ul>
-<li>Dans l'application, vous pouvez supprimer un client avec le bouton de suppression de sa fiche.</li>
-<li>Désinstaller TAP efface toutes les données qu'il a enregistrées sur le téléphone. Il n'existe aucune copie chez l'auteur pour les récupérer. Si vous changez de téléphone, enregistrez vos fiches avant.</li>
+<li>Vos données sont gardées tant que votre compte existe.</li>
+<li>Dans l'application, vous pouvez supprimer un client ou un patron : il est effacé de votre téléphone et de votre compte en ligne.</li>
+<li><strong>Supprimer votre compte</strong> : dans TAP, menu du compte, « Supprimer mon compte ». Si votre compte sert seulement à TAP, tout est effacé (clients, patrons, numéro de connexion, compte). S'il sert aussi à Carnet IA, TAP efface ses propres données et vous explique comment supprimer tout le compte depuis Carnet IA.</li>
+<li>Vous pouvez aussi demander la suppression par e-mail à <a href="mailto:wahabstyle54@gmail.com">wahabstyle54@gmail.com</a>. Elle est faite dans un délai de 30 jours.</li>
+<li>Après la suppression, seules les dates de votre abonnement sont gardées, sans votre numéro ni vos données, pour la comptabilité et pour éviter les fraudes.</li>
 </ul>
 
 <h2>Abonnement</h2>
-<p>L'accès à TAP fonctionne par abonnement. Le paiement se fait avec l'auteur, en dehors de l'application. TAP ne demande aucun numéro de carte bancaire.</p>
+<p>Dans l'application, l'abonnement se paie par carte avec Google Play. TAP ne voit jamais votre numéro de carte bancaire : c'est Google qui encaisse.</p>
+<p>Un abonnement peut aussi être activé par Wahab Couture après un paiement mobile money fait sur notre site web. Dans ce cas, nous recevons le numéro de téléphone du paiement, l'opérateur, la référence de la transaction et le montant, seulement pour vérifier le paiement et activer votre compte.</p>
 
 <h2>Enfants</h2>
-<p>TAP est un outil professionnel destiné aux personnes qui cousent. Il ne s'adresse pas aux enfants et ne collecte aucune donnée sur eux. Les catégories « garçon » et « fille » désignent seulement des tailles de vêtements.</p>
+<p>TAP est un outil professionnel destiné aux adultes qui cousent. Il ne s'adresse pas aux enfants et ne collecte volontairement aucune donnée sur eux. Les catégories « garçon » et « fille » désignent seulement des tailles de vêtements.</p>
 
 <h2>Changements</h2>
 <p>Cette politique peut évoluer, par exemple si TAP ajoute une nouvelle fonction. La date de mise à jour en haut de cette page indique la dernière version.</p>
@@ -70,5 +95,5 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-si
 <h2>Questions</h2>
 <p>Écrivez à <a href="mailto:wahabstyle54@gmail.com">wahabstyle54@gmail.com</a>.</p>
 
-<footer>© 2026 TAP · Abdou Wahabou Traoré · Mali</footer>
+<footer>© 2026 TAP · Abdou Wahabou Traoré (Wahab Couture) · Mali</footer>
 </div></body></html>
