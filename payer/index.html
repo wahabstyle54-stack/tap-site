@@ -137,11 +137,21 @@ const NOM_BENEFICIAIRE = "Wahab Couture";
 const WHATSAPP = "60 67 44 55";
 
 // =====================================================================
-// LES PRIX — les mêmes que dans le Vérificateur (Catalogue.kt)
+// LES PRIX (20 déc. 2026) — les MÊMES que le Vérificateur (Catalogue.kt), TAP (MontagesTap.kt)
+// et le serveur tap-montages. Le Vérificateur recalcule toujours le prix lui-même.
 // =====================================================================
 const TAP_ABONNEMENT = 3000, TAP_PREMIUM = 8000;
-const PRIX_MODELE = 1000, PRIX_MODELE_VESTE = 1000, PART_PREMIUM = 0.60;
-const REMISE_5_A_10 = 0.90, REMISE_PLUS_DE_10 = 0.75;
+const REMISE_5_A_9 = 0.90, REMISE_10_ET_PLUS = 0.85, REMISE_PREMIUM = 0.80, REMISE_PREMIUM_TOUT = 0.75;
+const MODELES = {
+  Homme: { Veste: ["Veste col classique", "Veste croisée", "Veste col châle", "Veste col pointu", "Costume Abacost"],
+           Gilet: ["Gilet"], Chemise: ["Chemise"], Tunique: ["Tunique"], Pantalon: ["Pantalon"] },
+  Femme: { Veste: ["Veste patron 1", "Veste patron 2"], Gilet: ["Gilet"], Chemise: ["Chemise patron 1", "Chemise patron 2"],
+           Pantalon: ["Pantalon"], Robe: ["Robe corset patron 1", "Robe corset patron 2", "Robe évasée", "Robe droite"],
+           Jupe: ["Jupe 8 pièces", "Jupe 6 pièces", "Jupe classique", "Jupe évasée", "Jupe droite", "Jupe mini", "Jupe traînante"],
+           Haut: ["Corset patron 1", "Corset patron 2", "Corset patron 3", "Bustier", "Haut classique"] }
+};
+const PACKS = { homme: {nom:"Pack Homme", cats:["Homme"], red:0.25}, femme: {nom:"Pack Femme", cats:["Femme"], red:0.27},
+                tout: {nom:"Pack Homme + Femme", cats:["Homme","Femme"], red:0.35} };
 const FORMULES_CARNET = [
   {id:"mensuel", nom:"Carnet IA · 1 mois", prix:1500},
   {id:"6mois",   nom:"Carnet IA · 6 mois", prix:7500},
@@ -154,22 +164,43 @@ const GROUPES_CARNET = [
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const francs = v => Math.round(v).toLocaleString("fr-FR").replace(/ | /g," ") + " F";
+const francs = v => Math.round(v).toLocaleString("fr-FR").replace(/ | /g," ") + " F";
 const arrondi = v => Math.round(v / 50) * 50;
-const prixModele = cle => (cle.split("|")[1] === "Veste" ? PRIX_MODELE_VESTE : PRIX_MODELE);
+const arrondi500 = v => Math.round(v / 500) * 500;
+function prixModele(cle){
+  const [, v, m] = cle.split("|");
+  if (m === "Costume Abacost") return 5000;
+  if (v === "Jupe") return 1500;
+  if (v === "Tunique" || v === "Robe") return 2500;
+  if (v === "Veste") return 3500;
+  return 2000;
+}
+const clesCategorie = cat => Object.entries(MODELES[cat] || {}).flatMap(([v, ms]) => ms.map(m => `${cat}|${v}|${m}`));
+const clesPack = code => PACKS[code].cats.flatMap(clesCategorie);
+const valeurPack = code => clesPack(code).reduce((s,c) => s + prixModele(c), 0);
+const packEnVente = code => clesPack(code).every(c => enVente.has(c));
+function prixPack(code, premium){
+  const f = !premium ? 1 : (code === "tout" ? REMISE_PREMIUM_TOUT : REMISE_PREMIUM);
+  return arrondi500(valeurPack(code) * (1 - PACKS[code].red) * f);
+}
 
 let app = "tap";
-let modeles = [];        // cles « Femme|Robe|Robe évasée » qui ont des vidéos
+let enVente = new Set();   // cles « Femme|Robe|Robe évasée » EN VENTE (vidéos présentes, pas retirées de la vente)
 let db = null;
 let demandeId = null;
 let ecoute = null;
 
-function prixModeles(cles){
+function prixModeles(cles, premium){
   const base = cles.reduce((s,c) => s + prixModele(c), 0);
-  const part = cles.length > 10 ? REMISE_PLUS_DE_10 : (cles.length >= 5 ? REMISE_5_A_10 : 1);
-  return arrondi(base * part);
+  const part = cles.length >= 10 ? REMISE_10_ET_PLUS : (cles.length >= 5 ? REMISE_5_A_9 : 1);
+  let p = arrondi(base * part * (premium ? REMISE_PREMIUM : 1));
+  // jamais plus cher que le pack (en vente) qui contient le panier
+  for (const code of Object.keys(PACKS)) {
+    const k = clesPack(code);
+    if (packEnVente(code) && cles.every(c => k.includes(c))) p = Math.min(p, prixPack(code, premium));
+  }
+  return p;
 }
-function prixPremiumVideos(){ return TAP_PREMIUM + arrondi(modeles.reduce((s,c) => s + prixModele(c), 0) * PART_PREMIUM); }
 
 function ligne(type, name, value, titre, sous, prix, coche){
   return `<label class="l"><input type="${type}" name="${name}" value="${esc(value)}"${coche?" checked":""}>
@@ -181,25 +212,33 @@ function afficherOffres(){
   if (app === "tap") {
     h += ligne("radio","formule","","Rien (seulement des vidéos)","", "", true);
     h += ligne("radio","formule","tap_abonnement","Abonnement TAP · 1 mois","25 patrons","3 000 F");
-    h += ligne("radio","formule","tap_premium","Premium · 1 mois","60 patrons, vidéos de traçage et 3D (sans les vidéos de montage)", francs(TAP_PREMIUM));
-    // « Premium + toutes les vidéos » = 8 000 F + 60 % du prix total des vidéos de montage : proposé seulement quand des vidéos existent
-    if (modeles.length) {
-      const totalVideos = modeles.reduce((s,c) => s + prixModele(c), 0);
-      h += ligne("radio","formule","tap_premium_videos","Premium + TOUTES les vidéos de montage",
-        `1 mois de Premium (${francs(TAP_PREMIUM)}) + 60 % du prix des ${modeles.length} vidéo(s) (${francs(arrondi(totalVideos * PART_PREMIUM))} au lieu de ${francs(totalVideos)}) ; vidéos gardées à vie`,
-        francs(prixPremiumVideos()));
-    } else {
-      h += `<p class="note" style="margin-top:12px"><b>Vidéos de montage : bientôt disponibles.</b> ${francs(PRIX_MODELE)} le modèle (veste comprise), 90 % à partir de 5 modèles, 75 % au-delà de 10. Avec Premium : ${francs(TAP_PREMIUM)} + 60 % du prix des vidéos.</p>`;
-    }
-    if (modeles.length) {
-      h += `<p class="note" style="margin-top:12px"><b>Ou choisissez des modèles de montage</b> (à vie) : ${francs(PRIX_MODELE)} le modèle, 90 % à partir de 5, 75 % au-delà de 10.</p>`;
-      const groupes = {};
-      modeles.forEach(c => { const p = c.split("|"); (groupes[p[0] + " · " + p[1]] ||= []).push(c); });
-      Object.keys(groupes).sort().forEach(g => {
-        h += `<details><summary>${esc(g)} (${groupes[g].length})</summary>` +
-          groupes[g].map(c => ligne("checkbox","modele",c,c.split("|")[2],"",francs(prixModele(c)))).join("") + `</details>`;
-      });
-    }
+    h += ligne("radio","formule","tap_premium","Premium · 1 mois","60 patrons, vidéos de traçage et 3D ; −20 % sur les vidéos de montage", francs(TAP_PREMIUM));
+    h += `<label class="l"><input type="checkbox" id="dejaPremium"><span><b>Je suis déjà abonné Premium</b><small>−20 % sur les vidéos de montage (vérifié avant le déblocage)</small></span></label>`;
+    h += `<p class="note" style="margin-top:12px"><b>Vidéos de montage</b> : vidéos réelles des formations du Centre Sékou Traoré, filmées en cours. ` +
+         `Elles ne font pas partie de l'abonnement : achetées une seule fois, gardées à vie.</p>`;
+    // les packs
+    h += ligne("radio","pack","","Pas de pack","", "", true);
+    Object.keys(PACKS).forEach(code => {
+      const v = valeurPack(code), p = prixPack(code, false), pr = prixPack(code, true);
+      if (packEnVente(code)) {
+        h += ligne("radio","pack",code, `${PACKS[code].nom} (−${Math.round(PACKS[code].red*100)} %)`,
+          `au lieu de ${francs(v)} : vous économisez ${francs(v - p)} · avec Premium : ${francs(pr)}`, francs(p));
+      } else {
+        const n = clesPack(code).filter(c => enVente.has(c)).length;
+        h += `<label class="l" style="opacity:.55"><input type="radio" name="pack" disabled><span><b>${esc(PACKS[code].nom)}</b>` +
+             `<small>Bientôt — ${n} modèles sur ${clesPack(code).length} disponibles</small></span><span class="prix">${francs(p)}</span></label>`;
+      }
+    });
+    h += `<p class="note" style="margin-top:12px"><b>Ou choisissez des modèles</b> (à vie) : de 5 à 9 modèles −10 %, 10 et plus −15 % ; ` +
+         `jamais plus cher que le pack. <b>Les vidéos que vous avez déjà sont déduites. Si vous avez payé trop, la différence vous est rendue.</b></p>`;
+    ["Homme","Femme"].forEach(cat => Object.keys(MODELES[cat]).forEach(v => {
+      const cles = MODELES[cat][v].map(m => `${cat}|${v}|${m}`);
+      h += `<details><summary>${esc(cat + " · " + v)} (${cles.length})</summary>` +
+        cles.map(c => enVente.has(c)
+          ? ligne("checkbox","modele",c,c.split("|")[2],"✅ Disponible",francs(prixModele(c)))
+          : `<label class="l" style="opacity:.55"><input type="checkbox" disabled><span><b>${esc(c.split("|")[2])}</b><small>⏳ Bientôt disponible</small></span><span class="prix">${francs(prixModele(c))}</span></label>`
+        ).join("") + `</details>`;
+    }));
   } else {
     h += ligne("radio","formule","","Rien (seulement des formules vidéo)","", "", true);
     FORMULES_CARNET.forEach(f => h += ligne("radio","formule","carnet_"+f.id,f.nom,"", francs(f.prix)));
@@ -216,8 +255,9 @@ function articles(){
   const f = document.querySelector('input[name=formule]:checked');
   if (f && f.value) a.push(f.value);
   if (app === "tap") {
-    if (!(f && f.value === "tap_premium_videos"))
-      document.querySelectorAll('input[name=modele]:checked').forEach(i => a.push("tap_montage:" + i.value));
+    const p = document.querySelector('input[name=pack]:checked');
+    if (p && p.value) a.push("tap_pack:" + p.value);
+    else document.querySelectorAll('input[name=modele]:checked').forEach(i => a.push("tap_montage:" + i.value));
   } else {
     document.querySelectorAll('input[name=groupe]:checked').forEach(i => a.push(i.value));
   }
@@ -226,19 +266,22 @@ function articles(){
 
 function calculer(){
   const a = articles();
+  const dp = $("dejaPremium");
+  const premium = a.includes("tap_premium") || (dp && dp.checked);
   let total = 0; const det = [];
   a.forEach(x => {
     if (x === "tap_abonnement") { total += TAP_ABONNEMENT; det.push("Abonnement TAP"); }
     else if (x === "tap_premium") { total += TAP_PREMIUM; det.push("Premium"); }
-    else if (x === "tap_premium_videos") { total += prixPremiumVideos(); det.push("Premium + toutes les vidéos"); }
+    else if (x.startsWith("tap_pack:")) { const code = x.slice(9); if (PACKS[code]) { total += prixPack(code, premium); det.push(PACKS[code].nom + (premium ? " (Premium)" : "")); } }
     else if (x.startsWith("carnet_formule:")) { const g = GROUPES_CARNET.find(g => "carnet_formule:"+g[0] === x); if (g) { total += g[2]; det.push(g[1]); } }
     else if (x.startsWith("carnet_")) { const f = FORMULES_CARNET.find(f => "carnet_"+f.id === x); if (f) { total += f.prix; det.push(f.nom); } }
   });
   const ms = a.filter(x => x.startsWith("tap_montage:")).map(x => x.slice(12));
   if (ms.length) {
-    total += prixModeles(ms);
+    const p = prixModeles(ms, premium);
+    total += p;
     const base = ms.reduce((s,c) => s + prixModele(c), 0);
-    det.push(ms.length + " modèle(s) de montage" + (prixModeles(ms) < base ? ` (au lieu de ${francs(base)})` : ""));
+    det.push(ms.length + " modèle(s) de montage" + (p < base ? ` (au lieu de ${francs(base)})` : ""));
   }
   $("total").textContent = francs(total);
   $("detail").textContent = det.join(" + ");
@@ -371,7 +414,10 @@ try {
   firebase.initializeApp(firebaseConfig);
   db = firebase.firestore();
   db.collection("tapMontages").get().then(s => {
-    modeles = [...new Set(s.docs.map(d => d.get("cle")).filter(Boolean))].sort();
+    // un modele est EN VENTE : au moins une video, et aucune retiree de la vente (champ enVente)
+    const parCle = {};
+    s.docs.forEach(d => { const c = d.get("cle"); if (c) (parCle[c] ||= []).push(d.get("enVente") !== false); });
+    enVente = new Set(Object.keys(parCle).filter(c => parCle[c].every(x => x)));
     if (app === "tap") afficherOffres();
   }).catch(() => {});
   let ancien = null;
