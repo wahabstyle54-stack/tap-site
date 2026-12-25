@@ -1256,7 +1256,10 @@ function etapesVideo(p) {
   p.valeurs.filter(([n]) => !/^L[A-Z0-9]*⬇️/.test(n)).forEach(([n, v]) => {
     const mots = n.split(/➡️|⬇️|⬆️|⬅️|[ ,()=]/).map((x) => x.trim()).filter(Boolean);
     if (mots.some((m) => autresPts.has(m))) return;
-    const nouveaux = mots.filter((m) => noms.includes(m) && !vus.has(m));
+    // un point sans valeur à lui (ex. le reflet B2 de B sur un col) se place en même temps que son point de base
+    const sansValeur = (m) => !p.valeurs.some(([l]) => l.split(/➡️|⬇️|⬆️|⬅️|[ ,()=]/).includes(m));
+    const base = mots.filter((m) => noms.includes(m) && !vus.has(m));
+    const nouveaux = [...new Set([...base, ...base.map((m) => m + "2").filter((m2) => noms.includes(m2) && !vus.has(m2) && sansValeur(m2))])];
     nouveaux.forEach((m) => vus.add(m));
     et.push({ txt: phraseValeur(n, v), pts: nouveaux, traits: 0, contour: false, lst: segs, surligne: nouveaux[nouveaux.length - 1] || mots.find((m) => noms.includes(m)), ...copie() });
     if (nouveaux.length) tracerPrets();
