@@ -112,6 +112,7 @@ a.btn{text-align:center;text-decoration:none;display:block}
 .tuile-app .badge{background:#e53935}
 .btn.discret{background:transparent;border-style:dashed;font-weight:500;font-size:14px}
 .aide-ecran{background:#eef4ff;border:1px solid #c9d8f5;border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:14.5px;color:#1a2b4d}.aide-ecran summary{cursor:pointer;font-weight:700;padding:2px 0}.aide-ecran p{margin:6px 0 2px;line-height:1.45}
+.tuiles-app.petites .tuile-app{min-height:104px;background:linear-gradient(135deg,#1F3A5F,#2E5C8A);opacity:.82}.tuiles-app.petites .tuile-app.actif{opacity:1;outline:3px solid #f5b400;outline-offset:2px}.tuiles-app.petites .rond{width:48px;height:48px;font-size:28px;flex-basis:48px}
 .tuiles-esp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.tuiles-esp .btn{margin-top:0}
 .onglets{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:4px}
 .onglets button{white-space:nowrap;padding:8px 12px;border-radius:20px;border:1px solid var(--ligne);background:var(--carte);color:var(--fg);font-size:14px}
@@ -325,6 +326,7 @@ function ouvrirMenu() {
     <h3>✂ TAP</h3>
     <button data-m="tracer">✂ Tracer un patron</button>
     <button data-m="mesuresCarnet">📏 Mesures Carnet IA</button>
+    <button data-m="poches">👔 Poches, col et poignet</button>
     <button data-m="patrons">💾 Patrons enregistrés</button>
     <button data-m="montages">🎬 Vidéos de montage</button>
     <h3>📒 Carnet IA</h3>
@@ -356,6 +358,7 @@ function ouvrirMenu() {
     perso: () => aller(page(ecranPersonnel, "Personnel"), "Personnel"),
     emp: () => aller(page(ecranEspaceEmploye, "Espace employé"), "Espace employé"),
     abos: () => aller(page(ecranAbonnements, "Mes abonnements"), "Mes abonnements"),
+    poches: () => aller(page(ecranPiecesTap, "Poches, col et poignet"), "Poches, col et poignet"),
     patrons: () => aller(page(ecranPatronsEnregistres, "Patrons enregistrés"), "Patrons enregistrés"),
     montages: () => aller(page(ecranMontages, "Vidéos de montage"), "Vidéos de montage"),
     boutique: () => aller(page(ecranBoutique, "Boutique"), "Boutique"),
@@ -394,6 +397,7 @@ const AIDES = {
   "Carnet IA": "Carnet IA, c'est votre atelier dans le téléphone : les clients et leurs mesures, les commandes et les reçus, l'agenda des livraisons, le personnel, la boutique et l'argent. Le site utilise le même compte et les mêmes données que l'application.",
   "Tracer un patron": "Choisissez la catégorie, le vêtement et le modèle, puis remplissez les mesures. Les mesures marquées « facultatif » peuvent rester vides : la formule les calcule. Touchez « Voir le patron » pour obtenir le patron et ses valeurs.",
   "Mesures Carnet IA": "Choisissez un client de Carnet IA : ses mesures remplissent le patron toutes seules.",
+  "Poches, col et poignet": "Choisissez la pièce : une poche (3 formes), un col (4 formes) ou le poignet. Tapez les mesures demandées, puis touchez « Voir le patron » : la pièce se trace avec ses valeurs.",
   "Patrons enregistrés": "Ici sont gardés les patrons que vous avez enregistrés. Touchez un patron pour le rouvrir tracé, sans retaper les mesures.",
   "Vidéos de montage": "Les vidéos de montage montrent comment coudre et assembler chaque modèle. Ce sont des vidéos réelles des formations du Centre Sékou Traoré. Une vidéo se paie une seule fois et reste à vous.",
   "Mes clients": "La liste de vos clients. Touchez un client pour voir ou modifier sa fiche et ses mesures, ou tracer son patron. Les clients et leurs mesures sont gratuits.",
@@ -513,7 +517,8 @@ function ecranEspaceTap() {
     ${rubrique("Tracer un patron", [
       ["tracer", "✂️", "Nouveau patron", "Taper les mesures", false, true],
       ["client", "📏", "Mesures Carnet IA", `${E.clients.length} clients`],
-      ["std", "📐", "Mesure standard", "Client absent"]])}
+      ["std", "📐", "Mesure standard", "Client absent"],
+      ["poches", "👔", "Poches, col et poignet", "", !ab]])}
     ${rubrique("Mes travaux", [
       ["patrons", "📁", "Patrons enregistrés", "", !ab],
       ["montages", "🎬", "Vidéos de montage", "Formations filmées"]])}
@@ -521,11 +526,12 @@ function ecranEspaceTap() {
       ["annT", "📣", "Annonces", "Nouveautés"],
       ["regT", "⚙️", "Réglages", "Atelier, affichage"]])}
     ${ab ? `<a class="btn" href="${PAYER_TAP}">💳 Renouveler l'abonnement TAP (${MOYENS})</a>` : ""}
-    ${lienApp(LIEN_TAP, "👔 Poches, col et poignet : dans l'application TAP")}</div>`);
+</div>`);
   brancherDurees();
   $("#tracer").onclick = () => aller(page(() => ecranTap({}), "Tracer un patron"), "Tracer un patron");
   $("#client").onclick = () => { const st = {}; aller(page(() => ecranTap(st), "Tracer un patron"), "Tracer un patron"); aller(page(() => ecranChoixClient(st), "Mesures Carnet IA"), "Mesures Carnet IA"); };
   $("#std").onclick = () => { const st = { montrerStd: true }; aller(page(() => ecranTap(st), "Tracer un patron"), "Tracer un patron"); };
+  $("#poches").onclick = ouvrirEcran(ecranPiecesTap, "Poches, col et poignet");
   $("#patrons").onclick = ouvrirEcran(ecranPatronsEnregistres, "Patrons enregistrés");
   $("#montages").onclick = ouvrirEcran(ecranMontages, "Vidéos de montage");
   $("#annT").onclick = ouvrirEcran(ecranAnnonces, "Annonces");
@@ -939,6 +945,9 @@ function mesuresDe(st) {
   if (v === "Gilet") return [["d", "Dos (largeur)"], ["tpo", "Tour de poitrine"], ["ep", "Épaule"], ["lc", "Longueur gilet"], ...(femmeOuFille(cat) ? [["tt", "Tour de taille"]] : []), ["lt", "Longueur taille", 1], ...age, ...sein];
   if (v === "Veste" || v === "Costume") return [["d", "Dos (largeur)"], ["tpo", "Tour de poitrine"], ["ep", "Épaule"], ["lc", "Longueur veste"], ["lm", "Longueur manche"], ["tbras", "Tour de bras"],
     ...(femmeOuFille(cat) ? [["tt", "Tour de taille"]] : cat === "Homme" ? [["tt", "Tour de taille (ventre)", 1]] : []), ["lt", "Longueur taille", 1], ...age, ...sein];
+  if (v === "PiecesTap") return /^Col/.test(st.modele)
+    ? [["mcol", "Mesure du col (encolure totale)", 1], ["edev", "Encolure du devant", 1], ["edos", "Encolure du dos", 1], ["mn", "Hauteur M-N", 1], ...(/^Col[15]$/.test(st.modele) ? [["ab", "A-B (pointe du col)", 1]] : [])]
+    : [["d", "Dos (largeur)"]];
   if (v === "Robe") return [["d", "Dos (largeur)"], ["tpo", "Tour de poitrine"], ["tt", "Tour de taille"], ["tbassin", "Tour de bassin"], ["lr", "Longueur de robe"], ["lc", "Longueur du haut", 1],
     ["lt", "Longueur taille", 1], ["lgRobe", "Longueur genou", 1], ...age, ...sein];
   if (v === "Haut") return [["d", "Dos (largeur)"], ["tpo", "Tour de poitrine"], ["tt", "Tour de taille"], ["lc", "Longueur du haut", 1], ["tbassin", "Tour de bassin (si longueur du haut)", 1],
@@ -1115,6 +1124,10 @@ async function ecranPatron(st) {
   let r;
   try { r = await API.calculer({ modele: st.modele, categorie: st.categorie, mesures: mes }); }
   catch (e) { r = { erreur: "Le serveur de calcul ne répond pas. Vérifiez Internet et réessayez." }; }
+  if (r && r.reserve) {
+    ecran(`<div class="carte voile"><h3>🔒 Réservé aux abonnés TAP</h3><p class="doux">Les poches, les cols et les poignets s'ouvrent avec l'abonnement TAP.</p>${boutonsPayer("tap")}</div>`);
+    brancherActualiser(() => ecranPatron(st)); return;
+  }
   if (r && r.bloque && !r.pages) {
     ecran(`<div class="carte voile"><h3>🔒 Vos ${(r.essai && r.essai.total) || 3} aperçus gratuits sont utilisés</h3>
       <p class="doux">Sans abonnement, TAP montre le début du devant de 3 patrons seulement. Abonnez-vous pour ouvrir tous les patrons en entier : devant, dos, manches, pièces, vidéos et 3D.</p>
@@ -1164,7 +1177,7 @@ function afficherPatron(st) {
     <div class="dessins">${p.pieces.map((pc) => `<div class="piece"><h4>${esc(pc.titre)} <span class="doux" style="font-weight:400">· ${esc(pc.coupe)}</span></h4>
       <div class="cadre z${z}">${svgPiece(pc, z, !!st.tourne, { pieces: st.mode === "pieces" })}</div></div>`).join("")}</div></div>
     <div class="carte valeurs"><h3>Les valeurs</h3><table>${p.valeurs.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="v">${cm(v)}</td></tr>`).join("")}</table>
-      <p class="doux" style="margin-top:8px">Ajoutez la valeur de couture autour des pièces. La ceinture est une pièce à part.</p>
+      <p class="doux" style="margin-top:8px">Ajoutez la valeur de couture autour des pièces.${/^Jupe/.test(st.modele) ? " La ceinture est une pièce à part." : ""}</p>
       ${p.apercu ? `<div class="voile" style="margin-top:10px"><h3>🔒 La suite est réservée aux abonnés TAP</h3>${boutonsPayer("tap")}</div>` : `<button class="btn" onclick="window.print()">🖨 Imprimer</button>
       <button class="btn" id="reelle">📏 Imprimer à taille réelle (pages A4)</button>
       ${tapAbonne() ? `<button class="btn principal" id="sauverPatron">${st.enregistre ? "✔ Patron enregistré" : "💾 Enregistrer ce patron"}</button>` : ""}`}</div></div>`;
@@ -1390,7 +1403,7 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
     }
   });
   // V1
-  if (pieceSeule) { /* rien */ } else if (!tourne) s += `<line x1="${X(0)}" y1="0" x2="${X(0)}" y2="${H}" stroke="#1e5bd6" stroke-width="${fs(1.4)}" stroke-dasharray="8 5"/><text x="${X(0) + 4}" y="${H - 6 * f}" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
+  if (pieceSeule || pc.sansV1) { /* rien */ } else if (!tourne) s += `<line x1="${X(0)}" y1="0" x2="${X(0)}" y2="${H}" stroke="#1e5bd6" stroke-width="${fs(1.4)}" stroke-dasharray="8 5"/><text x="${X(0) + 4}" y="${H - 6 * f}" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
   else s += `<line x1="0" y1="${Y(0)}" x2="${W}" y2="${Y(0)}" stroke="#1e5bd6" stroke-width="${fs(1.4)}" stroke-dasharray="8 5"/><text x="${W - 4}" y="${Y(0) + 19 * f}" text-anchor="end" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
   if (fond.length && !pieceSeule && !video) s += `<polyline points="${poly(fond)}" fill="none" stroke="#9e9e9e" stroke-width="${fs(1.3)}" stroke-dasharray="6 4"/>`;
   if (parts) {
@@ -1466,6 +1479,35 @@ function bandeauDurees() {
   return `<div class="durees" role="button" tabindex="0" id="durees">${tap}<br>${car}</div>`;
 }
 function brancherDurees() { const d = $("#durees"); if (d) d.onclick = () => aller(page(ecranAbonnements, "Mes abonnements"), "Mes abonnements"); }
+
+// ================= TAP : POCHES, COL ET POIGNET (calcul sur le serveur, comme les autres patrons) =================
+const CHOIX_PIECES = [["Poches1", "👔", "Poche", "coins coupés"], ["Poches2", "👔", "Poche", "en pointe"], ["Poches3", "👔", "Poche", "arrondie"],
+  ["Col1", "🧥", "Col 1", "veste (haut + pied)"], ["Col2", "🥋", "Col 2", "Mao / officier"], ["Col3", "👕", "Col 3", "chemise / tunique"], ["Col5", "👔", "Col 4", "chemise (haut + pied)"],
+  ["Poignet", "🧵", "Poignet", "chemise"]];
+function ecranPiecesTap() {
+  const st = E.piecesTap || (E.piecesTap = { vetement: "PiecesTap", modele: "Poches1", categorie: "Homme", m: {} });
+  if (st.choix && st.choix.client) { st.m.d = st.choix.m.d || st.m.d; st.client = st.choix.client; st.choix = null; }
+  const val = (k) => st.m[k] != null && st.m[k] !== "" ? String(st.m[k]).replace(".", ",") : "";
+  const col = /^Col/.test(st.modele);
+  ecran(`<div class="tuiles-app petites">${CHOIX_PIECES.map(([id, ico, nom, sous]) => `<button class="tuile-app ${st.modele === id ? "actif" : ""}" data-pt="${id}" aria-pressed="${st.modele === id}"><span class="rond" aria-hidden="true">${ico}</span><span class="nom">${nom}</span><span class="sous">${sous}</span></button>`).join("")}</div>
+    <div class="carte mesures" style="margin-top:12px"><h3>Mesures (cm)</h3>
+      ${col ? '<p class="doux">Donnez la mesure du col, <b>ou</b> l\'encolure du devant et celle du dos (lues sur le patron). La mesure du col passe en premier.</p>' : ""}
+      ${mesuresDe(st).map(([k, n, fac]) => `<div class="ligne"><span>${n}${fac && !["mcol", "edev", "edos"].includes(k) ? " (facultatif)" : ""}</span><input placeholder="cm" inputmode="decimal" id="m_${k}" value="${val(k)}"></div>`).join("")}
+      ${!col && E.clients.length ? '<button class="btn petit" id="ptClient">Prendre le dos d\'un client de Carnet IA</button>' : ""}</div>
+    <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
+    <button class="btn principal" id="ptOk">Voir le patron</button>`);
+  const lire = () => mesuresDe(st).forEach(([k]) => st.m[k] = $("#m_" + k).value.trim());
+  document.querySelectorAll("[data-pt]").forEach((b) => b.onclick = () => { lire(); st.modele = b.dataset.pt; ecranPiecesTap(); });
+  if ($("#ptClient")) $("#ptClient").onclick = () => { lire(); st.choix = { vetement: "Chemise", categorie: "Homme" }; aller(page(() => ecranChoixClient(st.choix), "Mesures Carnet IA"), "Mesures Carnet IA"); };
+  $("#ptOk").onclick = () => {
+    lire();
+    if (!col && !nombre(st.m.d)) return champsMessage("Indiquez la largeur du dos.");
+    if (col && !nombre(st.m.mcol) && !(nombre(st.m.edev) && nombre(st.m.edos))) return champsMessage("Donnez la mesure du col, ou l'encolure du devant et celle du dos.");
+    champsMessage("");
+    const c = CHOIX_PIECES.find(([id]) => id === st.modele), titre = c[2] + " — " + c[3];
+    aller(page(() => ecranPatron(st), titre), titre);
+  };
+}
 
 // ================= LE PACK TAP + CARNET IA (−10 %) =================
 function ecranPack() {
@@ -1617,7 +1659,7 @@ async function ecranAnnonces() {
 }
 
 // ================= TAP : PATRONS ENREGISTRÉS (utilisateurs/{uid}/tapPatrons, comme TAP : { json, maj }) =================
-const nomModeleSite = (st) => st.vetement === "Jupe" ? (MODELES_JUPE.find(([id]) => id === st.modele) || [, "Jupe"])[1]
+const nomModeleSite = (st) => st.vetement === "PiecesTap" ? (CHOIX_PIECES.find(([id]) => id === st.modele) || [, , "Pièce", ""]).slice(2).join(" — ") : st.vetement === "Jupe" ? (MODELES_JUPE.find(([id]) => id === st.modele) || [, "Jupe"])[1]
   : MODELES_HAUT[st.vetement] ? st.vetement + " " + ((MODELES_HAUT[st.vetement].find(([id]) => id === st.modele) || [, ""])[1]).toLowerCase() : st.vetement;
 async function enregistrerPatron(st) {
   const id = String(Date.now()), mes = {}; mesuresDe(st).forEach(([k]) => { const v = nombre(st.m[k]); if (v) mes[k] = v; });
