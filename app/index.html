@@ -511,9 +511,9 @@ function afficherPatron(st) {
 }
 
 // ---------------- dessin d'une pièce (SVG) ----------------
-// [tourne] : la pièce est couchée (taille à gauche, ourlet à droite) pour remplir un écran large.
+// [tourne] : la pièce est couchée pour remplir un écran large : V1 en bas, A à droite, G à gauche (B, D, F, H en haut).
 function svgPiece(pc, z = 1, tourne = false) {
-  const T = tourne ? (p) => [p[1], -p[0]] : (p) => [p[0], p[1]];
+  const T = tourne ? (p) => [-p[1], p[0]] : (p) => [p[0], p[1]];
   const ct = pc.contour.map(T), pts = Object.entries(pc.points).map(([n, p]) => [n, T(p)]);
   const tous = [...ct, ...pts.map((x) => x[1]), T([0, 0])];
   let x0 = Math.min(...tous.map((p) => p[0])), x1 = Math.max(...tous.map((p) => p[0]));
@@ -532,20 +532,20 @@ function svgPiece(pc, z = 1, tourne = false) {
       s += `<line x1="0" y1="${Y(y)}" x2="${W}" y2="${Y(y)}" stroke="#9aa5bd" stroke-width="${fs(1)}" stroke-dasharray="5 4"/>`;
       s += `<text x="3" y="${Y(y) - 4 * f}" font-size="${fs(18)}" fill="#5b6686">${esc(n)}</text>`;
     } else {
-      s += `<line x1="${X(y)}" y1="0" x2="${X(y)}" y2="${H}" stroke="#9aa5bd" stroke-width="${fs(1)}" stroke-dasharray="5 4"/>`;
-      s += `<text x="${X(y) + 3}" y="${16 * f}" font-size="${fs(18)}" fill="#5b6686">${esc(n)}</text>`;
+      s += `<line x1="${X(-y)}" y1="0" x2="${X(-y)}" y2="${H}" stroke="#9aa5bd" stroke-width="${fs(1)}" stroke-dasharray="5 4"/>`;
+      s += `<text x="${X(-y) + 3}" y="${16 * f}" font-size="${fs(18)}" fill="#5b6686">${esc(n)}</text>`;
     }
   });
   // V1
   if (!tourne) s += `<line x1="${X(0)}" y1="0" x2="${X(0)}" y2="${H}" stroke="#1e5bd6" stroke-width="${fs(1.4)}" stroke-dasharray="8 5"/><text x="${X(0) + 4}" y="${H - 6 * f}" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
-  else s += `<line x1="0" y1="${Y(0)}" x2="${W}" y2="${Y(0)}" stroke="#1e5bd6" stroke-width="${fs(1.4)}" stroke-dasharray="8 5"/><text x="${W - 4}" y="${Y(0) - 5 * f}" text-anchor="end" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
+  else s += `<line x1="0" y1="${Y(0)}" x2="${W}" y2="${Y(0)}" stroke="#1e5bd6" stroke-width="${fs(1.4)}" stroke-dasharray="8 5"/><text x="${W - 4}" y="${Y(0) + 19 * f}" text-anchor="end" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
   s += `<polygon points="${poly(ct)}" fill="#cfe2ff" fill-opacity=".45" stroke="#16237d" stroke-width="${fs(2.2)}" stroke-linejoin="round"/>`;
   if (pc.pince) s += `<polyline points="${poly(pc.pince.map(T))}" fill="none" stroke="#16237d" stroke-width="${fs(1.5)}"/>`;
   if (pc.fente) s += `<polyline points="${poly(pc.fente.map(T))}" fill="none" stroke="#b71c1c" stroke-width="${fs(2.4)}" stroke-dasharray="7 5"/>`;
   const cx = (x0 + x1) / 2;
   pts.forEach(([n, p]) => {
     s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${fs(5)}" fill="#b57a0a"/>`;
-    const droite = tourne ? p[0] < cx : p[0] >= -0.01;
+    const droite = tourne ? p[0] >= cx : p[0] >= -0.01;
     s += `<text x="${X(p[0]) + (droite ? 8 : -8) * f}" y="${Y(p[1]) - 7 * f}" font-size="${fs(21)}" font-weight="700" fill="#0d1b3d" text-anchor="${droite ? "start" : "end"}">${esc(n)}</text>`;
   });
   return s + "</svg>";
