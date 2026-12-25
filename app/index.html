@@ -114,6 +114,7 @@ a.btn{text-align:center;text-decoration:none;display:block}
 .aide-ecran{background:#eef4ff;border:1px solid #c9d8f5;border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:14.5px;color:#1a2b4d}.aide-ecran summary{cursor:pointer;font-weight:700;padding:2px 0}.aide-ecran p{margin:6px 0 2px;line-height:1.45}
 .tuiles-app.petites .tuile-app{min-height:104px;background:linear-gradient(135deg,#1F3A5F,#2E5C8A);opacity:.82}.tuiles-app.petites .tuile-app.actif{opacity:1;outline:3px solid #f5b400;outline-offset:2px}.tuiles-app.petites .rond{width:48px;height:48px;font-size:28px;flex-basis:48px}
 .btn.carte-bancaire{background:#fff;border:2px solid #1a73e8;color:#1a3a8f;font-weight:600}
+.btn.colore{color:#fff;border:0;font-weight:700}.btn.colore.vert{background:linear-gradient(135deg,#0F6B4F,#1E9A72)}.btn.colore.bleu{background:linear-gradient(135deg,#1F3A5F,#2E5C8A)}
 .tuiles-esp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.tuiles-esp .btn{margin-top:0}
 .onglets{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:4px}
 .onglets button{white-space:nowrap;padding:8px 12px;border-radius:20px;border:1px solid var(--ligne);background:var(--carte);color:var(--fg);font-size:14px}
@@ -140,7 +141,7 @@ a.btn{text-align:center;text-decoration:none;display:block}
 .vues{display:flex;gap:8px;margin-bottom:10px}
 .vues button{flex:1;padding:12px;border-radius:10px;border:1.5px solid var(--marine);background:var(--carte);color:var(--marine);font-weight:700}
 .vues button.actif{background:var(--marine);color:#fff}
-.zoom{display:flex;gap:6px;align-items:center;margin:6px 0}
+.zoom{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.zoom>button{min-height:42px}
 .zoom button{width:44px;height:40px;border-radius:8px;border:1px solid var(--champ);background:var(--carte);color:var(--fg);font-size:20px}
 .zoom span{font-size:14px;color:var(--doux)}
 main.large{max-width:1200px}
@@ -331,7 +332,7 @@ function ouvrirMenu() {
     <button data-m="tracer">✂ Tracer un patron</button>
     <button data-m="mesuresCarnet">📏 Mesures Carnet IA</button>
     <button data-m="poches">👔 Poches, col et poignet</button>
-    <button data-m="patrons">💾 Patrons enregistrés</button>
+    <button data-m="patrons">📁 Patrons enregistrés</button>
     <button data-m="montages">🎬 Vidéos de montage</button>
     <h3>📒 Carnet IA</h3>
     <button data-m="clients">👤 Mes clients</button>
@@ -1068,7 +1069,7 @@ function ecranTap(st) {
   ecran(`<div class="carte">
       <h3>Client</h3>
       <p>${st.client ? "<b>" + esc(st.client.nom) + "</b>" : '<span class="doux">Aucun client choisi : tapez les mesures.</span>'}</p>
-      <button class="btn petit" id="choisirClient">${st.client ? "Changer de client" : "Choisir un client de Carnet"}</button>
+      <button class="btn colore vert" id="choisirClient">📏 ${st.client ? "Changer de client" : "Prendre les mesures d'un client Carnet IA"}</button>
     </div>
     <div class="carte"><h3>Catégorie</h3>
       <div class="grille cats">${[["Homme", "👨🏾", "homme"], ["Femme", "👩🏾", "femme"], ["Garçon", "👦🏾", "garcon"], ["Fille", "👧🏾", "fille"]].map(([c, ico, cl]) => `<button class="cat ${cl} ${st.categorie === c ? "actif" : ""}" data-cat="${c}" aria-pressed="${st.categorie === c}"><span class="ico" aria-hidden="true">${ico}</span>${c}</button>`).join("")}</div>
@@ -1085,7 +1086,7 @@ function ecranTap(st) {
     <div class="carte mesures"><h3>Mesures (cm)</h3>${st.origine ? `<p class="doux">Origine : ${esc(st.origine)} (modifiable)</p>` : ""}
       ${mesuresDe(st).map(([k, n, fac]) => `<div class="ligne"><span>${n}${fac ? " (facultatif)" : ""}</span><input placeholder="cm" inputmode="decimal" id="m_${k}" value="${val(k)}"></div>`).join("")}
     </div>
-    ${st.montrerStd ? "" : `<button class="btn" id="ouvrirStd">📐 Mesure standard (client absent)</button>`}
+    ${st.montrerStd ? "" : `<button class="btn colore bleu" id="ouvrirStd">📐 Mesure standard (client absent)</button>`}
     <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
     <button class="btn principal" id="calc">Voir le patron</button>`);
   if ($("#ouvrirStd")) $("#ouvrirStd").onclick = () => { lireMesures(); st.montrerStd = true; ecranTap(st); setTimeout(() => $("#panStd") && $("#panStd").scrollIntoView({ behavior: "smooth" }), 50); };
@@ -1171,7 +1172,7 @@ function afficherPatron(st) {
   }
   html += `<div class="patron"><div class="gauche">
     <div class="zoom"><button class="zm" data-d="-1" aria-label="Réduire">−</button><button class="zm" data-d="1" aria-label="Agrandir">+</button>
-    <button class="tourner" aria-pressed="${!!st.tourne}" aria-label="Tourner le patron" style="width:auto;padding:0 12px;font-size:15px">⟲ ${st.tourne ? "Mettre debout" : "Coucher"}</button>
+    <button class="tourner" aria-pressed="${!!st.tourne}" aria-label="Faire tourner le patron" style="width:auto;height:auto;min-height:42px;padding:4px 10px;font-size:15px;line-height:1.15;white-space:nowrap">🔄 Faire tourner</button>
     ${p.apercu ? "" : `<button class="mode" data-m="video" aria-pressed="${st.mode === "video"}" style="width:auto;padding:0 12px;font-size:15px">🎬 Vidéo</button>`}
     ${p.apercu ? "" : `${/^Jupe/.test(st.modele) ? `<button id="b3d" style="width:auto;padding:0 12px;font-size:15px">🧊 3D</button>` : ""}
     <button class="mode" data-m="pieces" aria-pressed="${st.mode === "pieces"}" style="width:auto;padding:0 12px;font-size:15px">✂ ${st.mode === "pieces" ? "Patron" : "Pièces"}</button>`}
@@ -1184,7 +1185,7 @@ function afficherPatron(st) {
       <p class="doux" style="margin-top:8px">Ajoutez la valeur de couture autour des pièces.${/^Jupe/.test(st.modele) ? " La ceinture est une pièce à part." : ""}</p>
       ${p.apercu ? `<div class="voile" style="margin-top:10px"><h3>🔒 La suite est réservée aux abonnés TAP</h3>${boutonsPayer("tap")}</div>` : `<button class="btn" onclick="window.print()">🖨 Imprimer</button>
       <button class="btn" id="reelle">📏 Imprimer à taille réelle (pages A4)</button>
-      ${tapAbonne() ? `<button class="btn principal" id="sauverPatron">${st.enregistre ? "✔ Patron enregistré" : "💾 Enregistrer ce patron"}</button>` : ""}`}</div></div>`;
+      ${tapAbonne() ? `<button class="btn principal" id="sauverPatron">${st.enregistre ? "✔ Patron enregistré" : "📁 Enregistrer ce patron"}</button>` : ""}`}</div></div>`;
   const sep = st.mode === "pieces" ? p.pieces.filter((pc) => pc.parties).map((pc) => `<div class="carte"><h3>✂ ${esc(pc.titre)} — ${pc.parties.length} pièces séparées</h3><p class="doux">Les surfaces hachurées sont à retirer. Ajoutez la valeur de couture autour de chaque pièce.</p><div class="separees">` + pc.parties.map((q, i) => `<div class="piece"><h4><span class="pastille" style="background:${COUL_PIECE[q.coul]}">${i + 1}</span> ${esc(q.nom)} <span class="doux" style="font-weight:400">· ${esc(pc.coupe)}</span></h4>
       <div class="cadre">${svgPiece({ ...pc, titre: q.nom, contour: q.contour, lignes: [], traits: [], gris: [], fond: null, ref: null, pince: null, fente: null }, 1, false, { pieces: true, seule: true, coul: q.coul })}</div></div>`).join("") + "</div></div>").join("") : "";
   corps.innerHTML = html + sep + '<div id="zone3d"></div>';
@@ -1680,7 +1681,7 @@ async function ecranPatronsEnregistres() {
   catch (e) { ecran('<div class="bandeau erreur">Lecture impossible. Vérifiez Internet.</div>'); return; }
   l.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
   ecran(`<input id="cherche" placeholder="Chercher (client, modèle)" aria-label="Chercher un patron"><div class="carte liste" id="liste" style="margin-top:10px"></div>
-    <p class="doux">Pour enregistrer un patron : tracez-le, puis touchez « 💾 Enregistrer ce patron » sous les valeurs.</p>`);
+    <p class="doux">Pour enregistrer un patron : tracez-le, puis touchez « 📁 Enregistrer ce patron » sous les valeurs.</p>`);
   const dessiner = () => {
     const q = $("#cherche").value.trim().toLowerCase(), f = l.filter((p) => !q || `${p.clientNom} ${p.modele} ${p.vetement}`.toLowerCase().includes(q));
     $("#liste").innerHTML = f.length ? f.map((p) => `<div class="client" data-p="${esc(p._doc)}" role="button" tabindex="0"><span><b>${esc(p.modele || p.vetement)}</b> · ${esc(p.categorie || "")}<br><span class="doux">${esc(p.clientNom || "Sans client")} · ${esc(p.date || "")}${p.site ? "" : " · enregistré dans l'application"}</span></span>
