@@ -58,6 +58,10 @@ button:not(:disabled):active,.btn:active,.client:active,.choix:active{transform:
 .telech.tap{background:linear-gradient(135deg,#1F3A5F,#2E5C8A)}.telech.carnet{background:linear-gradient(135deg,#5B2C83,#8A4FBF)}
 .trace{stroke-dasharray:1;stroke-dashoffset:1;animation:tracer 2.6s ease-in-out forwards}
 @keyframes tracer{to{stroke-dashoffset:0}}
+.menu{position:fixed;inset:0;z-index:20}.menu-fond{position:absolute;inset:0;background:rgba(0,0,0,.35)}
+.menu-panneau{position:absolute;top:0;left:0;bottom:0;width:min(300px,86vw);background:var(--carte);padding:14px;overflow:auto;box-shadow:4px 0 16px rgba(0,0,0,.2)}
+.menu-panneau button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px;border:0;border-radius:10px;background:transparent;color:var(--fg);font-size:16px}
+.menu-panneau button:hover{background:var(--bg)}.menu-panneau h3{margin:12px 6px 4px;font-size:13px;color:var(--doux);text-transform:uppercase}
 .btn{display:block;width:100%;padding:12px;border-radius:10px;border:1px solid var(--ligne);background:var(--carte);color:var(--fg);margin-top:10px;font-weight:600}
 .btn.principal{background:var(--marine);border-color:var(--marine);color:#fff}
 .carte>.ligne{display:flex;align-items:center;gap:8px;margin:6px 0}
@@ -122,7 +126,8 @@ footer{text-align:center;font-size:13px;color:var(--doux);padding:20px 16px 40px
 </style>
 </head>
 <body>
-<header><h1 id="titre">TAP et Carnet de mesure</h1><button id="btnRetour" class="cache" aria-label="Retour">← Retour</button></header>
+<header><button id="btnMenu" class="cache" aria-label="Menu" aria-expanded="false" style="font-size:20px;padding:2px 10px">☰</button><h1 id="titre">TAP et Carnet de mesure</h1><button id="btnRetour" class="cache" aria-label="Retour">← Retour</button></header>
+<div id="menu" class="menu cache" role="dialog" aria-label="Menu"><div class="menu-fond" id="menuFond"></div><nav class="menu-panneau" id="menuPanneau"></nav></div>
 <main id="ecran"><div class="charge">Chargement…</div></main>
 <footer>
   Plus de fonctions dans les applications :
@@ -266,6 +271,7 @@ function aller(fn, titre) {
   $("#ecran").classList.remove("large"); $("#ecran").style.maxWidth = "";
   E.pile.push(fn); $("#titre").textContent = titre || "TAP et Carnet de mesure";
   $("#btnRetour").classList.toggle("cache", E.pile.length <= 1);
+  $("#btnMenu").classList.toggle("cache", !E.uid);
   window.scrollTo(0, 0); fn();
 }
 function retour() {
@@ -276,6 +282,58 @@ function retour() {
 // rebond au clic sur tout ce qui est cliquable (comme dans Carnet IA)
 document.addEventListener("pointerdown", (ev) => { const b = ev.target.closest("button,.btn,.client,.choix,.cat,.gros,.telech"); if (!b || b.disabled) return; b.classList.remove("rebond"); void b.offsetWidth; b.classList.add("rebond"); }, true);
 document.addEventListener("animationend", (ev) => { if (ev.animationName === "rebond") ev.target.classList.remove("rebond"); });
+
+// ---------------- menu ☰ (visible dans chaque partie) ----------------
+function ouvrirMenu() {
+  const cj = carnetJours();
+  $("#menuPanneau").innerHTML = `<p style="margin:4px 6px 10px"><b>${esc((E.atelier && E.atelier.nom) || "Mon atelier")}</b><br><span class="doux">${esc(E.compte || "")}</span></p>
+    <button data-m="accueil">🏠 Accueil</button>
+    <h3>✂ TAP</h3>
+    <button data-m="tracer">✂ Tracer un patron</button>
+    <button data-m="mesuresCarnet">📏 Mesures Carnet IA</button>
+    <h3>📒 Carnet IA</h3>
+    <button data-m="clients">👤 Mes clients</button>
+    <button data-m="cmds">📦 Commandes</button>
+    <button data-m="agenda">📅 Agenda</button>
+    <button data-m="perso">👥 Personnel</button>
+    <button data-m="emp">🧵 Espace employé</button>
+    <h3>Compte</h3>
+    <button data-m="abos">⭐ Mes abonnements</button>
+    <button data-m="telech">⬇ Télécharger les applications</button>
+    <button data-m="sortir">🚪 Se déconnecter</button>`;
+  $("#menu").classList.remove("cache"); $("#btnMenu").setAttribute("aria-expanded", "true");
+  const fermer = () => { $("#menu").classList.add("cache"); $("#btnMenu").setAttribute("aria-expanded", "false"); };
+  $("#menuFond").onclick = fermer;
+  const ac = { accueil: () => { E.pile = []; aller(page(ecranAccueil, "TAP et Carnet de mesure")); },
+    tracer: () => aller(page(() => ecranTap({}), "Tracer un patron"), "Tracer un patron"),
+    mesuresCarnet: () => { const st = {}; aller(page(() => ecranTap(st), "Tracer un patron"), "Tracer un patron"); aller(page(() => ecranChoixClient(st), "Mesures Carnet IA"), "Mesures Carnet IA"); },
+    clients: () => aller(page(ecranClients, "Mes clients"), "Mes clients"),
+    cmds: () => aller(page(ecranCommandes, "Commandes"), "Commandes"),
+    agenda: () => aller(page(ecranAgenda, "Agenda"), "Agenda"),
+    perso: () => aller(page(ecranPersonnel, "Personnel"), "Personnel"),
+    emp: () => aller(page(ecranEspaceEmploye, "Espace employé"), "Espace employé"),
+    abos: () => aller(page(ecranAbonnements, "Mes abonnements"), "Mes abonnements"),
+    telech: () => aller(page(() => { ecran(boutonsTelecharger()); brancherTelecharger(); }, "Télécharger"), "Télécharger"),
+    sortir: () => API.deconnecter() };
+  $("#menuPanneau").querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { fermer(); arreterVideo(); ac[b.dataset.m](); });
+}
+$("#btnMenu").onclick = ouvrirMenu;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#menu").classList.add("cache"); });
+
+// ---------------- mes abonnements (TAP et Carnet IA) ----------------
+function ecranAbonnements() {
+  const t = E.tap, cj = carnetJours(), jours = (ms) => Math.max(0, Math.ceil((ms - Date.now()) / 86400000));
+  const tapLigne = tapAbonne()
+    ? `<div class="bandeau ok">⭐ Abonnement ${esc(t.formule === "premium" ? "Premium" : "TAP")} actif jusqu'au <b>${dateFr(finMs(t.fin))}</b> (${jours(finMs(t.fin))} jours restants).</div>`
+    : `<div class="bandeau essai">${t && t.formule && t.formule !== "essai" ? "Abonnement TAP terminé le " + dateFr(finMs(t.fin)) + "." : "Essai : le début du devant de 3 patrons."} Aperçus restants : <b>${Math.max(3 - ((t && t.utilises) || 0), 0)} / 3</b>.</div>`;
+  const carLigne = carnetAbonne()
+    ? `<div class="bandeau ok">⭐ Abonnement Carnet IA actif jusqu'au <b>${dateFr(cj.fin)}</b> (${cj.jours} jours restants).</div>`
+    : `<div class="bandeau essai">${cj && cj.fin ? "Abonnement Carnet IA terminé le " + dateFr(cj.fin) + "." : "Pas d'abonnement Carnet IA."} Clients et mesures restent gratuits.</div>`;
+  ecran(`<div class="carte"><h3>✂ TAP</h3>${tapLigne}<a class="btn principal" href="${PAYER_TAP}">💳 ${tapAbonne() ? "Renouveler" : "Payer"} l'abonnement TAP (${MOYENS})</a></div>
+    <div class="carte"><h3>📒 Carnet IA</h3>${carLigne}<a class="btn principal" href="${PAYER_CARNET}">💳 ${carnetAbonne() ? "Renouveler" : "Payer"} l'abonnement Carnet IA (${MOYENS})</a></div>
+    <button class="btn" data-actu="1">↻ Actualiser après un paiement</button>`);
+  brancherActualiser(ecranAbonnements);
+}
 $("#btnRetour").onclick = retour;
 const page = (fn, titre) => { fn.titre = titre; return fn; };
 const ecran = (html) => { $("#ecran").innerHTML = html; };
@@ -334,7 +392,7 @@ function ecranConnexion() {
 function ecranAccueil() {
   const nomAt = (E.atelier && (E.atelier.nom || E.atelier.nomAtelier)) || "Mon atelier";
   const cj = carnetJours();
-  const etatTap = tapAbonne() ? `⭐ Abonné jusqu'au ${dateFr(finMs(E.tap.fin))}` : "Non abonné · le devant de chaque patron est gratuit";
+  const etatTap = tapAbonne() ? `⭐ Abonné jusqu'au ${dateFr(finMs(E.tap.fin))}` : "Non abonné · essai : le début de 3 patrons";
   const etatCarnet = carnetAbonne() ? `⭐ Abonné jusqu'au ${dateFr(cj.fin)}` : "Non abonné · clients et mesures gratuits";
   ecran(`<p style="margin:0 0 14px"><b>${esc(nomAt)}</b><br><span class="doux">${esc(E.compte)}</span></p>
     <div class="gros-boutons">
@@ -352,7 +410,7 @@ function ecranAccueil() {
 function ecranEspaceTap() {
   const bandeau = tapAbonne()
     ? `<div class="bandeau ok">⭐ Abonnement TAP actif jusqu'au ${dateFr(finMs(E.tap.fin))} : tous les patrons sont ouverts.</div>`
-    : `<div class="bandeau essai">Sans abonnement TAP, le devant de chaque patron est gratuit. Le reste (dos, manches, autres parties) est réservé aux abonnés TAP.</div>${boutonsPayer("tap")}`;
+    : `<div class="bandeau essai">Sans abonnement TAP, vous voyez seulement le début du devant de 3 patrons (aperçu), puis tout est bloqué. Abonnez-vous pour ouvrir tous les patrons en entier.</div>${boutonsPayer("tap")}`;
   ecran(`${bandeau}
     <div class="carte">
       <h3>✂ Tracer un patron</h3>
@@ -912,6 +970,12 @@ async function ecranPatron(st) {
   let r;
   try { r = await API.calculer({ modele: st.modele, categorie: st.categorie, mesures: mes }); }
   catch (e) { r = { erreur: "Le serveur de calcul ne répond pas. Vérifiez Internet et réessayez." }; }
+  if (r && r.bloque && !r.pages) {
+    ecran(`<div class="carte voile"><h3>🔒 Vos ${(r.essai && r.essai.total) || 3} aperçus gratuits sont utilisés</h3>
+      <p class="doux">Sans abonnement, TAP montre le début du devant de 3 patrons seulement. Abonnez-vous pour ouvrir tous les patrons en entier : devant, dos, manches, pièces, vidéos et 3D.</p>
+      ${boutonsPayer("tap")}</div>`);
+    brancherActualiser(() => ecranPatron(st)); return;
+  }
   if (!r || r.erreur) { ecran(`<div class="bandeau erreur">${esc((r && r.erreur) || "Erreur")}</div><button class="btn" id="re">Réessayer</button>`); $("#re").onclick = () => ecranPatron(st); return; }
   st.resultat = r; st.onglet = Math.min(st.onglet || 0, r.pages.length - 1);
   if (st.tourne == null) st.tourne = window.innerWidth > window.innerHeight * 1.2 && r.pages[0].pieces.length === 1;
@@ -920,17 +984,17 @@ async function ecranPatron(st) {
 
 function afficherPatron(st) {
   $("#ecran").classList.add("large"); $("#ecran").style.maxWidth = window.innerWidth >= 900 ? "none" : "";
-  const r = st.resultat, p = r.pages[st.onglet], ouvert = p.gratuit || tapAbonne();
+  const r = st.resultat, p = r.pages[st.onglet], ouvert = !p.bloque;
   ecran(`${st.client ? `<p class="doux" style="margin:0 0 8px">Client : <b>${esc(st.client.nom)}</b> · ${esc(st.categorie)}</p>` : `<p class="doux" style="margin:0 0 8px">${esc(st.categorie)}</p>`}
-    <div class="onglets" role="tablist">${r.pages.map((x, i) => `<button role="tab" aria-selected="${i === st.onglet}" class="${i === st.onglet ? "actif" : ""}" data-i="${i}">${esc(x.titre)}${x.gratuit || tapAbonne() ? "" : " 🔒"}</button>`).join("")}</div>
+    <div class="onglets" role="tablist">${r.pages.map((x, i) => `<button role="tab" aria-selected="${i === st.onglet}" class="${i === st.onglet ? "actif" : ""}" data-i="${i}">${esc(x.titre)}${x.bloque ? " 🔒" : x.apercu ? " (aperçu)" : ""}</button>`).join("")}</div>
     <div id="corps"></div>`);
   document.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => { arreterVideo(); st.onglet = +b.dataset.i; afficherPatron(st); });
   const corps = $("#corps");
   if (!ouvert) {
     corps.innerHTML = `<div class="carte voile"><h3>🔒 Réservé aux abonnés TAP</h3>
-      <p class="doux">Le devant est offert. Pour voir cette partie, payez l'abonnement TAP ici, par mobile money : il s'active tout seul.</p>
+      <p class="doux">Pendant l'essai, seul le début du devant de 3 patrons s'affiche. Pour voir cette partie, payez l'abonnement TAP ici, par mobile money : il s'active tout seul.</p>
       ${boutonsPayer("tap")}</div>`;
-    brancherActualiser(() => afficherPatron(st));
+    brancherActualiser(() => ecranPatron(st));
     return;
   }
   let html = "";
@@ -939,12 +1003,16 @@ function afficherPatron(st) {
       <button class="btn petit" id="moins" aria-label="Moins">−</button><b style="flex:none">${st.traine == null ? 15 : st.traine} cm</b><button class="btn petit" id="plus" aria-label="Plus">+</button></div>`;
   }
   const z = st.zoom || 1;
+  if (p.apercu) {
+    html += `<div class="bandeau essai">👀 Aperçu gratuit : seulement le début du devant. Aperçus restants : <b>${r.essai ? r.essai.restants : 0} / ${r.essai ? r.essai.total : 3}</b>.</div>`;
+    st.mode = null;
+  }
   html += `<div class="patron"><div class="gauche">
     <div class="zoom"><button class="zm" data-d="-1" aria-label="Réduire">−</button><button class="zm" data-d="1" aria-label="Agrandir">+</button>
     <button class="tourner" aria-pressed="${!!st.tourne}" aria-label="Tourner le patron" style="width:auto;padding:0 12px;font-size:15px">⟲ ${st.tourne ? "Mettre debout" : "Coucher"}</button>
-    <button class="mode" data-m="video" aria-pressed="${st.mode === "video"}" style="width:auto;padding:0 12px;font-size:15px">🎬 Vidéo</button>
-    ${/^Jupe/.test(st.modele) ? `<button id="b3d" style="width:auto;padding:0 12px;font-size:15px">🧊 3D</button>` : ""}
-    <button class="mode" data-m="pieces" aria-pressed="${st.mode === "pieces"}" style="width:auto;padding:0 12px;font-size:15px">✂ ${st.mode === "pieces" ? "Patron" : "Pièces"}</button>
+    ${p.apercu ? "" : `<button class="mode" data-m="video" aria-pressed="${st.mode === "video"}" style="width:auto;padding:0 12px;font-size:15px">🎬 Vidéo</button>`}
+    ${p.apercu ? "" : `${/^Jupe/.test(st.modele) ? `<button id="b3d" style="width:auto;padding:0 12px;font-size:15px">🧊 3D</button>` : ""}
+    <button class="mode" data-m="pieces" aria-pressed="${st.mode === "pieces"}" style="width:auto;padding:0 12px;font-size:15px">✂ ${st.mode === "pieces" ? "Patron" : "Pièces"}</button>`}
     <span>${z === 1 ? "Tout le patron est à l'écran. + pour agrandir." : "Agrandi ×" + z + " : faites glisser l'image."}</span></div>
     ${st.mode === "video" ? `<div class="carte lecteur"><p id="phrase" aria-live="polite" style="font-size:18px;margin:0 0 8px;min-height:48px"></p>
       <div class="rangee"><button class="btn petit" id="vPause">⏸ Pause</button><button class="btn petit" id="vRecul">⏮ Recommencer</button><button class="btn petit" id="vVoix">🔊 Voix : oui</button><button class="btn petit" id="vStop">✖ Fermer la vidéo</button></div></div>` : ""}
@@ -952,15 +1020,16 @@ function afficherPatron(st) {
       <div class="cadre z${z}">${svgPiece(pc, z, !!st.tourne, { pieces: st.mode === "pieces" })}</div></div>`).join("")}</div></div>
     <div class="carte valeurs"><h3>Les valeurs</h3><table>${p.valeurs.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="v">${cm(v)}</td></tr>`).join("")}</table>
       <p class="doux" style="margin-top:8px">Ajoutez la valeur de couture autour des pièces. La ceinture est une pièce à part.</p>
-      <button class="btn" onclick="window.print()">🖨 Imprimer</button>
-      <button class="btn" id="reelle">📏 Imprimer à taille réelle (pages A4)</button></div></div>`;
+      ${p.apercu ? `<div class="voile" style="margin-top:10px"><h3>🔒 La suite est réservée aux abonnés TAP</h3>${boutonsPayer("tap")}</div>` : `<button class="btn" onclick="window.print()">🖨 Imprimer</button>
+      <button class="btn" id="reelle">📏 Imprimer à taille réelle (pages A4)</button>`}</div></div>`;
   const sep = st.mode === "pieces" ? p.pieces.filter((pc) => pc.parties).map((pc) => `<div class="carte"><h3>✂ ${esc(pc.titre)} — ${pc.parties.length} pièces séparées</h3><p class="doux">Les surfaces hachurées sont à retirer. Ajoutez la valeur de couture autour de chaque pièce.</p><div class="separees">` + pc.parties.map((q, i) => `<div class="piece"><h4><span class="pastille" style="background:${COUL_PIECE[q.coul]}">${i + 1}</span> ${esc(q.nom)} <span class="doux" style="font-weight:400">· ${esc(pc.coupe)}</span></h4>
       <div class="cadre">${svgPiece({ ...pc, titre: q.nom, contour: q.contour, lignes: [], traits: [], gris: [], fond: null, ref: null, pince: null, fente: null }, 1, false, { pieces: true, seule: true, coul: q.coul })}</div></div>`).join("") + "</div></div>").join("") : "";
   corps.innerHTML = html + sep + '<div id="zone3d"></div>';
   if ($("#b3d")) $("#b3d").onclick = () => { ouvrir3D(st); setTimeout(() => $("#zone3d").scrollIntoView({ behavior: "smooth" }), 200); };
   corps.querySelectorAll(".tourner").forEach((b) => b.onclick = () => { st.tourne = !st.tourne; afficherPatron(st); });
   corps.querySelectorAll(".mode").forEach((b) => b.onclick = () => { arreterVideo(); st.mode = st.mode === b.dataset.m ? null : b.dataset.m; afficherPatron(st); });
-  $("#reelle").onclick = () => imprimerTailleReelle(p, st);
+  if ($("#reelle")) $("#reelle").onclick = () => imprimerTailleReelle(p, st);
+  if (p.apercu) brancherActualiser(() => ecranPatron(st));
   if (st.mode === "video") lancerVideo(st, p);
   corps.querySelectorAll(".zm").forEach((b) => b.onclick = () => { st.zoom = Math.max(1, Math.min(4, (st.zoom || 1) + Number(b.dataset.d))); afficherPatron(st); });
   if (p.traine) {
