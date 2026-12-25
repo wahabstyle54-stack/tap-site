@@ -24,6 +24,7 @@ p{margin:6px 0}
 .doux{color:var(--doux);font-size:14px}
 label{display:block;font-size:14px;color:var(--doux);margin:10px 0 4px}
 input,select{width:100%;font-size:17px;padding:10px 12px;border:1.5px solid var(--champ);border-radius:8px;background:var(--fondchamp);color:var(--fg)}
+textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--champ);border-radius:8px;background:var(--fondchamp);color:var(--fg);box-sizing:border-box}
 input:focus,select:focus{outline:2px solid var(--marine);outline-offset:1px}
 input::placeholder{color:var(--doux);opacity:.8}
 button{font-size:16px;cursor:pointer}
@@ -80,6 +81,20 @@ a.btn{text-align:center;text-decoration:none;display:block}
 .grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .choix{padding:12px;border:1px solid var(--ligne);border-radius:10px;background:var(--carte);color:var(--fg);text-align:left}
 .choix.actif{border:2px solid var(--marine)}
+.durees{background:var(--carte);border:1px solid var(--ligne);border-left:5px solid var(--marine);border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:14px;line-height:1.6;cursor:pointer}
+.video16{position:relative;padding-top:56.25%;margin-top:10px;border-radius:10px;overflow:hidden;background:#000}.video16 iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.imagesAstuce{display:flex;gap:8px;overflow-x:auto;margin-top:8px}.imagesAstuce img{max-height:260px;max-width:100%;border-radius:10px}
+.nouveau{background:#c62828;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;vertical-align:middle}
+.badge{background:#c62828;color:#fff;border-radius:10px;padding:0 7px;font-size:12px;margin-left:6px}
+.annonce.tap{border-left:5px solid #1565c0}.annonce.carnet{border-left:5px solid #2e7d32}.annonce.pack{border-left:5px solid #b8860b;background:var(--orpale)}
+.vignette{width:44px;height:44px;object-fit:cover;border-radius:8px}.rangee>.vignette{flex:0 0 44px}
+.petitTableau{width:100%;border-collapse:collapse;font-size:14px}.petitTableau td{padding:6px 4px;border-bottom:1px solid var(--ligne)}.petitTableau td:last-child{text-align:right;white-space:nowrap}
+.tuiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.tuile{background:var(--carte);border:1px solid var(--ligne);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}.tuile span{font-size:13px;opacity:.8}.tuile b{font-size:19px;margin:2px 0}.tuile small{font-size:12px;opacity:.75}
+.tuile.vert{border-left:5px solid #2e7d32}.tuile.rouge{border-left:5px solid #c62828}
+.barre{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr auto;gap:8px;align-items:center;font-size:13px;margin:6px 0}.barre div{background:var(--ligne);border-radius:6px;height:10px;overflow:hidden}.barre i{display:block;height:100%;background:#c62828}
+.ligneChamp{margin:4px 0}.ligneChamp input{flex:1 1 auto;min-width:0}.rangee>.btn.petit,.ligneChamp>.btn{flex:0 0 auto;width:auto;padding:8px 12px}.liste .client b{white-space:nowrap}
+.tuiles-esp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.tuiles-esp .btn{margin-top:0}
 .onglets{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:4px}
 .onglets button{white-space:nowrap;padding:8px 12px;border-radius:20px;border:1px solid var(--ligne);background:var(--carte);color:var(--fg);font-size:14px}
 .onglets button.actif{background:var(--marine);color:#fff;border-color:var(--marine)}
@@ -243,7 +258,7 @@ const API = {
     const lire = (d) => { if (d.get("s") === true) return null; const j = d.get("j"); if (!j) return null; try { return JSON.parse(j); } catch (e) { return null; } };
     E.clients = cl.docs.map(lire).filter((c) => c && c.nom).sort((a, b) => a.nom.toLowerCase().localeCompare(b.nom.toLowerCase()));
     E.fiches = {}; fi.docs.forEach((d) => { const f = lire(d); if (f) E.fiches[f.id || d.id] = f; });
-    if (ch && ch.exists) { try { const t = JSON.parse(ch.get("j")); if (Array.isArray(t) && t.length) E.champs = t.map((c) => ({ id: c.id, nom: c.nom, groupe: c.groupe || "HAUT" })); } catch (e) {} }
+    if (ch && ch.exists) { try { const t = JSON.parse(ch.get("j")); if (Array.isArray(t) && t.length) E.champsBruts = t; if (Array.isArray(t) && t.length) E.champs = t.map((c) => ({ id: c.id, nom: c.nom, groupe: c.groupe || "HAUT" })); } catch (e) {} }
     if (at && at.exists) { try { E.atelier = JSON.parse(at.get("j")); } catch (e) {} }
     E.carnet = ab && ab.exists ? ab.data() : null;
     E.tap = tab && tab.exists ? tab.data() : null;
@@ -291,14 +306,23 @@ function ouvrirMenu() {
     <h3>✂ TAP</h3>
     <button data-m="tracer">✂ Tracer un patron</button>
     <button data-m="mesuresCarnet">📏 Mesures Carnet IA</button>
+    <button data-m="patrons">💾 Patrons enregistrés</button>
+    <button data-m="montages">🎬 Vidéos de montage</button>
     <h3>📒 Carnet IA</h3>
     <button data-m="clients">👤 Mes clients</button>
     <button data-m="cmds">📦 Commandes</button>
     <button data-m="agenda">📅 Agenda</button>
     <button data-m="perso">👥 Personnel</button>
     <button data-m="emp">🧵 Espace employé</button>
+    <button data-m="boutique">🛍 Boutique</button>
+    <button data-m="stats">📊 Statistiques et dépenses</button>
+    <button data-m="formules">🎓 Vidéos des formules</button>
+    <h3>Infos</h3>
+    <button data-m="astuces">💡 Astuces${E.astucesNouvelles ? `<span class="badge">${E.astucesNouvelles}</span>` : ""}</button>
+    <button data-m="annonces">📣 Annonces et nouveautés</button>
     <h3>Compte</h3>
     <button data-m="abos">⭐ Mes abonnements</button>
+    <button data-m="reglages">⚙ Réglages</button>
     <button data-m="telech">⬇ Télécharger les applications</button>
     <button data-m="sortir">🚪 Se déconnecter</button>`;
   $("#menu").classList.remove("cache"); $("#btnMenu").setAttribute("aria-expanded", "true");
@@ -313,6 +337,14 @@ function ouvrirMenu() {
     perso: () => aller(page(ecranPersonnel, "Personnel"), "Personnel"),
     emp: () => aller(page(ecranEspaceEmploye, "Espace employé"), "Espace employé"),
     abos: () => aller(page(ecranAbonnements, "Mes abonnements"), "Mes abonnements"),
+    patrons: () => aller(page(ecranPatronsEnregistres, "Patrons enregistrés"), "Patrons enregistrés"),
+    montages: () => aller(page(ecranMontages, "Vidéos de montage"), "Vidéos de montage"),
+    boutique: () => aller(page(ecranBoutique, "Boutique"), "Boutique"),
+    stats: () => aller(page(ecranStatistiques, "Statistiques et dépenses"), "Statistiques et dépenses"),
+    formules: () => aller(page(ecranFormules, "Vidéos des formules"), "Vidéos des formules"),
+    astuces: () => aller(page(ecranAstuces, "Astuces"), "Astuces"),
+    annonces: () => aller(page(ecranAnnonces, "Annonces"), "Annonces"),
+    reglages: () => aller(page(ecranReglages, "Réglages"), "Réglages"),
     telech: () => aller(page(() => { ecran(boutonsTelecharger()); brancherTelecharger(); }, "Télécharger"), "Télécharger"),
     sortir: () => API.deconnecter() };
   $("#menuPanneau").querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { fermer(); arreterVideo(); ac[b.dataset.m](); });
@@ -348,6 +380,7 @@ async function quandCompte(u) {
   try { await API.chargerTout(); }
   catch (e) { ecran('<div class="bandeau erreur">Vos données n\'ont pas pu être lues. Vérifiez Internet puis rechargez la page.</div><button class="btn" onclick="location.reload()">Recharger</button>'); return; }
   E.pile = []; aller(page(ecranAccueil, "TAP et Carnet de mesure"));
+  compterNouvellesAstuces();
 }
 
 function ecranConnexion() {
@@ -396,14 +429,19 @@ function ecranAccueil() {
   const etatTap = tapAbonne() ? `⭐ Abonné jusqu'au ${dateFr(finMs(E.tap.fin))}` : "Non abonné · essai : le début de 3 patrons";
   const etatCarnet = carnetAbonne() ? `⭐ Abonné jusqu'au ${dateFr(cj.fin)}` : "Non abonné · clients et mesures gratuits";
   ecran(`<p style="margin:0 0 14px"><b>${esc(nomAt)}</b><br><span class="doux">${esc(E.compte)}</span></p>
+    ${bandeauDurees()}
     <div class="gros-boutons">
       <button class="gros tap" id="espTap"><span class="ico">✂</span><span class="nom">TAP</span><span class="sous">Traçage des patrons</span><span class="etat">${etatTap}</span></button>
       <button class="gros carnet" id="espCarnet"><span class="ico">📒</span><span class="nom">Carnet IA</span><span class="sous">Gestion de l'atelier</span><span class="etat">${etatCarnet}</span></button>
     </div>
+    <div class="tuiles-esp" style="margin-top:10px"><button class="btn" id="accAstuces">💡 Astuces<span class="badge ${E.astucesNouvelles ? "" : "cache"}" id="badgeAstuces">${E.astucesNouvelles || ""}</span></button><button class="btn" id="accAnnonces">📣 Annonces</button></div>
     ${tapAbonne() && carnetAbonne() ? "" : `<a class="btn" href="${PAYER_PACK}" style="text-align:center">🎁 Pack TAP + Carnet IA : les deux abonnements 10 % moins cher</a>`}
     ${boutonsTelecharger()}
     <button class="btn" id="sortir">Se déconnecter</button>`);
   brancherTelecharger();
+  brancherDurees();
+  $("#accAstuces").onclick = () => aller(page(ecranAstuces, "Astuces"), "Astuces");
+  $("#accAnnonces").onclick = () => aller(page(ecranAnnonces, "Annonces"), "Annonces");
   $("#espTap").onclick = () => aller(page(ecranEspaceTap, "TAP"), "TAP");
   $("#espCarnet").onclick = () => aller(page(ecranEspaceCarnet, "Carnet IA"), "Carnet IA");
   $("#sortir").onclick = () => API.deconnecter();
@@ -413,14 +451,25 @@ function ecranEspaceTap() {
   const bandeau = tapAbonne()
     ? `<div class="bandeau ok">⭐ Abonnement TAP actif jusqu'au ${dateFr(finMs(E.tap.fin))} : tous les patrons sont ouverts.</div>`
     : `<div class="bandeau essai">Sans abonnement TAP, vous voyez seulement le début du devant de 3 patrons (aperçu), puis tout est bloqué. Abonnez-vous pour ouvrir tous les patrons en entier.</div>${boutonsPayer("tap")}`;
-  ecran(`${bandeau}
+  ecran(`${bandeauDurees()}${bandeau}
     <div class="carte">
       <h3>✂ Tracer un patron</h3>
       <p class="doux">Jupes, pantalons, chemises, tunique, gilets, vestes (col classique, croisé, col châle, col pointu, Abacost), robes et hauts (corset, bustier).</p>
       <button class="btn principal" id="tracer">Nouveau patron (taper les mesures)</button>
       <button class="btn" id="client">Mesures Carnet IA (${E.clients.length} clients)</button>
+      <button class="btn" id="std">📐 Mesure standard (client absent)</button>
     </div>
-    ${tapAbonne() ? `<a class="btn" href="${PAYER_TAP}">💳 Renouveler l'abonnement TAP (${MOYENS})</a>` : ""}`);
+    <div class="tuiles-esp"><button class="btn" id="patrons">💾 Patrons enregistrés${tapAbonne() ? "" : " 🔒"}</button><button class="btn" id="montages">🎬 Vidéos de montage</button>
+      <button class="btn" id="astT">💡 Astuces</button><button class="btn" id="regT">⚙ Réglages</button></div>
+    <div class="carte"><h3>🧥 Poches, col et poignet</h3><p class="doux">Les poches, les cols et les poignets se tracent dans l'application TAP (bouton « Poches, col et poignet »).</p><a class="btn" href="${LIEN_TAP}" target="_blank" rel="noopener">▶ Ouvrir TAP sur Google Play</a></div>
+    ${tapAbonne() ? `<a class="btn" href="${PAYER_TAP}">💳 Renouveler l'abonnement TAP (${MOYENS})</a>` : ""}
+    ${annonceCarnet()}`);
+  brancherDurees(); brancherAnnonces();
+  $("#std").onclick = () => { const st = { montrerStd: true }; aller(page(() => ecranTap(st), "Tracer un patron"), "Tracer un patron"); };
+  $("#patrons").onclick = () => aller(page(ecranPatronsEnregistres, "Patrons enregistrés"), "Patrons enregistrés");
+  $("#montages").onclick = () => aller(page(ecranMontages, "Vidéos de montage"), "Vidéos de montage");
+  $("#astT").onclick = () => aller(page(ecranAstuces, "Astuces"), "Astuces");
+  $("#regT").onclick = () => aller(page(ecranReglages, "Réglages"), "Réglages");
   brancherActualiser(ecranEspaceTap);
   $("#tracer").onclick = () => aller(page(() => ecranTap({}), "Tracer un patron"), "Tracer un patron");
   $("#client").onclick = () => { const st = {}; aller(page(() => ecranTap(st), "Tracer un patron"), "Tracer un patron"); aller(page(() => ecranChoixClient(st), "Mesures Carnet IA"), "Mesures Carnet IA"); };
@@ -432,7 +481,7 @@ function ecranEspaceCarnet() {
     ? `<div class="bandeau ok">⭐ Abonnement Carnet IA actif : ${cj.jours} jours restants.</div>`
     : `<div class="bandeau essai">Sans abonnement Carnet IA, les clients et leurs mesures restent gratuits, comme dans l'application. Commandes, reçus, agenda et personnel sont réservés aux abonnés Carnet IA.</div>${boutonsPayer("carnet")}`;
   const v = (t) => ab ? t : t + " 🔒";
-  ecran(`${bandeau}
+  ecran(`${bandeauDurees()}${bandeau}
     <div class="carte">
       <h3>👤 Clients et mesures</h3>
       <div class="rangee"><button class="btn" id="mesClients">Mes clients (${E.clients.length})</button><button class="btn" id="nouveau">+ Nouveau client</button></div>
@@ -443,7 +492,22 @@ function ecranEspaceCarnet() {
       <button class="btn" id="perso">${v("👥 Personnel")}</button>
       <button class="btn" id="espEmp">🧵 Espace employé (mes travaux)</button>
     </div>
-    ${ab ? `<a class="btn" href="${PAYER_CARNET}">💳 Renouveler l'abonnement Carnet IA (${MOYENS})</a>` : ""}`);
+    <div class="carte"><h3>🛍 Boutique et argent</h3>
+      <div class="rangee"><button class="btn" id="bout">${v("🛍 Boutique")}</button><button class="btn" id="stats">${v("📊 Statistiques")}</button></div>
+      <button class="btn" id="depC">${v("💸 Dépenses")}</button></div>
+    <div class="tuiles-esp"><button class="btn" id="form">🎓 Vidéos des formules</button><button class="btn" id="astC">💡 Astuces</button>
+      <button class="btn" id="annC">📣 Annonces</button><button class="btn" id="regC">⚙ Réglages</button></div>
+    <div class="carte"><h3>📸 Mesure par photo (IA)</h3><p class="doux">La prise des mesures par photo se fait dans l'application Carnet IA, avec l'appareil photo du téléphone.</p><a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener">▶ Ouvrir Carnet IA sur Google Play</a></div>
+    ${ab ? `<a class="btn" href="${PAYER_CARNET}">💳 Renouveler l'abonnement Carnet IA (${MOYENS})</a>` : ""}
+    ${annonceTap()}`);
+  brancherDurees(); brancherAnnonces();
+  $("#bout").onclick = () => aller(page(ecranBoutique, "Boutique"), "Boutique");
+  $("#stats").onclick = () => aller(page(ecranStatistiques, "Statistiques et dépenses"), "Statistiques et dépenses");
+  $("#depC").onclick = () => aller(page(ecranStatistiques, "Statistiques et dépenses"), "Statistiques et dépenses");
+  $("#form").onclick = () => aller(page(ecranFormules, "Vidéos des formules"), "Vidéos des formules");
+  $("#astC").onclick = () => aller(page(ecranAstuces, "Astuces"), "Astuces");
+  $("#annC").onclick = () => aller(page(ecranAnnonces, "Annonces"), "Annonces");
+  $("#regC").onclick = () => aller(page(ecranReglages, "Réglages"), "Réglages");
   brancherActualiser(ecranEspaceCarnet);
   $("#mesClients").onclick = () => aller(page(ecranClients, "Mes clients"), "Mes clients");
   $("#nouveau").onclick = () => aller(page(() => ecranFiche(null), "Nouveau client"), "Nouveau client");
@@ -573,7 +637,7 @@ const paye = (cid) => C.versements.filter((v) => v.commandeId === cid).reduce((s
 const reste = (c) => Math.max((c.prix || 0) - paye(c.id), 0);
 const carnetAbonne = () => { const c = carnetJours(); return !!c && c.jours > 0; };
 function reserveCarnet() {
-  ecran(`<div class="bandeau essai">Les commandes, l'agenda, les reçus et le personnel sont réservés aux abonnés <b>Carnet IA</b>.</div>
+  ecran(`<div class="bandeau essai">Les commandes, l'agenda, les reçus, le personnel, la boutique et les statistiques sont réservés aux abonnés <b>Carnet IA</b>.</div>
     <div class="carte"><p>Payez l'abonnement ici, par mobile money : il s'active tout seul, avec les mêmes données que l'application.</p>
     ${boutonsPayer("carnet")}</div>`);
   brancherActualiser(retour);
@@ -929,11 +993,15 @@ function ecranTap(st) {
     ${listeMod ? `<div class="carte"><h3>Modèle</h3>
       <div class="grille">${listeMod.map(([id, n]) => `<button class="choix ${st.modele === id ? "actif" : ""}" data-mod="${id}" aria-pressed="${st.modele === id}">${n}</button>`).join("")}${MODELES_HAUT[st.vetement] ? `<button class="choix bientot" disabled>Classique<small>pas encore dans TAP</small></button>` : ""}</div>
     </div>` : ""}
-    <div class="carte mesures"><h3>Mesures (cm)</h3>
+    ${st.montrerStd ? panneauStandard(st) : ""}
+    <div class="carte mesures"><h3>Mesures (cm)</h3>${st.origine ? `<p class="doux">Origine : ${esc(st.origine)} (modifiable)</p>` : ""}
       ${mesuresDe(st).map(([k, n, fac]) => `<div class="ligne"><span>${n}${fac ? " (facultatif)" : ""}</span><input placeholder="cm" inputmode="decimal" id="m_${k}" value="${val(k)}"></div>`).join("")}
     </div>
+    ${st.montrerStd ? "" : `<button class="btn" id="ouvrirStd">📐 Mesure standard (client absent)</button>`}
     <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
     <button class="btn principal" id="calc">Voir le patron</button>`);
+  if ($("#ouvrirStd")) $("#ouvrirStd").onclick = () => { lireMesures(); st.montrerStd = true; ecranTap(st); setTimeout(() => $("#panStd") && $("#panStd").scrollIntoView({ behavior: "smooth" }), 50); };
+  if ($("#stdOk")) $("#stdOk").onclick = () => { lireMesures(); const t = GRILLE.tailles(st.categorie)[+$("#stdTaille").value]; remplirStandard(st, t, nombre($("#stdStature").value)); st.client = null; st.montrerStd = false; ecranTap(st); };
   const lireMesures = () => { mesuresDe(st).forEach(([k]) => st.m[k] = $("#m_" + k).value.trim()); };
   document.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => { lireMesures(); st.categorie = b.dataset.cat; ecranTap(st); });
   document.querySelectorAll("[data-vet]").forEach((b) => b.onclick = () => { lireMesures(); st.vetement = b.dataset.vet; st.modele = null; ecranTap(st); });
@@ -1023,7 +1091,8 @@ function afficherPatron(st) {
     <div class="carte valeurs"><h3>Les valeurs</h3><table>${p.valeurs.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="v">${cm(v)}</td></tr>`).join("")}</table>
       <p class="doux" style="margin-top:8px">Ajoutez la valeur de couture autour des pièces. La ceinture est une pièce à part.</p>
       ${p.apercu ? `<div class="voile" style="margin-top:10px"><h3>🔒 La suite est réservée aux abonnés TAP</h3>${boutonsPayer("tap")}</div>` : `<button class="btn" onclick="window.print()">🖨 Imprimer</button>
-      <button class="btn" id="reelle">📏 Imprimer à taille réelle (pages A4)</button>`}</div></div>`;
+      <button class="btn" id="reelle">📏 Imprimer à taille réelle (pages A4)</button>
+      ${tapAbonne() ? `<button class="btn principal" id="sauverPatron">${st.enregistre ? "✔ Patron enregistré" : "💾 Enregistrer ce patron"}</button>` : ""}`}</div></div>`;
   const sep = st.mode === "pieces" ? p.pieces.filter((pc) => pc.parties).map((pc) => `<div class="carte"><h3>✂ ${esc(pc.titre)} — ${pc.parties.length} pièces séparées</h3><p class="doux">Les surfaces hachurées sont à retirer. Ajoutez la valeur de couture autour de chaque pièce.</p><div class="separees">` + pc.parties.map((q, i) => `<div class="piece"><h4><span class="pastille" style="background:${COUL_PIECE[q.coul]}">${i + 1}</span> ${esc(q.nom)} <span class="doux" style="font-weight:400">· ${esc(pc.coupe)}</span></h4>
       <div class="cadre">${svgPiece({ ...pc, titre: q.nom, contour: q.contour, lignes: [], traits: [], gris: [], fond: null, ref: null, pince: null, fente: null }, 1, false, { pieces: true, seule: true, coul: q.coul })}</div></div>`).join("") + "</div></div>").join("") : "";
   corps.innerHTML = html + sep + '<div id="zone3d"></div>';
@@ -1031,6 +1100,8 @@ function afficherPatron(st) {
   corps.querySelectorAll(".tourner").forEach((b) => b.onclick = () => { st.tourne = !st.tourne; afficherPatron(st); });
   corps.querySelectorAll(".mode").forEach((b) => b.onclick = () => { arreterVideo(); st.mode = st.mode === b.dataset.m ? null : b.dataset.m; afficherPatron(st); });
   if ($("#reelle")) $("#reelle").onclick = () => imprimerTailleReelle(p, st);
+  if ($("#sauverPatron") && !st.enregistre) $("#sauverPatron").onclick = async (ev) => { const b = ev.currentTarget; b.disabled = true; b.textContent = "Enregistrement…";
+    try { await enregistrerPatron(st); st.enregistre = true; b.textContent = "✔ Patron enregistré (menu ☰ → Patrons enregistrés)"; } catch (e) { b.disabled = false; b.textContent = "Enregistrement impossible. Réessayer"; } };
   if (p.apercu) brancherActualiser(() => ecranPatron(st));
   if (st.mode === "video") lancerVideo(st, p);
   corps.querySelectorAll(".zm").forEach((b) => b.onclick = () => { st.zoom = Math.max(1, Math.min(4, (st.zoom || 1) + Number(b.dataset.d))); afficherPatron(st); });
@@ -1292,6 +1363,506 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
     s += `<text x="${(bx0 + bx1) / 2}" y="${(by1 - hT * 0.12).toFixed(1)}" font-size="${fs(21)}" font-weight="700" fill="#0d1b3d" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="${fs(4)}" stroke-linejoin="round">${esc(n)}</text>`;
   });
   return s + "</svg>";
+}
+
+// ================= LES RESTES DU SITE (25 déc. 2026) =================
+// Réglages, astuces, annonces, patrons enregistrés, vidéos de montage, mesure standard,
+// boutique, statistiques et dépenses, vidéos des formules. Mêmes données que les applications.
+const lireJ = (d) => { if (d.get("s") === true) return null; const j = d.get("j"); if (!j) return null; try { return JSON.parse(j); } catch (e) { return null; } };
+async function lireListe(nom) { const s = await API.racine().collection(nom).get(); return s.docs.map(lireJ).filter(Boolean); }
+const stocker = { lire(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, ecrire(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const moisDe = (j) => { const d = new Date(j * MS_JOUR); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+const champ = (id, lib, val, type, attrs) => `<div class="ch"><label for="${id}">${lib}</label><input id="${id}" ${type ? `type="${type}"` : ""} value="${esc(val ?? "")}" ${attrs || ""}></div>`;
+const valeurDe = (id) => ($("#" + id) ? $("#" + id).value.trim() : "");
+const decimal = (s) => { const n = Number(String(s || "").replace(/\s/g, "").replace(",", ".")); return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0; };
+const msgOk = (t) => `<div class="bandeau ok" role="status">${esc(t)}</div>`;
+function bouton(el, texte, fn) {   // désactive le bouton pendant l'enregistrement et montre l'erreur
+  el.onclick = async () => { const ancien = el.textContent; el.disabled = true; el.textContent = texte;
+    try { await fn(); } catch (e) { el.disabled = false; el.textContent = ancien; champsMessage("Enregistrement impossible. Vérifiez Internet et réessayez."); } };
+}
+const youtubeId = (u) => { const m = String(u || "").match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : ""; };
+const lecteurYoutube = (u) => { const id = youtubeId(u); return id ? `<div class="video16"><iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0" title="Vidéo" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>` : `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">▶ Ouvrir la vidéo</a>`; };
+
+// ----- le bandeau de durée des abonnements (dans chaque espace) -----
+function bandeauDurees() {
+  const t = E.tap, cj = carnetJours(), j = (ms) => Math.max(0, Math.ceil((ms - Date.now()) / 86400000));
+  const tap = tapAbonne() ? `✂ TAP ${t.formule === "premium" ? "Premium" : ""} : <b>${j(finMs(t.fin))} j</b> (fin le ${dateFr(finMs(t.fin))})${t.quota ? ` · patrons ${t.utilises || 0}/${t.quota}` : ""}` : `✂ TAP : essai`;
+  const car = carnetAbonne() ? `📒 Carnet IA : <b>${cj.jours} j</b> (fin le ${dateFr(cj.fin)})` : `📒 Carnet IA : gratuit (clients et mesures)`;
+  return `<div class="durees" role="button" tabindex="0" id="durees">${tap}<br>${car}</div>`;
+}
+function brancherDurees() { const d = $("#durees"); if (d) d.onclick = () => aller(page(ecranAbonnements, "Mes abonnements"), "Mes abonnements"); }
+
+// ================= RÉGLAGES =================
+function ecranReglages() {
+  const a = E.atelier || {}, taille = stocker.lire("tailleTexte", "normal");
+  ecran(`<div class="carte"><h3>🏪 Profil de l'atelier</h3>
+      ${champ("rNom", "Nom de l'atelier", a.nom)}${champ("rTel", "Téléphone de l'atelier", a.telephone, "tel")}${champ("rAdr", "Adresse", a.adresse)}
+      ${champ("rAlerte", "Alerte avant la livraison (jours)", a.joursAlerte ?? 2, "", 'inputmode="numeric"')}
+      <p class="doux">Le nom, le téléphone et l'adresse s'affichent sur les reçus, comme dans Carnet IA. Le logo se change dans l'application.</p>
+      <button class="btn principal" id="rSauver">Enregistrer le profil</button></div>
+    <div class="carte"><h3>📏 Champs de mesure</h3><p class="doux">Les champs de la fiche de mesures de vos clients (les mêmes que dans Carnet IA).</p>
+      <div id="rChamps"></div>
+      <div class="rangee" style="margin-top:8px"><input id="rNouveau" placeholder="Nouveau champ (ex. Tour de hanche)" aria-label="Nouveau champ"><select id="rGroupe" aria-label="Haut ou bas" style="width:auto"><option value="HAUT">Haut</option><option value="BAS">Bas</option></select></div>
+      <button class="btn" id="rAjout">+ Ajouter le champ</button></div>
+    <div class="carte"><h3>💰 Tarifs de confection</h3><p class="doux">Le prix de chaque modèle, proposé dans les commandes.</p><div id="rTarifs"><p class="doux">Lecture…</p></div>
+      <div class="rangee" style="margin-top:8px"><input id="tNom" placeholder="Modèle (ex. Boubou)" aria-label="Modèle"><input id="tPrix" placeholder="Prix (F)" inputmode="numeric" aria-label="Prix" style="max-width:120px"></div>
+      <button class="btn" id="tAjout">+ Ajouter le tarif</button></div>
+    <div class="carte"><h3>🌍 Langue et affichage</h3>
+      <label for="rLangue">Langue</label><select id="rLangue"><option>Français</option></select>
+      <p class="doux">Le site est en français. L'anglais et le bambara sont dans les applications TAP et Carnet IA.</p>
+      <label for="rTaille">Taille du texte</label><select id="rTaille"><option value="normal">Normale</option><option value="grand">Grande</option><option value="tresgrand">Très grande</option></select></div>
+    <div id="err" class="bandeau erreur cache" aria-live="polite"></div>`);
+  $("#rTaille").value = taille;
+  $("#rTaille").onchange = () => { stocker.ecrire("tailleTexte", $("#rTaille").value); appliquerTailleTexte(); };
+  bouton($("#rSauver"), "Enregistrement…", async () => {
+    const n = { ...a, nom: valeurDe("rNom"), telephone: valeurDe("rTel"), adresse: valeurDe("rAdr"), joursAlerte: Math.max(0, Math.round(Number(valeurDe("rAlerte")) || 0)) };
+    if (!n.nom) { champsMessage("Indiquez le nom de l'atelier."); $("#rSauver").disabled = false; $("#rSauver").textContent = "Enregistrer le profil"; return; }
+    await API.ecrire("reglages", "atelier", n); E.atelier = n; champsMessage(""); ecranReglages();
+    $("#ecran").insertAdjacentHTML("afterbegin", msgOk("Profil enregistré."));
+  });
+  // champs de mesure (bloc reglages/champs, gardé en entier avec la clé de chaque champ)
+  const bruts = () => (E.champsBruts && E.champsBruts.length ? E.champsBruts : E.champs.map((c) => ({ id: c.id, nom: c.nom, cle: "", groupe: c.groupe })));
+  const sauverChamps = async (liste) => { await API.ecrire("reglages", "champs", liste); E.champsBruts = liste; E.champs = liste.map((c) => ({ id: c.id, nom: c.nom, groupe: c.groupe || "HAUT" })); };
+  const dessinerChamps = () => {
+    const l = bruts();
+    $("#rChamps").innerHTML = ["HAUT", "BAS"].map((g) => `<h4 style="margin:10px 0 4px">${g === "HAUT" ? "👕 Haut" : "👖 Bas"}</h4>` + l.filter((c) => (c.groupe || "HAUT") === g).map((c) =>
+      `<div class="rangee ligneChamp"><input data-ch="${esc(c.id)}" value="${esc(c.nom)}" aria-label="Nom du champ"><button class="btn petit" data-ren="${esc(c.id)}" style="width:auto;margin:0">✔</button><button class="btn petit" data-sup="${esc(c.id)}" style="width:auto;margin:0" aria-label="Supprimer ${esc(c.nom)}">🗑</button></div>`).join("")).join("");
+    $("#rChamps").querySelectorAll("[data-ren]").forEach((b) => bouton(b, "…", async () => {
+      const nom = $(`[data-ch="${b.dataset.ren}"]`).value.trim(); if (!nom) return;
+      await sauverChamps(bruts().map((c) => c.id === b.dataset.ren ? { ...c, nom } : c)); dessinerChamps();
+    }));
+    $("#rChamps").querySelectorAll("[data-sup]").forEach((b) => b.onclick = async () => {
+      const c = bruts().find((x) => x.id === b.dataset.sup);
+      if (!confirm(`Supprimer le champ « ${c.nom} » ? Les mesures déjà prises restent dans les fiches.`)) return;
+      try { await sauverChamps(bruts().filter((x) => x.id !== c.id)); dessinerChamps(); } catch (e) { champsMessage("Suppression impossible. Vérifiez Internet."); }
+    });
+  };
+  dessinerChamps();
+  bouton($("#rAjout"), "Ajout…", async () => {
+    const nom = valeurDe("rNouveau");
+    if (!nom) { champsMessage("Écrivez le nom du nouveau champ."); $("#rAjout").disabled = false; $("#rAjout").textContent = "+ Ajouter le champ"; return; }
+    await sauverChamps([...bruts(), { id: uuid(), nom, cle: "", groupe: $("#rGroupe").value }]); $("#rNouveau").value = ""; champsMessage("");
+    $("#rAjout").disabled = false; $("#rAjout").textContent = "+ Ajouter le champ"; dessinerChamps();
+  });
+  // tarifs (liste « tarifs », comme TarifsScreen.kt)
+  let tarifs = [];
+  const dessinerTarifs = () => {
+    $("#rTarifs").innerHTML = tarifs.length ? tarifs.sort((x, y) => x.nom.localeCompare(y.nom)).map((t) => `<div class="client"><span>${esc(t.nom)}</span><span class="rangee"><b>${fcfa(t.prix)}</b><button class="btn petit" data-tsup="${esc(t.id)}" style="width:auto;margin:0" aria-label="Supprimer ${esc(t.nom)}">🗑</button></span></div>`).join("") : '<p class="doux">Aucun tarif.</p>';
+    $("#rTarifs").classList.add("liste");
+    $("#rTarifs").querySelectorAll("[data-tsup]").forEach((b) => b.onclick = async () => { const t = tarifs.find((x) => x.id === b.dataset.tsup); if (!confirm(`Supprimer le tarif « ${t.nom} » ?`)) return;
+      try { await supprimerCarnet("tarifs", t); tarifs = tarifs.filter((x) => x !== t); C.charge = false; dessinerTarifs(); } catch (e) { champsMessage("Suppression impossible."); } });
+  };
+  lireListe("tarifs").then((l) => { tarifs = l; dessinerTarifs(); }).catch(() => { $("#rTarifs").innerHTML = '<p class="doux">Lecture impossible.</p>'; });
+  bouton($("#tAjout"), "Ajout…", async () => {
+    const nom = valeurDe("tNom"), prix = entier(valeurDe("tPrix"));
+    const fin = () => { $("#tAjout").disabled = false; $("#tAjout").textContent = "+ Ajouter le tarif"; };
+    if (!nom || !prix) { champsMessage("Indiquez le modèle et son prix."); return fin(); }
+    const t = { id: uuid(), nom, prix }; await API.ecrire("tarifs", t.id, t); tarifs.push(t); C.charge = false;
+    $("#tNom").value = ""; $("#tPrix").value = ""; champsMessage(""); fin(); dessinerTarifs();
+  });
+}
+function appliquerTailleTexte() { const t = stocker.lire("tailleTexte", "normal"); document.documentElement.style.fontSize = t === "grand" ? "112%" : t === "tresgrand" ? "125%" : ""; }
+appliquerTailleTexte();
+
+// ================= ASTUCES (publiées par Wahab Couture, comme dans Carnet IA) =================
+async function chargerAstuces() {
+  const s = await db.collection("astuces").get();
+  return s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((a) => a.titre || a.message)
+    .sort((a, b) => (b.epingle ? 1 : 0) - (a.epingle ? 1 : 0) || (b.date || 0) - (a.date || 0));
+}
+async function compterNouvellesAstuces() {
+  try { const l = await chargerAstuces(), vu = stocker.lire("astucesVues", 0); E.astucesNouvelles = l.filter((a) => (a.date || 0) > vu).length; } catch (e) { E.astucesNouvelles = 0; }
+  const b = document.getElementById("badgeAstuces"); if (b) { b.textContent = E.astucesNouvelles || ""; b.classList.toggle("cache", !E.astucesNouvelles); }
+}
+async function ecranAstuces() {
+  ecran('<div class="charge">Lecture des astuces…</div>');
+  let l; try { l = await chargerAstuces(); } catch (e) { ecran('<div class="bandeau erreur">Lecture impossible. Vérifiez Internet.</div>'); return; }
+  const vu = stocker.lire("astucesVues", 0);
+  stocker.ecrire("astucesVues", Math.max(vu, ...l.map((a) => a.date || 0), 0)); E.astucesNouvelles = 0;
+  ecran(l.length ? l.map((a) => `<div class="carte astuce">
+      <h3>${a.epingle ? "📌 " : ""}${esc(a.titre || "Astuce")}${(a.date || 0) > vu ? ' <span class="nouveau">Nouveau</span>' : ""}</h3>
+      <p class="doux" style="margin-top:-4px">${a.date ? dateFr(a.date) : ""}</p>
+      ${a.message ? `<p style="white-space:pre-wrap">${esc(a.message)}</p>` : ""}
+      ${a.images ? `<div class="imagesAstuce" data-img="${esc(a.id)}" data-n="${Math.min(3, a.images)}"></div>` : ""}
+      ${a.voix ? `<button class="btn" data-voix="${esc(a.id)}">🔊 Écouter le message vocal</button>` : ""}
+      ${a.youtube ? `<button class="btn" data-yt="${esc(a.youtube)}">▶ Voir la vidéo</button>` : ""}
+    </div>`).join("") : '<div class="carte"><p class="doux">Aucune astuce pour le moment. Wahab Couture en publie régulièrement : revenez bientôt.</p></div>');
+  document.querySelectorAll("[data-img]").forEach(async (z) => {
+    for (let i = 0; i < Number(z.dataset.n); i++) {
+      try { const d = await db.collection("astuces_media").doc(`${z.dataset.img}_i${i}`).get(); const b = d.exists && d.get("data"); if (b) z.insertAdjacentHTML("beforeend", `<img alt="Image de l'astuce" src="data:image/jpeg;base64,${b}">`); } catch (e) {}
+    }
+  });
+  document.querySelectorAll("[data-voix]").forEach((b) => b.onclick = async () => {
+    b.disabled = true; b.textContent = "Chargement…";
+    try { const d = await db.collection("astuces_media").doc(`${b.dataset.voix}_v`).get(); const v = d.exists && d.get("data");
+      if (!v) throw 0; b.outerHTML = `<audio controls autoplay src="data:audio/mp4;base64,${v}" style="width:100%;margin-top:10px"></audio>`; }
+    catch (e) { b.disabled = false; b.textContent = "🔊 Message vocal indisponible. Réessayer"; }
+  });
+  document.querySelectorAll("[data-yt]").forEach((b) => b.onclick = () => { b.outerHTML = lecteurYoutube(b.dataset.yt); });
+}
+
+// ================= ANNONCES (nouveautés + TAP dans Carnet, Carnet dans TAP) =================
+const annonceCarnet = () => `<div class="carte annonce carnet"><h3>📒 Découvrez Carnet IA</h3><p>Clients, mesures, commandes, reçus, agenda, personnel et boutique : tout votre atelier dans le téléphone. Les mesures de Carnet IA remplissent TAP toutes seules.</p>
+  <div class="rangee"><button class="btn" data-annonce="carnet">Ouvrir Carnet IA</button><a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener">▶ Google Play</a></div></div>`;
+const annonceTap = () => `<div class="carte annonce tap"><h3>✂ Découvrez TAP</h3><p>Le traçage automatique des patrons : jupes, pantalons, chemises, vestes, robes… Avec les mesures de vos clients Carnet IA, le patron se trace tout seul.</p>
+  <div class="rangee"><button class="btn" data-annonce="tap">Ouvrir TAP</button><a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap" target="_blank" rel="noopener">▶ Google Play</a></div></div>`;
+function brancherAnnonces() {
+  document.querySelectorAll("[data-annonce]").forEach((b) => b.onclick = () => b.dataset.annonce === "tap" ? aller(page(ecranEspaceTap, "TAP"), "TAP") : aller(page(ecranEspaceCarnet, "Carnet IA"), "Carnet IA"));
+}
+async function ecranAnnonces() {
+  ecran(`<div id="nouv"><div class="charge">Lecture des nouveautés…</div></div>
+    <div class="carte annonce pack"><h3>🎁 Pack TAP + Carnet IA</h3><p>Les deux abonnements pour 1 mois, 10 % moins cher : <b>4 500 F</b> au lieu de 5 000 F (ou <b>9 000 F</b> avec TAP Premium).</p><a class="btn principal" href="${PAYER_PACK}">Prendre le pack (${MOYENS})</a></div>
+    ${annonceTap()}${annonceCarnet()}
+    <div class="carte"><h3>📺 Wahab Couture</h3><p class="doux">Les formations du Centre de Formation Sékou Traoré, sur YouTube, Facebook et TikTok.</p><a class="btn" href="https://www.youtube.com/results?search_query=wahab+couture" target="_blank" rel="noopener">▶ La chaîne YouTube</a></div>`);
+  brancherAnnonces();
+  const lignes = [];
+  for (const [doc, nom] of [["tapVersion", "TAP"], ["carnetVersion", "Carnet IA"]]) {
+    try { const d = await db.collection("config").doc(doc).get(); if (!d.exists) continue;
+      const v = String(d.get("versionName") || "").trim(), m = String(d.get("message") || "").trim();
+      if (v || m) lignes.push(`<div class="carte"><h3>🆕 ${nom}${v ? " " + esc(v) : ""}</h3>${m ? `<p style="white-space:pre-wrap">${esc(m)}</p>` : '<p class="doux">Nouvelle version disponible sur Google Play.</p>'}</div>`); } catch (e) {}
+  }
+  const z = $("#nouv"); if (z) z.innerHTML = lignes.join("");
+}
+
+// ================= TAP : PATRONS ENREGISTRÉS (utilisateurs/{uid}/tapPatrons, comme TAP : { json, maj }) =================
+const nomModeleSite = (st) => st.vetement === "Jupe" ? (MODELES_JUPE.find(([id]) => id === st.modele) || [, "Jupe"])[1]
+  : MODELES_HAUT[st.vetement] ? st.vetement + " " + ((MODELES_HAUT[st.vetement].find(([id]) => id === st.modele) || [, ""])[1]).toLowerCase() : st.vetement;
+async function enregistrerPatron(st) {
+  const id = String(Date.now()), mes = {}; mesuresDe(st).forEach(([k]) => { const v = nombre(st.m[k]); if (v) mes[k] = v; });
+  const p = { id, clientId: st.client ? st.client.id : "", clientNom: st.client ? st.client.nom : "", vetement: st.vetement, modele: nomModeleSite(st),
+    date: new Date().toLocaleDateString("fr-FR"), categorie: st.categorie, mesures: mes,
+    tissuNom: "", tissuCouleur: "", tissuDescription: "", tissuPhoto: "", partieNom: "", partieEcran: "", partieDos: false, partiePage: "", partieVariante: 0,
+    site: { modele: st.modele, vetement: st.vetement, categorie: st.categorie, traine: st.traine == null ? 15 : st.traine } };
+  await API.racine().collection("tapPatrons").doc(id).set({ json: JSON.stringify(p), maj: Date.now() });
+}
+async function ecranPatronsEnregistres() {
+  if (!tapAbonne()) { ecran(`<div class="bandeau essai">Les patrons enregistrés sont réservés aux abonnés TAP.</div>${boutonsPayer("tap")}`); brancherActualiser(ecranPatronsEnregistres); return; }
+  ecran('<div class="charge">Lecture de vos patrons…</div>');
+  let l; try { const s = await API.racine().collection("tapPatrons").get(); l = s.docs.map((d) => { try { return { ...JSON.parse(d.get("json")), _doc: d.id }; } catch (e) { return null; } }).filter(Boolean); }
+  catch (e) { ecran('<div class="bandeau erreur">Lecture impossible. Vérifiez Internet.</div>'); return; }
+  l.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+  ecran(`<input id="cherche" placeholder="Chercher (client, modèle)" aria-label="Chercher un patron"><div class="carte liste" id="liste" style="margin-top:10px"></div>
+    <p class="doux">Pour enregistrer un patron : tracez-le, puis touchez « 💾 Enregistrer ce patron » sous les valeurs.</p>`);
+  const dessiner = () => {
+    const q = $("#cherche").value.trim().toLowerCase(), f = l.filter((p) => !q || `${p.clientNom} ${p.modele} ${p.vetement}`.toLowerCase().includes(q));
+    $("#liste").innerHTML = f.length ? f.map((p) => `<div class="client" data-p="${esc(p._doc)}" role="button" tabindex="0"><span><b>${esc(p.modele || p.vetement)}</b> · ${esc(p.categorie || "")}<br><span class="doux">${esc(p.clientNom || "Sans client")} · ${esc(p.date || "")}${p.site ? "" : " · enregistré dans l'application"}</span></span>
+      <button class="btn petit" data-del="${esc(p._doc)}" style="width:auto;margin:0" aria-label="Supprimer">🗑</button></div>`).join("") : '<p class="doux">Aucun patron enregistré.</p>';
+    $("#liste").querySelectorAll("[data-p]").forEach((el) => { const o = () => ouvrirPatronEnregistre(l.find((p) => p._doc === el.dataset.p)); el.onclick = (ev) => { if (!ev.target.closest("[data-del]")) o(); }; el.onkeydown = (ev) => { if (ev.key === "Enter") o(); }; });
+    $("#liste").querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => { const p = l.find((x) => x._doc === b.dataset.del);
+      if (!confirm(`Supprimer le patron « ${p.modele || p.vetement} » ${p.clientNom ? "de " + p.clientNom : ""} ?`)) return;
+      try { await API.racine().collection("tapPatrons").doc(p._doc).delete(); l = l.filter((x) => x !== p); dessiner(); } catch (e) { alert("Suppression impossible. Vérifiez Internet."); } });
+  };
+  $("#cherche").oninput = dessiner; dessiner();
+}
+function ouvrirPatronEnregistre(p) {
+  if (p.site) {
+    const st = { categorie: p.site.categorie, vetement: p.site.vetement, modele: p.site.modele, traine: p.site.traine, m: { ...p.mesures },
+      client: p.clientId ? (E.clients.find((c) => c.id === p.clientId) || { id: p.clientId, nom: p.clientNom }) : null };
+    aller(page(() => ecranPatron(st), p.modele || p.vetement), p.modele || p.vetement); return;
+  }
+  aller(page(() => ecran(`<div class="carte"><h3>${esc(p.modele || p.vetement)}</h3><p class="doux">${esc(p.clientNom || "Sans client")} · ${esc(p.categorie || "")} · ${esc(p.date || "")}</p>
+    <p>Ce patron a été enregistré dans l'application TAP. Ouvrez-le dans l'application pour le voir tracé.</p>
+    <table class="petitTableau">${Object.entries(p.mesures || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${cm(v)}</td></tr>`).join("")}</table></div>`), "Patron enregistré"), "Patron enregistré");
+}
+
+// ================= TAP : VIDÉOS DE MONTAGE (tapMontages / tapMontagesLiens, comme MontagesTap.kt) =================
+async function ecranMontages() {
+  ecran('<div class="charge">Lecture des vidéos de montage…</div>');
+  let l; try { const s = await db.collection("tapMontages").get(); l = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((v) => v.categorie && v.vetement && v.modele).sort((a, b) => (a.date || 0) - (b.date || 0)); }
+  catch (e) { ecran('<div class="bandeau erreur">Lecture impossible. Vérifiez Internet.</div>'); return; }
+  const t = E.tap || {}, achetes = new Set(t.montages || []), tout = !!t.montagesTout || E.compte === "wahabstyle54@gmail.com";
+  const ouvert = (v) => tout || achetes.has(`${v.categorie}|${v.vetement}|${v.modele}`) || achetes.has(`${v.categorie}|${v.vetement}|${v.modele}#${v.id}`);
+  let cat = "Homme";
+  const dessiner = () => {
+    const parCat = l.filter((v) => v.categorie === cat), groupes = {};
+    parCat.forEach((v) => { const g = v.modele === v.vetement ? v.vetement : v.vetement + " · " + v.modele; (groupes[g] = groupes[g] || []).push(v); });
+    ecran(`<div class="bandeau">🎬 Vidéos réelles des formations du Centre de Formation Sékou Traoré, filmées en cours. Payées une seule fois, à vie.${tout ? " <b>Vous avez toutes les vidéos.</b>" : ""}</div>
+      <div class="grille cats">${[["Homme", "👨🏾", "homme"], ["Femme", "👩🏾", "femme"]].map(([c, ico, cl]) => `<button class="cat ${cl} ${cat === c ? "actif" : ""}" data-cm="${c}" aria-pressed="${cat === c}"><span class="ico" aria-hidden="true">${ico}</span>${c}</button>`).join("")}</div>
+      ${Object.keys(groupes).length ? Object.entries(groupes).map(([g, vs]) => `<div class="carte liste"><h3>${esc(g)}</h3>${vs.map((v) => `<div class="client" style="cursor:default"><span>${ouvert(v) ? "▶" : "🔒"} ${esc(v.titre || v.modele)}</span>
+        ${ouvert(v) ? `<button class="btn petit" data-voir="${esc(v.id)}" style="width:auto;margin:0">Regarder</button>` : `<a class="btn petit" href="${PAYER_TAP}" style="width:auto;margin:0">Acheter</a>`}</div><div id="lect_${esc(v.id)}"></div>`).join("")}</div>`).join("")
+        : '<div class="carte"><p class="doux">Pas encore de vidéo dans cette catégorie. Elles arrivent bientôt.</p></div>'}
+      ${tout ? "" : `<a class="btn principal" href="${PAYER_TAP}">💳 Acheter des vidéos de montage (${MOYENS})</a><button class="btn" data-actu="1">J'ai payé : actualiser</button>`}`);
+    document.querySelectorAll("[data-cm]").forEach((b) => b.onclick = () => { cat = b.dataset.cm; dessiner(); });
+    document.querySelectorAll("[data-voir]").forEach((b) => b.onclick = async () => {
+      b.disabled = true; b.textContent = "…";
+      try { const d = await db.collection("tapMontagesLiens").doc(b.dataset.voir).get(); const u = d.exists && d.get("youtube"); if (!u) throw 0;
+        $("#lect_" + b.dataset.voir).innerHTML = lecteurYoutube(u); b.textContent = "▶ En lecture"; }
+      catch (e) { b.disabled = false; b.textContent = "Réessayer"; }
+    });
+    brancherActualiser(ecranMontages);
+  };
+  dessiner();
+}
+
+// ================= TAP : MESURE STANDARD (grille de tailles de TAP, GrilleTailles.kt) =================
+const GRILLE = (() => {
+  const pasA = { d: 1, tcou: 1, ep: 0.5, tpo: 4, lm: 0.5, lap: 0.5, tbras: 1.5, lt: 0.5, lcVeste: 1, lcGilet: 1, lcChemise: 1, lcTunique: 1, lcCorset: 0.5, lcBustier: 0.5, tt: 4, lr: 1, lj: 0.5, tc: 4, tb: 4, lp: 0.5, tgPant: 1, tp: 1, tcuisse: 2, hp: 0.5, es: 0.5 };
+  const pasE = { d: 1.5, tcou: 1, ep: 0.5, tpo: 4, lm: 4, lap: 0.5, tbras: 1.5, lt: 2, lcVeste: 4, lcGilet: 3, lcChemise: 4, lcTunique: 8, lcCorset: 2, lcBustier: 1.5, tt: 2, lr: 8, lj: 5, tc: 2, tb: 4, lp: 8, tgPant: 1.5, tp: 1, tcuisse: 3 };
+  const base = {
+    Femme: { d: 38, tcou: 36, ep: 12, tpo: 92, lm: 58, lap: 22, tbras: 30, lt: 40, hp: 26, es: 18, lcVeste: 68, lcGilet: 55, lcChemise: 66, lcCorset: 45, lcBustier: 30, tt: 74, lr: 120, lj: 70, tc: 74, tb: 98, lp: 100, tgPant: 40, tp: 36, tcuisse: 58 },
+    "Garçon": { d: 32, tcou: 31, ep: 10, tpo: 72, lm: 50, lap: 19, tbras: 23, lt: 33, lcVeste: 55, lcGilet: 45, lcChemise: 56, lcTunique: 100, tc: 64, tb: 74, lp: 84, tgPant: 32, tp: 32, tcuisse: 42 },
+    Fille: { d: 31, tcou: 30, ep: 10, tpo: 70, lm: 48, lap: 18, tbras: 23, lt: 32, lcVeste: 52, lcGilet: 42, lcChemise: 52, lcCorset: 34, lcBustier: 24, tt: 62, lr: 80, lj: 50, tc: 62, tb: 76, lp: 82, tgPant: 32, tp: 30, tcuisse: 44 },
+    Homme: { d: 44, tcou: 40, ep: 15, tpo: 100, lm: 63, lap: 25, tbras: 34, lt: 45, lcVeste: 76, lcGilet: 60, lcChemise: 78, lcTunique: 140, tc: 88, tb: 104, lp: 106, tgPant: 46, tp: 40, tcuisse: 62 }
+  };
+  const tableau = {
+    Femme: [["34", "XXS", -3], ["36", "XS", -2], ["38", "S", -1], ["40", "M", 0], ["42", "L", 1], ["44", "XL", 2], ["46", "XXL", 3], ["48", "3XL", 4], ["50", "4XL", 5], ["52", "5XL", 6]],
+    Enfant: [["2 ans", "", -4], ["4 ans", "", -3], ["6 ans", "", -2], ["8 ans", "", -1], ["10 ans", "", 0], ["12 ans", "", 1], ["14 ans", "", 2]],
+    Homme: [["38", "", -6], ["40", "", -5], ["42", "XXS", -4], ["44", "XS", -3], ["46", "S", -2], ["48", "M", -1], ["50", "L", 0], ["52", "XL", 1], ["54", "XXL", 2], ["56", "3XL", 3]]
+  };
+  const longueurs = ["lm", "lt", "lcVeste", "lcGilet", "lcChemise", "lcTunique", "lcCorset", "lcBustier", "lr", "lj", "lp", "hp"];
+  const enfant = (c) => c === "Garçon" || c === "Fille";
+  return {
+    tailles(c) { return tableau[enfant(c) ? "Enfant" : c === "Femme" ? "Femme" : "Homme"].map(([ch, le, n]) => ({ libelle: le ? ch + " · " + le : ch, ch, n })); },
+    mesures(c, t, stature) {
+      const b = base[c] || base.Homme, pas = enfant(c) ? pasE : pasA, m = {};
+      Object.keys(b).forEach((k) => m[k] = Math.max(1, b[k] + t.n * (pas[k] || 0)));
+      const st0 = enfant(c) ? 76 + 6.5 * (parseFloat(t.ch) || 10) : c === "Femme" ? 165 : 175;
+      if (stature > 50) longueurs.forEach((k) => { if (m[k]) m[k] = Math.round(m[k] * stature / st0 * 2) / 2; });
+      return m;
+    }
+  };
+})();
+// la longueur à prendre selon le vêtement et le modèle ; sans stature, les longueurs de jupe et de robe voulues par Wahab Couture
+function remplirStandard(st, t, stature) {
+  const g = GRILLE.mesures(st.categorie, t, stature), adulte = st.categorie === "Femme";
+  const lc = { Veste: g.lcVeste, Costume: g.lcVeste, Gilet: g.lcGilet, Chemise: g.lcChemise, Tunique: g.lcTunique, Haut: /Bustier/.test(st.modele) ? g.lcBustier : g.lcCorset }[st.vetement];
+  let lj = g.lj, lr = g.lr;
+  if (adulte) {   // femme : jupe 100 cm, traînante 110, mini 60, robe 130 (pour 1,65 m), qui suivent la stature si elle est donnée
+    const f = stature > 50 ? stature / 165 : 1, demi = (x) => Math.round(x * f * 2) / 2;
+    lj = demi(st.modele === "JupeMini" ? 60 : st.modele === "JupeTrainante" ? 110 : 100); lr = demi(130);
+  } else if (st.modele === "JupeMini") lj = Math.round(lj * 0.6 * 2) / 2;
+  const v = { ...g, lc, lj, lr, tbassin: g.tb };
+  let n = 0;
+  mesuresDe(st).forEach(([k, , fac]) => { if (fac) return; if (v[k]) { st.m[k] = String(v[k]); n++; } });   // les facultatifs restent à la formule
+  st.origine = `Mesure standard ${t.libelle}${stature > 50 ? `, stature ${stature} cm` : ""}`;
+  return n;
+}
+function panneauStandard(st) {
+  const tailles = GRILLE.tailles(st.categorie);
+  return `<div class="carte" id="panStd"><h3>📐 Mesure standard (${esc(st.categorie)})</h3>
+    <p class="doux">Pour un client absent : choisissez sa taille. Les mesures facultatives restent calculées par les formules. Tous les champs restent modifiables.</p>
+    <label for="stdTaille">Taille</label><select id="stdTaille">${tailles.map((t, i) => `<option value="${i}" ${t.n === 0 ? "selected" : ""}>${esc(t.libelle)}</option>`).join("")}</select>
+    ${champ("stdStature", "Stature du client (cm, facultatif)", "", "", 'inputmode="decimal" placeholder="ex. 170"')}
+    <button class="btn principal" id="stdOk">Remplir les mesures</button></div>`;
+}
+
+// ================= CARNET : BOUTIQUE (listes boutique_*, comme la boutique de Carnet IA) =================
+const STATUTS_B = [["EN_ATTENTE", "En attente"], ["CONFIRMEE", "Confirmée"], ["EN_PREPARATION", "En préparation"], ["LIVREE", "Livrée"], ["ANNULEE", "Annulée"]];
+const retireStock = (s) => s === "CONFIRMEE" || s === "EN_PREPARATION" || s === "LIVREE";
+const totalB = (c) => c.genre === "tissu" ? Math.round((c.prixUnitaire || 0) * (c.metres || 0)) : (c.prixUnitaire || 0) * (c.quantite || 1);
+const B = { charge: false, articles: [], tissus: [], commandes: [], depenses: [], onglet: "articles" };
+async function chargerBoutique(forcer) {
+  if (B.charge && !forcer) return;
+  const [a, t, c, d] = await Promise.all(["boutique_articles", "boutique_tissus", "boutique_commandes", "boutique_depenses"].map((n) => lireListe(n).catch(() => [])));
+  B.articles = a.filter((x) => !x.archive).sort((x, y) => (y.creeLe || 0) - (x.creeLe || 0));
+  B.tissus = t.filter((x) => !x.archive).sort((x, y) => (y.creeLe || 0) - (x.creeLe || 0));
+  B.commandes = c.filter((x) => !x.archive).sort((x, y) => (y.numero || 0) - (x.numero || 0));
+  B.depenses = d.filter((x) => !x.archive).sort((x, y) => (y.jour || 0) - (x.jour || 0));
+  B.charge = true;
+}
+const photoCache = {};
+async function chargerPhotos(racine) {   // les photos sauvegardées par Carnet IA : utilisateurs/{uid}/photos/{nom} = { o : octets }
+  (racine || document).querySelectorAll("[data-photo]").forEach(async (img) => {
+    const nom = img.dataset.photo; if (!nom) return;
+    try { if (!photoCache[nom]) { const d = await API.racine().collection("photos").doc(nom).get(); const o = d.exists && d.get("o"); photoCache[nom] = o ? "data:image/jpeg;base64," + o.toBase64() : "x"; }
+      if (photoCache[nom] !== "x") { img.src = photoCache[nom]; img.classList.remove("cache"); } } catch (e) {}
+  });
+}
+function ecranBoutique() {
+  avecCarnet(async () => {
+    if (!B.charge) { ecran('<div class="charge">Lecture de la boutique…</div>'); try { await chargerBoutique(); } catch (e) { ecran('<div class="bandeau erreur">Lecture impossible. Vérifiez Internet.</div>'); return; } }
+    const o = B.onglet;
+    ecran(`<div class="onglets" role="tablist">${[["articles", "👗 Modèles"], ["tissus", "🧵 Tissus"], ["ventes", "🛍 Ventes"], ["argent", "💰 Argent"]].map(([k, n]) => `<button role="tab" aria-selected="${o === k}" class="${o === k ? "actif" : ""}" data-ob="${k}">${n}</button>`).join("")}</div><div id="corpsB"></div>`);
+    document.querySelectorAll("[data-ob]").forEach((b) => b.onclick = () => { B.onglet = b.dataset.ob; ecranBoutique(); });
+    const z = $("#corpsB");
+    if (o === "articles") {
+      z.innerHTML = `<button class="btn principal" id="nvA">+ Nouveau modèle</button><div class="carte liste" style="margin-top:10px">${B.articles.length ? B.articles.map((a) => `<div class="client" data-a="${esc(a.id)}" role="button" tabindex="0">
+        <span class="rangee"><img class="vignette cache" alt="" data-photo="${esc((a.photos || [])[0] || "")}"><span><b>${esc(a.nom)}</b><br><span class="doux">${fcfa(a.prix)}</span></span></span>
+        <span style="text-align:right;${(a.quantite || 0) <= (a.seuil ?? 2) ? "color:#b71c1c;font-weight:700" : ""}">${a.quantite || 0} en stock${(a.quantite || 0) <= (a.seuil ?? 2) ? "<br>⚠ stock bas" : ""}</span></div>`).join("") : '<p class="doux">Aucun modèle. Ajoutez vos modèles à vendre.</p>'}</div>`;
+      $("#nvA").onclick = () => aller(page(() => ecranArticle(null), "Nouveau modèle"), "Nouveau modèle");
+      z.querySelectorAll("[data-a]").forEach((el) => el.onclick = () => { const a = B.articles.find((x) => x.id === el.dataset.a); aller(page(() => ecranArticle(a), a.nom), a.nom); });
+      chargerPhotos(z);
+    } else if (o === "tissus") {
+      z.innerHTML = `<button class="btn principal" id="nvT">+ Nouveau tissu</button><div class="carte liste" style="margin-top:10px">${B.tissus.length ? B.tissus.map((t) => `<div class="client" data-t="${esc(t.id)}" role="button" tabindex="0">
+        <span class="rangee"><img class="vignette cache" alt="" data-photo="${esc((t.photos || [])[0] || "")}"><span><b>${esc(t.nom)}</b><br><span class="doux">${esc([t.type, t.couleur].filter(Boolean).join(" · "))} · ${fcfa(t.prixMetre)} le mètre</span></span></span>
+        <span style="text-align:right;${(t.metres || 0) <= (t.seuil ?? 3) ? "color:#b71c1c;font-weight:700" : ""}">${String(Math.round((t.metres || 0) * 100) / 100).replace(".", ",")} m</span></div>`).join("") : '<p class="doux">Aucun tissu.</p>'}</div>`;
+      $("#nvT").onclick = () => aller(page(() => ecranTissu(null), "Nouveau tissu"), "Nouveau tissu");
+      z.querySelectorAll("[data-t]").forEach((el) => el.onclick = () => { const t = B.tissus.find((x) => x.id === el.dataset.t); aller(page(() => ecranTissu(t), t.nom), t.nom); });
+      chargerPhotos(z);
+    } else if (o === "ventes") {
+      z.innerHTML = `<button class="btn principal" id="nvV">+ Nouvelle vente</button><div class="carte liste" style="margin-top:10px">${B.commandes.length ? B.commandes.map((c) => { const r = Math.max(0, totalB(c) - (c.encaisse || 0));
+        return `<div class="client" data-v="${esc(c.id)}" role="button" tabindex="0"><span><span class="num">N° ${c.numero || ""}</span>${esc(c.clientNom || "Client")}<br><span class="doux">${esc(c.articleNom || "")} ${c.genre === "tissu" ? `· ${c.metres} m` : `× ${c.quantite || 1}`}</span></span>
+        <span class="doux" style="text-align:right">${esc((STATUTS_B.find(([k]) => k === c.statut) || [, "En attente"])[1])}<br>${fcfa(totalB(c))}${r > 0 ? ` · reste ${fcfa(r)}` : ""}</span></div>`; }).join("") : '<p class="doux">Aucune vente.</p>'}</div>`;
+      $("#nvV").onclick = () => aller(page(() => ecranVente(null), "Nouvelle vente"), "Nouvelle vente");
+      z.querySelectorAll("[data-v]").forEach((el) => el.onclick = () => { const c = B.commandes.find((x) => x.id === el.dataset.v); aller(page(() => ecranVente(c), "Vente N° " + c.numero), "Vente N° " + c.numero); });
+    } else {
+      const m = moisDe(aujourdHui()), duMois = (j) => j && moisDe(j) === m;
+      const ventes = B.commandes.filter((c) => retireStock(c.statut) && duMois(c.jour));
+      const ca = ventes.reduce((s, c) => s + totalB(c), 0), enc = B.commandes.filter((c) => duMois(c.jour) && c.statut !== "ANNULEE").reduce((s, c) => s + (c.encaisse || 0), 0);
+      const cout = ventes.reduce((s, c) => s + (c.coutUnitaire || 0) * (c.genre === "tissu" ? (c.metres || 0) : (c.quantite || 1)), 0);
+      const dep = B.depenses.filter((d) => duMois(d.jour)).reduce((s, d) => s + (d.montant || 0), 0);
+      const aRecevoir = B.commandes.filter((c) => c.statut !== "ANNULEE").reduce((s, c) => s + Math.max(0, totalB(c) - (c.encaisse || 0)), 0);
+      const stock = B.articles.reduce((s, a) => s + (a.prix || 0) * (a.quantite || 0), 0) + B.tissus.reduce((s, t) => s + Math.round((t.prixMetre || 0) * (t.metres || 0)), 0);
+      z.innerHTML = `<div class="carte"><h3>Ce mois-ci</h3><table class="petitTableau">
+        <tr><td>Ventes (${ventes.length})</td><td>${fcfa(ca)}</td></tr><tr><td>Argent encaissé</td><td>${fcfa(enc)}</td></tr>
+        <tr><td>Coût des pièces vendues</td><td>${fcfa(cout)}</td></tr><tr><td>Dépenses de la boutique</td><td>${fcfa(dep)}</td></tr>
+        <tr><td><b>Bénéfice</b></td><td><b>${fcfa(ca - cout - dep)}</b></td></tr></table></div>
+        <div class="carte"><table class="petitTableau"><tr><td>Reste à encaisser (toutes les ventes)</td><td>${fcfa(aRecevoir)}</td></tr><tr><td>Valeur du stock (prix de vente)</td><td>${fcfa(stock)}</td></tr></table></div>
+        <div class="carte"><h3>Dépenses de la boutique</h3><div class="liste">${B.depenses.slice(0, 50).map((d) => `<div class="client" style="cursor:default"><span>${esc(d.categorie)}<br><span class="doux">${d.jour ? jourFr(d.jour) : ""} ${esc(d.description || "")}</span></span><b>${fcfa(d.montant)}</b></div>`).join("") || '<p class="doux">Aucune dépense.</p>'}</div>
+        <div class="rangee" style="margin-top:8px"><select id="bdCat" aria-label="Catégorie">${["Achat de tissu", "Fil et mercerie", "Transport", "Loyer", "Électricité", "Publicité", "Autres"].map((c) => `<option>${c}</option>`).join("")}</select><input id="bdMontant" placeholder="Montant (F)" inputmode="numeric" aria-label="Montant" style="max-width:130px"></div>
+        <input id="bdDesc" placeholder="Détail (facultatif)" aria-label="Détail" style="margin-top:8px"><div id="err" class="bandeau erreur cache"></div><button class="btn" id="bdAjout">+ Ajouter la dépense</button></div>`;
+      bouton($("#bdAjout"), "Ajout…", async () => {
+        const montant = entier(valeurDe("bdMontant")); if (!montant) { champsMessage("Indiquez le montant."); $("#bdAjout").disabled = false; $("#bdAjout").textContent = "+ Ajouter la dépense"; return; }
+        const d = { id: uuid(), categorie: $("#bdCat").value, montant, jour: aujourdHui(), description: valeurDe("bdDesc"), archive: false, auteur: (E.atelier && E.atelier.nom) || "", auteurUid: E.uid, tissuId: "" };
+        await API.ecrire("boutique_depenses", d.id, d); B.depenses.unshift(d); ecranBoutique();
+      });
+    }
+  });
+}
+async function noterStock(a, quantite, motif, commandeId) {
+  const mv = { id: uuid(), articleId: a.id, articleNom: a.nom, quantite, motif: motif + " (site)", jour: aujourdHui(), quand: Date.now(), commandeId: commandeId || "", tissu: false, metres: 0 };
+  await API.ecrire("boutique_stock", mv.id, mv);
+}
+function ecranArticle(art) {
+  const a = art || { id: uuid(), nom: "", photos: [], description: "", prix: 0, cout: 0, tailles: [], couleurs: [], quantite: 0, seuil: 2, jour: aujourdHui(), archive: false, creeLe: Date.now(), tissuId: "", metresParPiece: 0 };
+  ecran(`<div class="carte">${(a.photos || []).length ? `<div class="imagesAstuce">${a.photos.map((p) => `<img class="cache" alt="Photo du modèle" data-photo="${esc(p)}">`).join("")}</div>` : ""}
+    ${champ("aNom", "Nom du modèle", a.nom)}<label for="aDesc">Description</label><textarea id="aDesc" rows="2">${esc(a.description)}</textarea>
+    <div class="grille">${champ("aPrix", "Prix de vente (F)", a.prix || "", "", 'inputmode="numeric"')}${champ("aCout", "Coût de revient (F)", a.cout || "", "", 'inputmode="numeric"')}</div>
+    <div class="grille">${champ("aQte", "Pièces en stock", a.quantite, "", 'inputmode="numeric"')}${champ("aSeuil", "Alerte stock bas à", a.seuil ?? 2, "", 'inputmode="numeric"')}</div>
+    ${champ("aTailles", "Tailles (séparées par des virgules)", (a.tailles || []).join(", "))}${champ("aCouleurs", "Couleurs (séparées par des virgules)", (a.couleurs || []).join(", "))}
+    <p class="doux">Les photos s'ajoutent dans l'application Carnet IA.</p>
+    <div id="err" class="bandeau erreur cache"></div><button class="btn principal" id="aOk">Enregistrer</button>${art ? '<button class="btn" id="aSup">🗑 Retirer de la boutique</button>' : ""}</div>`);
+  chargerPhotos();
+  const liste = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
+  bouton($("#aOk"), "Enregistrement…", async () => {
+    const n = { ...a, nom: valeurDe("aNom"), description: $("#aDesc").value.trim(), prix: entier(valeurDe("aPrix")), cout: entier(valeurDe("aCout")),
+      quantite: Math.max(0, Math.round(Number(valeurDe("aQte")) || 0)), seuil: Math.max(0, Math.round(Number(valeurDe("aSeuil")) || 0)), tailles: liste(valeurDe("aTailles")), couleurs: liste(valeurDe("aCouleurs")) };
+    if (!n.nom) { champsMessage("Indiquez le nom du modèle."); $("#aOk").disabled = false; $("#aOk").textContent = "Enregistrer"; return; }
+    const ecart = n.quantite - (art ? art.quantite || 0 : 0);
+    await API.ecrire("boutique_articles", n.id, n);
+    if (ecart) await noterStock(n, ecart, art ? "Correction du stock" : "Stock de départ").catch(() => {});
+    if (art) Object.assign(art, n); else B.articles.unshift(n);
+    retour();
+  });
+  if ($("#aSup")) $("#aSup").onclick = async () => { if (!confirm(`Retirer « ${a.nom} » de la boutique ?`)) return; try { await API.ecrire("boutique_articles", a.id, { ...a, archive: true }); B.articles = B.articles.filter((x) => x.id !== a.id); retour(); } catch (e) { champsMessage("Impossible. Vérifiez Internet."); } };
+}
+function ecranTissu(tis) {
+  const t = tis || { id: uuid(), nom: "", photos: [], type: "", couleur: "", fournisseur: "", description: "", prixMetre: 0, coutMetre: 0, metres: 0, seuil: 3, jour: aujourdHui(), archive: false, creeLe: Date.now() };
+  ecran(`<div class="carte">${(t.photos || []).length ? `<div class="imagesAstuce">${t.photos.map((p) => `<img class="cache" alt="Photo du tissu" data-photo="${esc(p)}">`).join("")}</div>` : ""}
+    ${champ("tNomT", "Nom du tissu", t.nom)}<div class="grille">${champ("tType", "Type (bazin, wax…)", t.type)}${champ("tCoul", "Couleur", t.couleur)}</div>${champ("tFour", "Fournisseur", t.fournisseur)}
+    <div class="grille">${champ("tPm", "Prix de vente du mètre (F)", t.prixMetre || "", "", 'inputmode="numeric"')}${champ("tCm", "Coût du mètre (F)", t.coutMetre || "", "", 'inputmode="numeric"')}</div>
+    <div class="grille">${champ("tMet", "Mètres en stock", String(t.metres || 0).replace(".", ","), "", 'inputmode="decimal"')}${champ("tSeuil", "Alerte à (mètres)", String(t.seuil ?? 3).replace(".", ","), "", 'inputmode="decimal"')}</div>
+    <label for="tDesc">Description</label><textarea id="tDesc" rows="2">${esc(t.description)}</textarea>
+    <div id="err" class="bandeau erreur cache"></div><button class="btn principal" id="tOk">Enregistrer</button>${tis ? '<button class="btn" id="tSupT">🗑 Retirer de la boutique</button>' : ""}</div>`);
+  chargerPhotos();
+  bouton($("#tOk"), "Enregistrement…", async () => {
+    const n = { ...t, nom: valeurDe("tNomT"), type: valeurDe("tType"), couleur: valeurDe("tCoul"), fournisseur: valeurDe("tFour"), prixMetre: entier(valeurDe("tPm")), coutMetre: entier(valeurDe("tCm")),
+      metres: decimal(valeurDe("tMet")), seuil: decimal(valeurDe("tSeuil")), description: $("#tDesc").value.trim() };
+    if (!n.nom) { champsMessage("Indiquez le nom du tissu."); $("#tOk").disabled = false; $("#tOk").textContent = "Enregistrer"; return; }
+    await API.ecrire("boutique_tissus", n.id, n); if (tis) Object.assign(tis, n); else B.tissus.unshift(n); retour();
+  });
+  if ($("#tSupT")) $("#tSupT").onclick = async () => { if (!confirm(`Retirer « ${t.nom} » ?`)) return; try { await API.ecrire("boutique_tissus", t.id, { ...t, archive: true }); B.tissus = B.tissus.filter((x) => x.id !== t.id); retour(); } catch (e) { champsMessage("Impossible."); } };
+}
+function ecranVente(cmd) {
+  const c = cmd || { id: uuid(), numero: B.commandes.reduce((m, x) => Math.max(m, x.numero || 0), 0) + 1, clientId: "", clientNom: "", telephone: "", articleId: "", articleNom: "", taille: "", couleur: "", quantite: 1,
+    prixUnitaire: 0, coutUnitaire: 0, encaisse: 0, statut: "CONFIRMEE", jour: aujourdHui(), note: "", stockRetire: 0, stockArticleId: "", historique: [], archive: false, creeLe: Date.now(), genre: "modele", metres: 0, metresRetires: 0 };
+  const tissu = c.genre === "tissu";
+  ecran(`<div class="carte">${champ("vClient", "Nom du client", c.clientNom)}${champ("vTel", "Téléphone", c.telephone, "tel")}
+    ${tissu ? `<p><b>Tissu :</b> ${esc(c.articleNom)} · ${c.metres} m (vente de tissu : à modifier dans l'application)</p>` : `<label for="vArt">Modèle</label><select id="vArt"><option value="">— choisir —</option>${B.articles.map((a) => `<option value="${esc(a.id)}" ${a.id === c.articleId ? "selected" : ""}>${esc(a.nom)} (${a.quantite || 0} en stock)</option>`).join("")}</select>
+    <div class="grille">${champ("vQte", "Quantité", c.quantite, "", 'inputmode="numeric"')}${champ("vPrix", "Prix d'une pièce (F)", c.prixUnitaire || "", "", 'inputmode="numeric"')}</div>
+    <div class="grille">${champ("vTaille", "Taille", c.taille)}${champ("vCoul", "Couleur", c.couleur)}</div>`}
+    ${champ("vEnc", "Argent reçu (F)", c.encaisse || "", "", 'inputmode="numeric"')}
+    <label for="vStatut">Statut</label><select id="vStatut">${STATUTS_B.map(([k, n]) => `<option value="${k}" ${k === c.statut ? "selected" : ""}>${n}</option>`).join("")}</select>
+    <label for="vNote">Note</label><textarea id="vNote" rows="2">${esc(c.note)}</textarea>
+    <p class="doux" id="vTotal"></p><div id="err" class="bandeau erreur cache"></div><button class="btn principal" id="vOk">Enregistrer</button></div>`);
+  const majTotal = () => { if (tissu) { $("#vTotal").textContent = "Total : " + fcfa(totalB(c)); return; } $("#vTotal").textContent = "Total : " + fcfa(entier(valeurDe("vPrix")) * Math.max(1, Math.round(Number(valeurDe("vQte")) || 1))); };
+  if (!tissu) { $("#vArt").onchange = () => { const a = B.articles.find((x) => x.id === $("#vArt").value); if (a && !entier(valeurDe("vPrix"))) $("#vPrix").value = a.prix || ""; majTotal(); }; $("#vQte").oninput = majTotal; $("#vPrix").oninput = majTotal; }
+  majTotal();
+  bouton($("#vOk"), "Enregistrement…", async () => {
+    const fin = (m) => { champsMessage(m); $("#vOk").disabled = false; $("#vOk").textContent = "Enregistrer"; };
+    const n = { ...c, clientNom: valeurDe("vClient"), telephone: valeurDe("vTel"), encaisse: entier(valeurDe("vEnc")), statut: $("#vStatut").value, note: $("#vNote").value.trim() };
+    if (!n.clientNom) return fin("Indiquez le nom du client.");
+    if (!tissu) {
+      const a = B.articles.find((x) => x.id === $("#vArt").value); if (!a) return fin("Choisissez le modèle vendu.");
+      Object.assign(n, { articleId: a.id, articleNom: a.nom, quantite: Math.max(1, Math.round(Number(valeurDe("vQte")) || 1)), prixUnitaire: entier(valeurDe("vPrix")), coutUnitaire: a.cout || 0, taille: valeurDe("vTaille"), couleur: valeurDe("vCoul") });
+      // le stock : les pièces sortent quand la vente est confirmée, reviennent si elle est annulée (comme Boutique.kt)
+      const ancien = B.articles.find((x) => x.id === c.stockArticleId), voulu = retireStock(n.statut) ? n.quantite : 0;
+      if (ancien && c.stockRetire && (ancien.id !== a.id || voulu !== c.stockRetire)) { ancien.quantite = (ancien.quantite || 0) + c.stockRetire; await API.ecrire("boutique_articles", ancien.id, ancien); await noterStock(ancien, c.stockRetire, `Retour Commande N° ${n.numero}`, n.id).catch(() => {}); n.stockRetire = 0; }
+      if (voulu && !(n.stockRetire && n.stockArticleId === a.id)) {
+        if ((a.quantite || 0) < voulu && !confirm(`Il ne reste que ${a.quantite || 0} pièce(s) de « ${a.nom} ». Enregistrer quand même ?`)) return fin("");
+        a.quantite = (a.quantite || 0) - voulu; await API.ecrire("boutique_articles", a.id, a); await noterStock(a, -voulu, `Commande N° ${n.numero}`, n.id).catch(() => {});
+        n.stockRetire = voulu; n.stockArticleId = a.id;
+      }
+      if (!voulu) { n.stockRetire = 0; }
+    }
+    n.historique = [...(n.historique || []), `${new Date().toLocaleDateString("fr-FR")} : ${(STATUTS_B.find(([k]) => k === n.statut) || [, ""])[1]} (site)`];
+    if (n.statut === "LIVREE" && !n.jourLivraison) n.jourLivraison = aujourdHui();
+    await API.ecrire("boutique_commandes", n.id, n);
+    if (cmd) Object.assign(cmd, n); else B.commandes.unshift(n);
+    retour();
+  });
+}
+
+// ================= CARNET : STATISTIQUES ET DÉPENSES (comme StatistiquesScreen.kt et DepensesScreen.kt) =================
+const CATEGORIES_DEP = ["Entretien et réparation des machines", "Courant / électricité", "Nourriture", "Autre"];
+function ecranStatistiques() {
+  avecCarnet(async () => {
+    let dep = [], cats = [];
+    try { [dep, cats] = await Promise.all([lireListe("depenses"), lireListe("categories_depenses").catch(() => [])]); } catch (e) {}
+    let periode = stocker.lire("periodeStats", "mois");
+    const dessiner = () => {
+      const auj = aujourdHui(), m = moisDe(auj), an = new Date(auj * MS_JOUR).getUTCFullYear();
+      const dans = (j) => !!j && (periode === "tout" || (periode === "mois" ? moisDe(j) === m : new Date(j * MS_JOUR).getUTCFullYear() === an));
+      const cmds = C.commandes.filter((c) => dans(c.creeLe ? Math.floor(c.creeLe / MS_JOUR) : c.jourLivraison));
+      const enc = C.versements.filter((v) => dans(v.jour)).reduce((s, v) => s + (v.montant || 0), 0);
+      const depP = dep.filter((d) => dans(d.jour)), totDep = depP.reduce((s, d) => s + (d.montant || 0), 0);
+      const paie = C.paiements.filter((p) => dans(p.jour)).reduce((s, p) => s + (p.montant || 0), 0);
+      const aRecevoir = C.commandes.reduce((s, c) => s + reste(c), 0);
+      const parCat = {}; depP.forEach((d) => parCat[d.categorie || "Autre"] = (parCat[d.categorie || "Autre"] || 0) + (d.montant || 0));
+      const max = Math.max(1, ...Object.values(parCat));
+      const listeCats = cats.length ? cats.map((c) => c.nom) : CATEGORIES_DEP;
+      ecran(`<div class="grille" style="grid-template-columns:repeat(3,1fr)">${[["mois", "Ce mois"], ["annee", "Cette année"], ["tout", "Tout"]].map(([k, n]) => `<button class="choix ${periode === k ? "actif" : ""}" data-per="${k}" aria-pressed="${periode === k}">${n}</button>`).join("")}</div>
+        <div class="tuiles">
+          <div class="tuile"><span>Commandes</span><b>${cmds.length}</b><small>${cmds.filter((c) => c.statut === "LIVREE").length} livrées</small></div>
+          <div class="tuile"><span>Clients</span><b>${E.clients.length}</b><small>au total</small></div>
+          <div class="tuile vert"><span>Argent reçu</span><b>${fcfa(enc)}</b><small>versements</small></div>
+          <div class="tuile rouge"><span>Dépenses</span><b>${fcfa(totDep)}</b><small>+ salaires ${fcfa(paie)}</small></div>
+        </div>
+        <div class="carte"><table class="petitTableau"><tr><td>Montant des commandes</td><td>${fcfa(cmds.reduce((s, c) => s + (c.prix || 0), 0))}</td></tr>
+          <tr><td>Argent reçu</td><td>${fcfa(enc)}</td></tr><tr><td>Dépenses</td><td>− ${fcfa(totDep)}</td></tr><tr><td>Paiements du personnel</td><td>− ${fcfa(paie)}</td></tr>
+          <tr><td><b>Bénéfice</b></td><td><b style="color:${enc - totDep - paie < 0 ? "#b71c1c" : "#1b5e20"}">${fcfa(enc - totDep - paie)}</b></td></tr>
+          <tr><td>Reste à encaisser (toutes les commandes)</td><td>${fcfa(aRecevoir)}</td></tr></table></div>
+        <div class="carte"><h3>💸 Dépenses par catégorie</h3>${Object.keys(parCat).length ? Object.entries(parCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="barre"><span>${esc(c)}</span><div><i style="width:${Math.round(v / max * 100)}%"></i></div><b>${fcfa(v)}</b></div>`).join("") : '<p class="doux">Aucune dépense sur cette période.</p>'}</div>
+        <div class="carte"><h3>+ Nouvelle dépense</h3>${champ("dLib", "Libellé", "", "", 'placeholder="ex. Huile de machine"')}
+          <div class="grille">${champ("dMont", "Montant (F)", "", "", 'inputmode="numeric"')}${champ("dJour", "Date", jourVersSaisie(auj), "date")}</div>
+          <label for="dCat">Catégorie</label><select id="dCat">${listeCats.map((c) => `<option>${esc(c)}</option>`).join("")}</select>
+          <div id="err" class="bandeau erreur cache"></div><button class="btn principal" id="dOk">Ajouter la dépense</button></div>
+        <div class="carte"><h3>Les dépenses</h3><div class="liste">${depP.sort((a, b) => (b.jour || 0) - (a.jour || 0)).map((d) => `<div class="client" style="cursor:default"><span>${esc(d.libelle || d.categorie)}<br><span class="doux">${d.jour ? jourFr(d.jour) : ""} · ${esc(d.categorie || "")}</span></span>
+          <span class="rangee"><b>${fcfa(d.montant)}</b><button class="btn petit" data-dsup="${esc(d.id)}" style="width:auto;margin:0" aria-label="Supprimer">🗑</button></span></div>`).join("") || '<p class="doux">Aucune dépense.</p>'}</div></div>`);
+      document.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { periode = b.dataset.per; stocker.ecrire("periodeStats", periode); dessiner(); });
+      bouton($("#dOk"), "Ajout…", async () => {
+        const montant = entier(valeurDe("dMont")), libelle = valeurDe("dLib");
+        if (!libelle || !montant) { champsMessage("Indiquez le libellé et le montant."); $("#dOk").disabled = false; $("#dOk").textContent = "Ajouter la dépense"; return; }
+        const d = { id: uuid(), libelle, montant, jour: saisieVersJour(valeurDe("dJour")) || auj, categorie: $("#dCat").value };
+        await API.ecrire("depenses", d.id, d); dep.push(d); dessiner();
+      });
+      document.querySelectorAll("[data-dsup]").forEach((b) => b.onclick = async () => { const d = dep.find((x) => x.id === b.dataset.dsup); if (!confirm(`Supprimer la dépense « ${d.libelle || d.categorie} » (${fcfa(d.montant)}) ?`)) return;
+        try { await supprimerCarnet("depenses", d); dep = dep.filter((x) => x !== d); dessiner(); } catch (e) { alert("Suppression impossible."); } });
+    };
+    dessiner();
+  });
+}
+
+// ================= CARNET : VIDÉOS DES FORMULES =================
+function ecranFormules() {
+  ecran(`<div class="carte"><h3>🎓 Les formules en vidéo</h3>
+    <p>Dans Carnet IA, chaque patron s'apprend en vidéo : le tracé se fait pas à pas, et la voix explique chaque formule. Jupes, pantalons, chemises, tunique, gilets, vestes, robes, hauts et cols.</p>
+    <p class="doux">Pour protéger les formules de Wahab Couture, ces vidéos se regardent seulement dans l'application Carnet IA. Le site n'affiche jamais les formules.</p>
+    <a class="btn principal" href="${PAYER_CARNET}">💳 Acheter des formules en vidéo, à vie (${MOYENS})</a>
+    <a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener">▶ Télécharger Carnet IA pour les regarder</a></div>
+    <div class="carte"><h3>💡 Et sur le site ?</h3><p class="doux">Sur le site, TAP trace le patron avec vos valeurs, en vidéo segment par segment, sans les formules.</p>
+    <button class="btn" id="fTap">✂ Tracer un patron</button></div>`);
+  $("#fTap").onclick = () => aller(page(() => ecranTap({}), "Tracer un patron"), "Tracer un patron");
 }
 
 // ---------------- démarrage ----------------
