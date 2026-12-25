@@ -29,6 +29,9 @@ input::placeholder{color:var(--doux);opacity:.8}
 button{font-size:16px;cursor:pointer}
 .btn{display:block;width:100%;padding:12px;border-radius:10px;border:1px solid var(--ligne);background:var(--carte);color:var(--fg);margin-top:10px;font-weight:600}
 .btn.principal{background:var(--marine);border-color:var(--marine);color:#fff}
+.carte>.ligne{display:flex;align-items:center;gap:8px;margin:6px 0}
+.ligne>span+span{margin-left:auto;padding-left:10px;text-align:right}
+a.btn{text-align:center;text-decoration:none;display:block}
 .btn.petit{display:inline-block;width:auto;padding:8px 12px;font-size:14px;margin:4px 4px 0 0}
 .rangee{display:flex;gap:8px;align-items:center}
 .rangee>*{flex:1}
@@ -133,6 +136,8 @@ const MODELES_JUPE = [
   ["JupeDroite", "Jupe droite"], ["JupeMini", "Jupe mini"], ["JupeClassique", "Jupe classique"],
   ["JupeEvasee", "Jupe évasée"], ["JupeTrainante", "Jupe traînante"], ["Jupe8Pieces", "Jupe 8 pièces"], ["Jupe6Pieces", "Jupe 6 pièces"]
 ];
+// modèles de robe et de haut (comme TAP : Corset, Bustier ; Classique pas encore dans l'appli)
+const MODELES_HAUT = { Robe: [["RobeCorset", "Corset"], ["RobeBustier", "Bustier"]], Haut: [["HautCorset", "Corset"], ["HautBustier", "Bustier"]] };
 
 // ---------------- état ----------------
 const E = { uid: null, compte: "", atelier: null, clients: [], fiches: {}, champs: CHAMPS_DEFAUT, carnet: null, tap: null, charge: false, pile: [] };
@@ -224,7 +229,7 @@ const ecran = (html) => { $("#ecran").innerHTML = html; };
 
 // ---------------- connexion ----------------
 async function quandCompte(u) {
-  if (!u) { E.uid = null; E.pile = []; aller(page(ecranConnexion, "TAP et Carnet de mesure")); return; }
+  if (!u) { E.uid = null; E.pile = []; C.charge = false; aller(page(ecranConnexion, "TAP et Carnet de mesure")); return; }
   E.uid = u.uid;
   E.compte = (u.email || "").endsWith("@" + DOMAINE_TECHNIQUE) ? "+" + u.email.split("@")[0] : (u.email || "");
   ecran('<div class="charge">Lecture de vos clients…</div>');
@@ -273,7 +278,7 @@ function ecranConnexion() {
 
 // ---------------- accueil ----------------
 function ecranAccueil() {
-  const nomAt = (E.atelier && E.atelier.nomAtelier) || "Mon atelier";
+  const nomAt = (E.atelier && (E.atelier.nom || E.atelier.nomAtelier)) || "Mon atelier";
   const cj = carnetJours();
   const bandeau = tapAbonne()
     ? `<div class="bandeau ok">⭐ Abonnement TAP actif jusqu'au ${dateFr(finMs(E.tap.fin))} : tous les patrons sont ouverts.</div>`
@@ -284,16 +289,22 @@ function ecranAccueil() {
     <div class="carte">
       <h3>📒 Carnet</h3><p class="doux">Clients et mesures (gratuit) — les mêmes que dans l'application.</p>
       <div class="rangee"><button class="btn" id="mesClients">Mes clients (${E.clients.length})</button><button class="btn" id="nouveau">+ Nouveau client</button></div>
+      <p class="doux" style="margin-top:12px">Commandes, agenda, reçus et personnel ${carnetAbonne() ? "" : "(abonnés Carnet IA)"} :</p>
+      <div class="rangee"><button class="btn" id="cmds">📦 Commandes</button><button class="btn" id="agenda">📅 Agenda</button></div>
+      <button class="btn" id="perso">👥 Personnel</button>
     </div>
     <div class="carte">
       <h3>✂ TAP</h3><p class="doux">Patrons avec les valeurs, calculés avec les mesures de vos clients.</p>
-      <p class="doux">Disponible : jupes, pantalons et chemises (homme, femme, garçon, fille). Bientôt : vestes, gilets, robes…</p>
+      <p class="doux">Disponible : tous les patrons de TAP — jupes, pantalons, chemises, tunique, gilets, vestes (col classique, croisé, col châle, col pointu, Abacost), robes et hauts (corset, bustier).</p>
       <button class="btn principal" id="tracer">Tracer un patron</button>
     </div>
     <button class="btn" id="sortir">Se déconnecter</button>`);
   $("#mesClients").onclick = () => aller(page(ecranClients, "Mes clients"), "Mes clients");
   $("#nouveau").onclick = () => aller(page(() => ecranFiche(null), "Nouveau client"), "Nouveau client");
   $("#tracer").onclick = () => aller(page(() => ecranTap({}), "Tracer un patron"), "Tracer un patron");
+  $("#cmds").onclick = () => aller(page(ecranCommandes, "Commandes"), "Commandes");
+  $("#agenda").onclick = () => aller(page(ecranAgenda, "Agenda"), "Agenda");
+  $("#perso").onclick = () => aller(page(ecranPersonnel, "Personnel"), "Personnel");
   $("#sortir").onclick = () => API.deconnecter();
 }
 
@@ -380,6 +391,231 @@ function ecranFiche(client) {
   if (client) $("#tracer").onclick = () => aller(page(() => ecranTap({ client }), "Tracer un patron"), "Tracer un patron");
 }
 
+// ---------------- CARNET COMPLET : commandes, agenda, reçus, personnel (mêmes données que l'application) ----------------
+// Formats repris de Carnet IA (donnees/Depot.kt) : chaque élément = { j: texte JSON, m: date, s: true si supprimé }.
+// Les dates sont des « jours » (nombre de jours depuis le 1er janvier 1970), comme dans l'application.
+const STATUTS = [["EN_ATTENTE", "En attente"], ["EN_COURS", "En cours"], ["TERMINEE", "Terminée"], ["LIVREE", "Livrée"]];
+const MODES_PAIE = [["MENSUEL", "Salaire mensuel", "Salaire par mois (F)"], ["HEBDOMADAIRE", "Salaire hebdomadaire", "Salaire par semaine (F)"], ["CONFECTION", "Par confection", "Prix par confection, par défaut (F)"]];
+const MS_JOUR = 86400000;
+const aujourdHui = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / MS_JOUR);
+const jourVersSaisie = (j) => j ? new Date(j * MS_JOUR).toISOString().slice(0, 10) : "";
+const saisieVersJour = (s) => s ? Math.floor(Date.parse(s + "T00:00:00Z") / MS_JOUR) : 0;
+const jourFr = (j) => new Date(j * MS_JOUR).toLocaleDateString("fr-FR", { timeZone: "UTC" });
+const jourLong = (j) => { const t = new Date(j * MS_JOUR).toLocaleDateString("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }); return t.charAt(0).toUpperCase() + t.slice(1); };
+function relatif(j) { const e = j - aujourdHui(); return e === 0 ? "Aujourd'hui" : e === 1 ? "Demain" : e > 1 ? "Dans " + e + " jours" : e === -1 ? "En retard de 1 jour" : "En retard de " + (-e) + " jours"; }
+const fcfa = (n) => Math.round(Number(n) || 0).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ") + " F";
+const entier = (s) => { const n = Math.round(Number(String(s || "").replace(/\s/g, "").replace(",", "."))); return isFinite(n) && n > 0 ? n : 0; };
+const C = { charge: false, commandes: [], versements: [], rdv: [], employes: [], travaux: [], paiements: [], tarifs: [] };
+const LISTES_CARNET = { commandes: "commandes", versements: "versements", rdv: "rendez_vous", employes: "employes", travaux: "travaux", paiements: "paiements", tarifs: "tarifs" };
+async function chargerCarnet(forcer) {
+  if (C.charge && !forcer) return;
+  const r = API.racine(), noms = Object.keys(LISTES_CARNET);
+  const res = await Promise.all(noms.map((k) => r.collection(LISTES_CARNET[k]).get().catch(() => ({ docs: [] }))));
+  const lire = (d) => { if (d.get("s") === true) return null; const j = d.get("j"); if (!j) return null; try { return JSON.parse(j); } catch (e) { return null; } };
+  noms.forEach((k, i) => { C[k] = res[i].docs.map(lire).filter(Boolean); });
+  C.commandes.sort((a, b) => (b.numero || 0) - (a.numero || 0));
+  C.charge = true;
+}
+async function supprimerCarnet(liste, objet) {
+  const r = API.racine(), b = db.batch(), now = firebase.firestore.FieldValue.serverTimestamp();
+  b.set(r.collection(liste).doc(objet.id), { j: JSON.stringify(objet), m: now, s: true });
+  b.set(r.collection("etat").doc("sauvegarde"), { jeton: uuid(), m: now });
+  await b.commit();
+}
+const nomClient = (id) => { const c = E.clients.find((x) => x.id === id); return c ? c.nom : "Client supprimé"; };
+const nomEmploye = (id) => { const e = C.employes.find((x) => x.id === id); return e ? e.nom : ""; };
+const paye = (cid) => C.versements.filter((v) => v.commandeId === cid).reduce((s, v) => s + (v.montant || 0), 0);
+const reste = (c) => Math.max((c.prix || 0) - paye(c.id), 0);
+const carnetAbonne = () => { const c = carnetJours(); return !!c && c.jours > 0; };
+function reserveCarnet() {
+  ecran(`<div class="bandeau essai">Les commandes, l'agenda, les reçus et le personnel sont réservés aux abonnés <b>Carnet IA</b>.</div>
+    <div class="carte"><p>Abonnez-vous dans l'application Carnet IA : votre abonnement s'ouvre aussitôt ici, avec les mêmes données.</p>
+    <a class="btn principal" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" style="display:block;text-align:center;text-decoration:none">Ouvrir Carnet IA</a></div>`);
+}
+async function avecCarnet(fn) {
+  if (!carnetAbonne()) return reserveCarnet();
+  if (!C.charge) { ecran('<div class="charge">Lecture de vos commandes…</div>'); try { await chargerCarnet(); } catch (e) { ecran('<div class="bandeau erreur">Lecture impossible. Vérifiez Internet.</div>'); return; } }
+  fn();
+}
+const champsMessage = (m) => { const e = $("#err"); if (e) { e.textContent = m; e.classList.toggle("cache", !m); } };
+
+// ----- COMMANDES -----
+function ecranCommandes() {
+  avecCarnet(() => {
+    let filtre = "cours";
+    ecran(`<div class="rangee"><button class="btn principal" id="nouv">+ Nouvelle commande</button></div>
+      <div class="grille" style="margin:10px 0">${[["cours", "En cours"], ["livrees", "Livrées"], ["toutes", "Toutes"]].map(([k, n]) => `<button class="choix" data-f="${k}">${n}</button>`).join("")}</div>
+      <input id="cherche" placeholder="Chercher (client, modèle, numéro)" aria-label="Chercher une commande">
+      <div class="carte liste" id="liste" style="margin-top:10px"></div>`);
+    const dessiner = () => {
+      document.querySelectorAll("[data-f]").forEach((b) => { b.classList.toggle("actif", b.dataset.f === filtre); b.setAttribute("aria-pressed", b.dataset.f === filtre); });
+      const q = $("#cherche").value.trim().toLowerCase();
+      const l = C.commandes.filter((c) => (filtre === "toutes" || (filtre === "livrees") === (c.statut === "LIVREE")) &&
+        (!q || nomClient(c.clientId).toLowerCase().includes(q) || (c.nom || "").toLowerCase().includes(q) || String(c.numero).includes(q)));
+      if (filtre === "cours") l.sort((a, b) => (a.jourLivraison || 0) - (b.jourLivraison || 0));
+      $("#liste").innerHTML = l.length ? l.map((c) => { const r = reste(c), retard = c.statut !== "LIVREE" && c.jourLivraison && c.jourLivraison < aujourdHui();
+        return `<div class="client" data-id="${esc(c.id)}" role="button" tabindex="0"><span><span class="num">N° ${c.numero}</span>${esc(nomClient(c.clientId))}<br><span class="doux">${esc(c.nom || "")}</span></span>
+        <span class="doux" style="text-align:right">${c.statut === "LIVREE" ? "Livrée" : `<span style="${retard ? "color:#b71c1c;font-weight:700" : ""}">${c.jourLivraison ? relatif(c.jourLivraison) : ""}</span>`}<br>${r > 0 ? "Reste " + fcfa(r) : "Payée"}</span></div>`; }).join("")
+        : '<p class="doux">Aucune commande.</p>';
+      $("#liste").querySelectorAll(".client").forEach((el) => { const o = () => { const c = C.commandes.find((x) => x.id === el.dataset.id); aller(page(() => ecranCommande(c), "Commande N° " + c.numero), "Commande N° " + c.numero); }; el.onclick = o; el.onkeydown = (ev) => { if (ev.key === "Enter") o(); }; });
+    };
+    document.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { filtre = b.dataset.f; dessiner(); });
+    $("#cherche").oninput = dessiner; dessiner();
+    $("#nouv").onclick = () => aller(page(() => ecranCommande(null), "Nouvelle commande"), "Nouvelle commande");
+  });
+}
+function ecranCommande(cmd, clientPre) {
+  const c = cmd || { id: uuid(), numero: (C.commandes.reduce((m, x) => Math.max(m, x.numero || 0), 0)) + 1, clientId: clientPre ? clientPre.id : "", nom: "", prix: 0, jourLivraison: aujourdHui() + 7, employeId: "", statut: "EN_ATTENTE", note: "",
+    photosTissu: [], photosModele: [], liensModele: [], creeLe: Date.now(), confieLe: 0, envoiModele: false, envoiTissu: false, envoiMesures: false, vocaux: [], envoiRecommandations: false };
+  const vers = C.versements.filter((v) => v.commandeId === c.id).sort((a, b) => a.jour - b.jour);
+  const clientsTries = E.clients.slice().sort((a, b) => a.nom.localeCompare(b.nom));
+  ecran(`<div class="carte">
+      <label for="cl">Client</label><select id="cl"><option value="">— Choisir un client —</option>${clientsTries.map((x) => `<option value="${esc(x.id)}" ${x.id === c.clientId ? "selected" : ""}>${esc(x.nom)}</option>`).join("")}</select>
+      <label for="mod">Commande (modèle)</label><input id="mod" value="${esc(c.nom)}" placeholder="Ex. : boubou brodé">
+      <div class="rangee"><div><label for="prix">Prix (F)</label><input id="prix" inputmode="numeric" value="${c.prix || ""}"></div>
+        <div><label for="liv">Livraison</label><input id="liv" type="date" value="${jourVersSaisie(c.jourLivraison)}"></div></div>
+      <div class="rangee"><div><label for="st">Statut</label><select id="st">${STATUTS.map(([k, n]) => `<option value="${k}" ${k === c.statut ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+        <div><label for="emp">Couturier</label><select id="emp"><option value="">—</option>${C.employes.map((e) => `<option value="${esc(e.id)}" ${e.id === c.employeId ? "selected" : ""}>${esc(e.nom)}</option>`).join("")}</select></div></div>
+      <label for="note">Note</label><input id="note" value="${esc(c.note || "")}">
+      ${cmd ? "" : `<label for="av">Avance payée (F)</label><input id="av" inputmode="numeric" placeholder="0">`}
+      <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
+      <button class="btn principal" id="ok">Enregistrer</button>
+    </div>
+    ${cmd ? `<div class="carte"><h3>Paiements</h3>
+      <p>Prix : <b>${fcfa(c.prix)}</b> · Payé : <b>${fcfa(paye(c.id))}</b> · Reste : <b>${fcfa(reste(c))}</b></p>
+      ${vers.map((v) => `<div class="ligne"><span>${jourFr(v.jour)}</span><span>${fcfa(v.montant)} <button class="btn petit" data-sv="${esc(v.id)}" aria-label="Supprimer ce paiement">✕</button></span></div>`).join("") || '<p class="doux">Aucun paiement.</p>'}
+      <div class="rangee"><input id="mv" inputmode="numeric" placeholder="Montant reçu (F)" aria-label="Montant reçu"><button class="btn" id="addv">+ Ajouter le paiement</button></div>
+    </div>
+    <div class="carte"><h3>🧾 Reçu</h3><pre id="recu" style="white-space:pre-wrap;font-family:inherit;margin:0 0 8px">${esc(texteRecu(c, false))}</pre>
+      <div class="rangee"><a class="btn" id="sms" href="#">SMS</a><a class="btn" id="wa" target="_blank" rel="noopener" href="#">WhatsApp</a></div>
+      <div class="rangee"><button class="btn" id="copier">Copier</button><button class="btn" id="imp">Imprimer</button></div></div>
+    <div class="carte">${c.statut !== "LIVREE" ? `<button class="btn" id="livree">✔ Marquer comme livrée</button>` : ""}
+      ${E.fiches[c.clientId] ? `<button class="btn" id="patron">✂ Tracer un patron pour ce client</button>` : ""}
+      <button class="btn" id="suppr" style="color:#b71c1c">Supprimer la commande</button></div>` : ""}`);
+  const lire = () => ({ ...c, clientId: $("#cl").value, nom: $("#mod").value.trim(), prix: entier($("#prix").value), jourLivraison: saisieVersJour($("#liv").value), statut: $("#st").value, employeId: $("#emp").value, note: $("#note").value.trim(),
+    confieLe: $("#emp").value && $("#emp").value !== c.employeId ? aujourdHui() : c.confieLe });
+  $("#ok").onclick = async () => {
+    const n = lire();
+    if (!n.clientId) return champsMessage("Choisissez le client.");
+    if (!n.nom) return champsMessage("Indiquez la commande (le modèle).");
+    if (!n.jourLivraison) return champsMessage("Indiquez la date de livraison.");
+    $("#ok").disabled = true; $("#ok").textContent = "Enregistrement…";
+    try {
+      await API.ecrire("commandes", n.id, n);
+      const i = C.commandes.findIndex((x) => x.id === n.id); if (i >= 0) C.commandes[i] = n; else C.commandes.unshift(n);
+      const av = cmd ? 0 : entier($("#av").value);
+      if (av > 0) { const v = { id: uuid(), commandeId: n.id, montant: av, jour: aujourdHui() }; await API.ecrire("versements", v.id, v); C.versements.push(v); }
+      retour(); if (!cmd) aller(page(() => ecranCommande(n), "Commande N° " + n.numero), "Commande N° " + n.numero);
+    } catch (e) { champsMessage("L'enregistrement a échoué. Vérifiez Internet."); $("#ok").disabled = false; $("#ok").textContent = "Enregistrer"; }
+  };
+  if (!cmd) return;
+  const recharger = () => { E.pile.pop(); aller(page(() => ecranCommande(c), "Commande N° " + c.numero), "Commande N° " + c.numero); };
+  $("#addv").onclick = async () => { const mt = entier($("#mv").value); if (!mt) return; const v = { id: uuid(), commandeId: c.id, montant: mt, jour: aujourdHui() }; try { await API.ecrire("versements", v.id, v); C.versements.push(v); recharger(); } catch (e) { alert("Enregistrement impossible."); } };
+  document.querySelectorAll("[data-sv]").forEach((b) => b.onclick = async () => { const v = C.versements.find((x) => x.id === b.dataset.sv); if (!v || !confirm("Supprimer ce paiement de " + fcfa(v.montant) + " ?")) return; await supprimerCarnet("versements", v); C.versements = C.versements.filter((x) => x.id !== v.id); recharger(); });
+  const tel = ((E.clients.find((x) => x.id === c.clientId) || {}).telephone || "").replace(/[^\d+]/g, "");
+  $("#sms").href = "sms:" + tel + "?body=" + encodeURIComponent(texteRecu(c, true));
+  $("#wa").href = "https://wa.me/" + telephone(tel) + "?text=" + encodeURIComponent(texteRecu(c, false));
+  $("#copier").onclick = async () => { try { await navigator.clipboard.writeText(texteRecu(c, false)); $("#copier").textContent = "Copié ✔"; } catch (e) { alert(texteRecu(c, false)); } };
+  $("#imp").onclick = () => { const w = window.open("", "_blank"); if (!w) return; w.document.write(`<pre style="font:16px system-ui;white-space:pre-wrap">${esc(texteRecu(c, false))}</pre>`); w.document.close(); w.print(); };
+  if ($("#livree")) $("#livree").onclick = async () => { const n = { ...c, statut: "LIVREE" }; await API.ecrire("commandes", n.id, n); Object.assign(c, n); const i = C.commandes.findIndex((x) => x.id === n.id); if (i >= 0) C.commandes[i] = n; recharger(); };
+  if ($("#patron")) $("#patron").onclick = () => { const cl = E.clients.find((x) => x.id === c.clientId); aller(page(() => ecranTap({ client: cl }), "Tracer un patron"), "Tracer un patron"); };
+  $("#suppr").onclick = async () => {
+    if (!confirm("Supprimer la commande N° " + c.numero + " et ses paiements ?")) return;
+    for (const v of C.versements.filter((x) => x.commandeId === c.id)) await supprimerCarnet("versements", v);
+    await supprimerCarnet("commandes", c);
+    C.versements = C.versements.filter((x) => x.commandeId !== c.id); C.commandes = C.commandes.filter((x) => x.id !== c.id); retour();
+  };
+}
+function texteRecu(c, pourSms) {                               // Recus.texte de Carnet IA
+  const at = E.atelier || {}, nomAt = (at.nomAtelier || at.nom || "").trim(), telAt = (at.telephone || "").trim();
+  const l = [nomAt || "Atelier de couture", "Reçu N° " + c.numero, "Client : " + nomClient(c.clientId), "Commande : " + c.nom, "Prix : " + fcfa(c.prix), "Payé : " + fcfa(paye(c.id)), "Reste : " + fcfa(reste(c)), "Livraison : " + jourFr(c.jourLivraison)];
+  if (telAt) l.push("Tél : " + telAt);
+  l.push("Merci.");
+  const t = l.join("\n");
+  return pourSms ? t.replace(/N° /g, "No ").normalize("NFD").replace(/[\u0300-\u036f]/g, "") : t;
+}
+
+// ----- AGENDA -----
+function ecranAgenda() {
+  avecCarnet(() => {
+    const auj = aujourdHui(), fin = auj + 60;
+    const liv = C.commandes.filter((c) => c.statut !== "LIVREE" && c.jourLivraison);
+    const retards = liv.filter((c) => c.jourLivraison < auj).sort((a, b) => a.jourLivraison - b.jourLivraison);
+    const jours = {};
+    liv.filter((c) => c.jourLivraison >= auj && c.jourLivraison <= fin).forEach((c) => (jours[c.jourLivraison] = jours[c.jourLivraison] || []).push({ t: "liv", c }));
+    C.rdv.filter((r) => r.jour >= auj && r.jour <= fin).forEach((r) => (jours[r.jour] = jours[r.jour] || []).push({ t: "rdv", r }));
+    const ligneCmd = (c) => `<div class="client" data-cmd="${esc(c.id)}" role="button" tabindex="0"><span>📦 Livraison N° ${c.numero} — ${esc(nomClient(c.clientId))}<br><span class="doux">${esc(c.nom)}</span></span><span class="doux">${reste(c) > 0 ? "Reste " + fcfa(reste(c)) : "Payée"}</span></div>`;
+    ecran(`<div class="carte"><h3>+ Rendez-vous</h3>
+        <label for="rt">Titre</label><input id="rt" placeholder="Ex. : essayage de Fanta">
+        <div class="rangee"><div><label for="rj">Jour</label><input id="rj" type="date" value="${jourVersSaisie(auj)}"></div><div><label for="rn">Note</label><input id="rn"></div></div>
+        <div id="err" class="bandeau erreur cache"></div><button class="btn principal" id="addr">Ajouter au calendrier</button></div>
+      ${retards.length ? `<div class="carte"><h3 style="color:#b71c1c">En retard (${retards.length})</h3><div class="liste">${retards.map(ligneCmd).join("")}</div></div>` : ""}
+      ${Object.keys(jours).sort((a, b) => a - b).map((j) => `<div class="carte"><h3>${jourLong(+j)} <span class="doux">· ${relatif(+j)}</span></h3><div class="liste">${jours[j].map((x) => x.t === "liv" ? ligneCmd(x.c)
+        : `<div class="client"><span>📅 ${esc(x.r.titre)}${x.r.note ? `<br><span class="doux">${esc(x.r.note)}</span>` : ""}</span><button class="btn petit" data-sr="${esc(x.r.id)}" aria-label="Supprimer le rendez-vous">✕</button></div>`).join("")}</div></div>`).join("")
+        || '<p class="doux">Rien de prévu dans les 60 prochains jours.</p>'}`);
+    document.querySelectorAll("[data-cmd]").forEach((el) => el.onclick = () => { const c = C.commandes.find((x) => x.id === el.dataset.cmd); aller(page(() => ecranCommande(c), "Commande N° " + c.numero), "Commande N° " + c.numero); });
+    document.querySelectorAll("[data-sr]").forEach((b) => b.onclick = async () => { const r = C.rdv.find((x) => x.id === b.dataset.sr); if (!r || !confirm("Supprimer « " + r.titre + " » ?")) return; await supprimerCarnet("rendez_vous", r); C.rdv = C.rdv.filter((x) => x.id !== r.id); E.pile.pop(); aller(page(ecranAgenda, "Agenda"), "Agenda"); });
+    $("#addr").onclick = async () => {
+      const r = { id: uuid(), titre: $("#rt").value.trim(), jour: saisieVersJour($("#rj").value), note: $("#rn").value.trim() };
+      if (!r.titre) return champsMessage("Indiquez le titre du rendez-vous."); if (!r.jour) return champsMessage("Indiquez le jour.");
+      try { await API.ecrire("rendez_vous", r.id, r); C.rdv.push(r); E.pile.pop(); aller(page(ecranAgenda, "Agenda"), "Agenda"); } catch (e) { champsMessage("Enregistrement impossible. Vérifiez Internet."); }
+    };
+  });
+}
+
+// ----- PERSONNEL -----
+const prixTravail = (t) => t.prix >= 0 ? t.prix : ((C.employes.find((e) => e.id === t.employeId) || {}).montant || 0);
+function ecranPersonnel() {
+  avecCarnet(() => {
+    ecran(`<div class="carte liste" id="liste">${C.employes.length ? C.employes.slice().sort((a, b) => a.nom.localeCompare(b.nom)).map((e) => {
+        const att = C.travaux.filter((t) => t.employeId === e.id && !t.valide).reduce((s, t) => s + (t.quantite || 1), 0);
+        return `<div class="client" data-id="${esc(e.id)}" role="button" tabindex="0"><span>${esc(e.nom)}<br><span class="doux">${(MODES_PAIE.find(([k]) => k === e.modePaie) || MODES_PAIE[0])[1]} · ${fcfa(e.montant)}</span></span><span class="doux">${att ? att + " à valider" : ""}</span></div>`; }).join("")
+        : '<p class="doux">Aucun employé.</p>'}</div><button class="btn principal" id="nouv">+ Nouvel employé</button>`);
+    document.querySelectorAll("#liste .client").forEach((el) => el.onclick = () => { const e = C.employes.find((x) => x.id === el.dataset.id); aller(page(() => ecranEmploye(e), e.nom), e.nom); });
+    $("#nouv").onclick = () => aller(page(() => ecranEmploye(null), "Nouvel employé"), "Nouvel employé");
+  });
+}
+function ecranEmploye(emp) {
+  const e = emp || { id: uuid(), nom: "", telephone: "", modePaie: "MENSUEL", montant: 0 };
+  const trav = C.travaux.filter((t) => t.employeId === e.id).sort((a, b) => b.jour - a.jour), paies = C.paiements.filter((p) => p.employeId === e.id).sort((a, b) => b.jour - a.jour);
+  const gain = trav.filter((t) => t.valide).reduce((s, t) => s + (t.quantite || 1) * prixTravail(t), 0), totPaye = paies.reduce((s, p) => s + (p.montant || 0), 0);
+  ecran(`<div class="carte"><label for="nom">Nom</label><input id="nom" value="${esc(e.nom)}">
+      <label for="tel">Téléphone</label><input id="tel" inputmode="tel" value="${esc(e.telephone)}">
+      <div class="rangee"><div><label for="mp">Mode de paie</label><select id="mp">${MODES_PAIE.map(([k, n]) => `<option value="${k}" ${k === e.modePaie ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+        <div><label for="mt" id="lmt">${(MODES_PAIE.find(([k]) => k === e.modePaie) || MODES_PAIE[0])[2]}</label><input id="mt" inputmode="numeric" value="${e.montant || ""}"></div></div>
+      <div id="err" class="bandeau erreur cache"></div><button class="btn principal" id="ok">Enregistrer</button></div>
+    ${emp ? `<div class="carte"><h3>Confections</h3>
+      ${e.modePaie === "CONFECTION" ? `<p>Gagné (validé) : <b>${fcfa(gain)}</b> · Payé : <b>${fcfa(totPaye)}</b> · Reste à payer : <b>${fcfa(Math.max(gain - totPaye, 0))}</b></p>` : `<p>Payé au total : <b>${fcfa(totPaye)}</b></p>`}
+      ${trav.map((t) => `<div class="ligne"><span>${jourFr(t.jour)} — ${esc(t.description || "")} ×${t.quantite || 1}<br><span class="doux">${fcfa(prixTravail(t))} la confection</span></span>
+        <span>${t.valide ? "✔ Validé" : `<button class="btn petit" data-val="${esc(t.id)}">Valider</button>`}</span></div>`).join("") || '<p class="doux">Aucune confection.</p>'}
+      <div class="rangee"><input id="td" placeholder="Confection (ex. : pantalon)" aria-label="Confection"><input id="tq" inputmode="numeric" placeholder="Nombre" aria-label="Nombre" style="max-width:110px"></div>
+      <select id="tt" aria-label="Tarif"><option value="-1">Prix par défaut de l'employé</option>${C.tarifs.map((t) => `<option value="${t.prix}">${esc(t.nom)} — ${fcfa(t.prix)}</option>`).join("")}</select>
+      <button class="btn" id="addt">+ Ajouter la confection (validée)</button></div>
+    <div class="carte"><h3>Paiements</h3>${paies.map((p) => `<div class="ligne"><span>${jourFr(p.jour)}${p.note ? " — " + esc(p.note) : ""}</span><span>${fcfa(p.montant)}</span></div>`).join("") || '<p class="doux">Aucun paiement.</p>'}
+      <div class="rangee"><input id="pm" inputmode="numeric" placeholder="Montant (F)" aria-label="Montant payé"><input id="pn" placeholder="Note" aria-label="Note"></div><button class="btn" id="addp">+ Ajouter le paiement</button></div>
+    <div class="carte"><button class="btn" id="suppr" style="color:#b71c1c">Supprimer l'employé</button></div>` : ""}`);
+  $("#mp").onchange = () => { $("#lmt").textContent = (MODES_PAIE.find(([k]) => k === $("#mp").value) || MODES_PAIE[0])[2]; };
+  $("#ok").onclick = async () => {
+    const n = { ...e, nom: $("#nom").value.trim(), telephone: $("#tel").value.trim(), modePaie: $("#mp").value, montant: entier($("#mt").value) };
+    if (!n.nom) return champsMessage("Indiquez le nom.");
+    try { await API.ecrire("employes", n.id, n); const i = C.employes.findIndex((x) => x.id === n.id); if (i >= 0) C.employes[i] = n; else C.employes.push(n); retour(); } catch (x) { champsMessage("Enregistrement impossible. Vérifiez Internet."); }
+  };
+  if (!emp) return;
+  const recharger = () => { E.pile.pop(); aller(page(() => ecranEmploye(e), e.nom), e.nom); };
+  document.querySelectorAll("[data-val]").forEach((b) => b.onclick = async () => { const t = C.travaux.find((x) => x.id === b.dataset.val); const n = { ...t, valide: true }; await API.ecrire("travaux", n.id, n); Object.assign(t, n); recharger(); });
+  $("#addt").onclick = async () => { const d = $("#td").value.trim(); if (!d) return; const t = { id: uuid(), employeId: e.id, commandeId: "", description: d, quantite: entier($("#tq").value) || 1, jour: aujourdHui(), valide: true, prix: Number($("#tt").value) };
+    await API.ecrire("travaux", t.id, t); C.travaux.push(t); recharger(); };
+  $("#addp").onclick = async () => { const mt = entier($("#pm").value); if (!mt) return; const p = { id: uuid(), employeId: e.id, montant: mt, jour: aujourdHui(), note: $("#pn").value.trim() }; await API.ecrire("paiements", p.id, p); C.paiements.push(p); recharger(); };
+  $("#suppr").onclick = async () => {
+    if (!confirm("Supprimer " + e.nom + ", ses confections et ses paiements ? Ses commandes restent, sans couturier.")) return;
+    for (const t of trav) await supprimerCarnet("travaux", t);
+    for (const p of paies) await supprimerCarnet("paiements", p);
+    for (const c of C.commandes.filter((x) => x.employeId === e.id)) { const n = { ...c, employeId: "" }; await API.ecrire("commandes", n.id, n); Object.assign(c, n); }
+    await supprimerCarnet("employes", e);
+    C.travaux = C.travaux.filter((x) => x.employeId !== e.id); C.paiements = C.paiements.filter((x) => x.employeId !== e.id); C.employes = C.employes.filter((x) => x.id !== e.id); retour();
+  };
+}
+
 // ---------------- TAP : choix, mesures, patron ----------------
 function mesuresDuClient(c) {
   const v = ((E.fiches[c.id] || {}).valeurs) || {};
@@ -397,7 +633,7 @@ const jupesOk = (cat) => cat === "Femme" || cat === "Fille";
 function vetementsDe(cat) {      // [nom, lot prévu] ; lot vide = disponible sur le site
   const f = cat === "Femme" || cat === "Fille";
   return f
-    ? [["Jupe", ""], ["Pantalon", ""], ["Chemise", ""], ["Veste", ""], ["Gilet", ""], ["Robe", 2], ["Haut", 2]]
+    ? [["Jupe", ""], ["Pantalon", ""], ["Chemise", ""], ["Veste", ""], ["Gilet", ""], ["Robe", ""], ["Haut", ""]]
     : [["Pantalon", ""], ["Chemise", ""], ["Veste", ""], ["Gilet", ""], ["Tunique", ""]];
 }
 // mesures demandées par vêtement : [clé, libellé, facultatif]
@@ -418,12 +654,17 @@ function mesuresDe(st) {
   if (v === "Gilet") return [["d", "Dos (largeur)"], ["tpo", "Tour de poitrine"], ["ep", "Épaule"], ["lc", "Longueur gilet"], ...(femmeOuFille(cat) ? [["tt", "Tour de taille"]] : []), ["lt", "Longueur taille", 1], ...age, ...sein];
   if (v === "Veste" || v === "Costume") return [["d", "Dos (largeur)"], ["tpo", "Tour de poitrine"], ["ep", "Épaule"], ["lc", "Longueur veste"], ["lm", "Longueur manche"], ["tbras", "Tour de bras"],
     ...(femmeOuFille(cat) ? [["tt", "Tour de taille"]] : cat === "Homme" ? [["tt", "Tour de taille (ventre)", 1]] : []), ["lt", "Longueur taille", 1], ...age, ...sein];
+  if (v === "Robe") return [["d", "Dos (largeur)"], ["tpo", "Tour de poitrine"], ["tt", "Tour de taille"], ["tbassin", "Tour de bassin"], ["lr", "Longueur de robe"], ["lc", "Longueur du haut", 1],
+    ["lt", "Longueur taille", 1], ["lgRobe", "Longueur genou", 1], ...age, ...sein];
+  if (v === "Haut") return [["d", "Dos (largeur)"], ["tpo", "Tour de poitrine"], ["tt", "Tour de taille"], ["lc", "Longueur du haut", 1], ["tbassin", "Tour de bassin (si longueur du haut)", 1],
+    ["lt", "Longueur taille", 1], ...age, ...sein];
   return [];
 }
 function ecranTap(st) {
   st.categorie = st.categorie || (st.client ? categorieDuClient(st.client) : "Femme");
   if (!st.vetement || (st.vetement === "Jupe" && !jupesOk(st.categorie))) st.vetement = jupesOk(st.categorie) ? "Jupe" : "Pantalon";
-  st.modele = st.vetement !== "Jupe" ? st.vetement : (st.modele && MODELES_JUPE.some(([id]) => id === st.modele) ? st.modele : "JupeDroite");
+  const listeMod = st.vetement === "Jupe" ? MODELES_JUPE : MODELES_HAUT[st.vetement];
+  st.modele = !listeMod ? st.vetement : (st.modele && listeMod.some(([id]) => id === st.modele) ? st.modele : listeMod[0][0]);
   st.m = st.m || (st.client ? mesuresDuClient(st.client) : {});
   const val = (k) => st.m[k] != null && st.m[k] !== "" ? String(st.m[k]).replace(".", ",") : "";
   ecran(`<div class="carte">
@@ -439,8 +680,8 @@ function ecranTap(st) {
         ? `<button class="choix bientot" disabled>${v}<small>bientôt (lot ${lot})</small></button>`
         : `<button class="choix ${st.vetement === v ? "actif" : ""}" data-vet="${v}" aria-pressed="${st.vetement === v}">${v}</button>`).join("")}</div>
     </div>
-    ${st.vetement === "Jupe" ? `<div class="carte"><h3>Modèle de jupe</h3>
-      <div class="grille">${MODELES_JUPE.map(([id, n]) => `<button class="choix ${st.modele === id ? "actif" : ""}" data-mod="${id}" aria-pressed="${st.modele === id}">${n}</button>`).join("")}</div>
+    ${listeMod ? `<div class="carte"><h3>Modèle</h3>
+      <div class="grille">${listeMod.map(([id, n]) => `<button class="choix ${st.modele === id ? "actif" : ""}" data-mod="${id}" aria-pressed="${st.modele === id}">${n}</button>`).join("")}${MODELES_HAUT[st.vetement] ? `<button class="choix bientot" disabled>Classique<small>pas encore dans TAP</small></button>` : ""}</div>
     </div>` : ""}
     <div class="carte mesures"><h3>Mesures (cm)</h3>
       ${mesuresDe(st).map(([k, n, fac]) => `<div class="ligne"><span>${n}${fac ? " (facultatif)" : ""}</span><input placeholder="cm" inputmode="decimal" id="m_${k}" value="${val(k)}"></div>`).join("")}
@@ -458,7 +699,7 @@ function ecranTap(st) {
     const manque = mesuresDe(st).filter(([k, , fac]) => !fac && !nombre(st.m[k])).map(([, n]) => n.toLowerCase());
     if (manque.length) return err("Indiquez " + manque.join(", ") + ".");
     err("");
-    const nomMod = st.vetement !== "Jupe" ? st.vetement + " " + st.categorie.toLowerCase() : (MODELES_JUPE.find(([id]) => id === st.modele) || [, ""])[1];
+    const nomMod = st.vetement === "Jupe" ? (MODELES_JUPE.find(([id]) => id === st.modele) || [, ""])[1] : MODELES_HAUT[st.vetement] ? st.vetement + " " + (MODELES_HAUT[st.vetement].find(([id]) => id === st.modele) || [, ""])[1].toLowerCase() : st.vetement + " " + st.categorie.toLowerCase();
     aller(page(() => ecranPatron(st), nomMod), nomMod);
   };
 }
@@ -497,7 +738,7 @@ function afficherPatron(st) {
   ecran(`${st.client ? `<p class="doux" style="margin:0 0 8px">Client : <b>${esc(st.client.nom)}</b> · ${esc(st.categorie)}</p>` : `<p class="doux" style="margin:0 0 8px">${esc(st.categorie)}</p>`}
     <div class="onglets" role="tablist">${r.pages.map((x, i) => `<button role="tab" aria-selected="${i === st.onglet}" class="${i === st.onglet ? "actif" : ""}" data-i="${i}">${esc(x.titre)}${x.gratuit || tapAbonne() ? "" : " 🔒"}</button>`).join("")}</div>
     <div id="corps"></div>`);
-  document.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => { st.onglet = +b.dataset.i; afficherPatron(st); });
+  document.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => { arreterVideo(); st.onglet = +b.dataset.i; afficherPatron(st); });
   const corps = $("#corps");
   if (!ouvert) {
     corps.innerHTML = `<div class="carte voile"><h3>🔒 Réservé aux abonnés TAP</h3>
@@ -516,14 +757,22 @@ function afficherPatron(st) {
   html += `<div class="patron"><div class="gauche">
     <div class="zoom"><button class="zm" data-d="-1" aria-label="Réduire">−</button><button class="zm" data-d="1" aria-label="Agrandir">+</button>
     <button class="tourner" aria-pressed="${!!st.tourne}" aria-label="Tourner le patron" style="width:auto;padding:0 12px;font-size:15px">⟲ ${st.tourne ? "Mettre debout" : "Coucher"}</button>
+    <button class="mode" data-m="video" aria-pressed="${st.mode === "video"}" style="width:auto;padding:0 12px;font-size:15px">🎬 Vidéo</button>
+    <button class="mode" data-m="pieces" aria-pressed="${st.mode === "pieces"}" style="width:auto;padding:0 12px;font-size:15px">✂ ${st.mode === "pieces" ? "Patron" : "Pièces"}</button>
     <span>${z === 1 ? "Tout le patron est à l'écran. + pour agrandir." : "Agrandi ×" + z + " : faites glisser l'image."}</span></div>
+    ${st.mode === "video" ? `<div class="carte lecteur"><p id="phrase" aria-live="polite" style="font-size:18px;margin:0 0 8px;min-height:48px"></p>
+      <div class="rangee"><button class="btn petit" id="vPause">⏸ Pause</button><button class="btn petit" id="vRecul">⏮ Recommencer</button><button class="btn petit" id="vVoix">🔊 Voix : oui</button><button class="btn petit" id="vStop">✖ Fermer la vidéo</button></div></div>` : ""}
     <div class="dessins">${p.pieces.map((pc) => `<div class="piece"><h4>${esc(pc.titre)} <span class="doux" style="font-weight:400">· ${esc(pc.coupe)}</span></h4>
-      <div class="cadre z${z}">${svgPiece(pc, z, !!st.tourne)}</div></div>`).join("")}</div></div>
+      <div class="cadre z${z}">${svgPiece(pc, z, !!st.tourne, { pieces: st.mode === "pieces" })}</div></div>`).join("")}</div></div>
     <div class="carte valeurs"><h3>Les valeurs</h3><table>${p.valeurs.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="v">${cm(v)}</td></tr>`).join("")}</table>
       <p class="doux" style="margin-top:8px">Ajoutez la valeur de couture autour des pièces. La ceinture est une pièce à part.</p>
-      <button class="btn" onclick="window.print()">🖨 Imprimer</button></div></div>`;
+      <button class="btn" onclick="window.print()">🖨 Imprimer</button>
+      <button class="btn" id="reelle">📏 Imprimer à taille réelle (pages A4)</button></div></div>`;
   corps.innerHTML = html;
   corps.querySelectorAll(".tourner").forEach((b) => b.onclick = () => { st.tourne = !st.tourne; afficherPatron(st); });
+  corps.querySelectorAll(".mode").forEach((b) => b.onclick = () => { arreterVideo(); st.mode = st.mode === b.dataset.m ? null : b.dataset.m; afficherPatron(st); });
+  $("#reelle").onclick = () => imprimerTailleReelle(p, st);
+  if (st.mode === "video") lancerVideo(st, p);
   corps.querySelectorAll(".zm").forEach((b) => b.onclick = () => { st.zoom = Math.max(1, Math.min(4, (st.zoom || 1) + Number(b.dataset.d))); afficherPatron(st); });
   if (p.traine) {
     const changer = (d) => { st.traine = Math.max(0, Math.min(60, (st.traine == null ? 15 : st.traine) + d)); ecranPatron(st); };
@@ -531,13 +780,104 @@ function afficherPatron(st) {
   }
 }
 
+// ---------------- VIDÉO DE TRAÇAGE (avec la voix) ----------------
+// Le patron se trace pas à pas : les lignes, puis chaque point dans l'ordre du tableau (la voix lit sa valeur),
+// puis les courbes et le contour. La voix est celle du téléphone ou de l'ordinateur (français).
+let VID = null;
+function arreterVideo() { if (VID) { clearTimeout(VID.minuteur); VID.fini = true; VID = null; } try { speechSynthesis.cancel(); } catch (e) {} }
+const lireCm = (v) => { const r = Math.round(v * 2) / 2; return (Number.isInteger(r) ? String(r) : String(r).replace(".", " virgule ")) + " centimètres"; };
+function phraseValeur(nom, v) {
+  const t = nom.replace(/⬇️/g, " jusqu'à ").replace(/➡️/g, " jusqu'à ").replace(/⬆️/g, " jusqu'à ").replace(/⬅️/g, " jusqu'à ").replace(/½/g, "moitié de ");
+  return t + " : " + lireCm(v) + ".";
+}
+function etapesVideo(p) {
+  const pc = p.pieces[0], noms = Object.keys(pc.points), vus = new Set(), et = [];
+  et.push({ txt: "On trace " + pc.titre.toLowerCase() + ". D'abord la ligne V1, au milieu, puis les lignes de construction.", pts: [], traits: 0, contour: false });
+  p.valeurs.filter(([n]) => /^L[A-Z0-9]*⬇️/.test(n)).forEach(([n, v]) => et.push({ txt: "Ligne " + n.split("⬇️")[1] + ", à " + lireCm(v) + " de la ligne du haut.", pts: [], traits: 0, contour: false }));
+  p.valeurs.filter(([n]) => !/^L[A-Z0-9]*⬇️/.test(n)).forEach(([n, v]) => {
+    const mots = n.split(/➡️|⬇️|⬆️|⬅️|[ ,()=]/).map((x) => x.trim()).filter(Boolean), nouveaux = mots.filter((m) => noms.includes(m) && !vus.has(m));
+    nouveaux.forEach((m) => vus.add(m));
+    et.push({ txt: phraseValeur(n, v), pts: nouveaux, traits: 0, contour: false, surligne: nouveaux[nouveaux.length - 1] || mots.find((m) => noms.includes(m)) });
+  });
+  const restants = noms.filter((m) => !vus.has(m));
+  if (restants.length) et.push({ txt: "Placez aussi les points " + restants.join(", ") + ".", pts: restants, traits: 0, contour: false });
+  const nt = (pc.traits || []).length;
+  if (nt) et.push({ txt: "Reliez les points : tracez les lignes et les courbes.", pts: [], traits: nt, contour: false });
+  et.push({ txt: pc.contour.length ? "Voici le contour de la pièce. " + pc.coupe.charAt(0).toUpperCase() + pc.coupe.slice(1) + ". N'oubliez pas la valeur de couture." : "Le schéma est terminé. N'oubliez pas la valeur de couture.", pts: [], traits: nt, contour: true });
+  return et;
+}
+function lancerVideo(st, p) {
+  arreterVideo();
+  const et = etapesVideo(p), cadre = document.querySelector(".dessins .cadre"), pc = p.pieces[0];
+  VID = { i: 0, pause: false, voix: st.voix !== false, minuteur: null, fini: false };
+  const v = VID;
+  const montrer = () => {
+    if (v.fini) return;
+    const e = et[v.i], visibles = new Set(et.slice(0, v.i + 1).flatMap((x) => x.pts));
+    cadre.innerHTML = svgPiece(pc, st.zoom || 1, !!st.tourne, { video: { points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne } });
+    $("#phrase").textContent = (v.i + 1) + "/" + et.length + " — " + e.txt;
+    const etape = v.i, duree = 1200 + e.txt.length * 65;        // durée de lecture estimée (si la voix ne répond pas)
+    const suite = () => { if (v.fini || v.pause || v.i !== etape) return; clearTimeout(v.minuteur); if (v.i < et.length - 1) { v.i++; montrer(); } };
+    clearTimeout(v.minuteur);
+    if (v.voix && window.speechSynthesis) {
+      try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(e.txt); u.lang = "fr-FR"; u.rate = 0.95;
+        const fr = speechSynthesis.getVoices().find((x) => /^fr/i.test(x.lang)); if (fr) u.voice = fr;
+        u.onend = () => setTimeout(suite, 450); u.onerror = () => setTimeout(suite, 450); speechSynthesis.speak(u); }
+      catch (x) { /* pas de voix : le minuteur avance */ }
+      v.minuteur = setTimeout(suite, duree + 2500);
+    } else v.minuteur = setTimeout(suite, duree);
+  };
+  $("#vPause").onclick = () => { v.pause = !v.pause; $("#vPause").textContent = v.pause ? "▶ Reprendre" : "⏸ Pause"; if (v.pause) { clearTimeout(v.minuteur); try { speechSynthesis.cancel(); } catch (x) {} } else montrer(); };
+  $("#vRecul").onclick = () => { clearTimeout(v.minuteur); v.i = 0; v.pause = false; $("#vPause").textContent = "⏸ Pause"; montrer(); };
+  $("#vVoix").onclick = () => { v.voix = !v.voix; st.voix = v.voix; $("#vVoix").textContent = "🔊 Voix : " + (v.voix ? "oui" : "non"); if (!v.voix) try { speechSynthesis.cancel(); } catch (x) {} };
+  $("#vVoix").textContent = "🔊 Voix : " + (v.voix ? "oui" : "non");
+  $("#vStop").onclick = () => { arreterVideo(); st.mode = null; afficherPatron(st); };
+  montrer();
+}
+
+// ---------------- IMPRESSION À TAILLE RÉELLE ----------------
+// Chaque pièce est dessinée en vrais centimètres et découpée en pages A4 (repères de collage, carré de contrôle de 10 cm).
+function imprimerTailleReelle(p, st) {
+  const LP = 19, HP = 27.2;                                    // zone utile d'une page A4 (cm)
+  let pages = "";
+  p.pieces.forEach((pc) => {
+    const ct = pc.contour, tp = Object.entries(pc.points), tous = [...ct, ...tp.map((x) => x[1]), ...(pc.traits || []).flat()];
+    if (!tous.length) return;
+    const x0 = Math.min(...tous.map((q) => q[0])) - 2, x1 = Math.max(...tous.map((q) => q[0])) + 2, y0 = Math.min(...tous.map((q) => q[1])) - 2, y1 = Math.max(...tous.map((q) => q[1])) + 2;
+    const nx = Math.ceil((x1 - x0) / LP), ny = Math.ceil((y1 - y0) / HP), poly = (l) => l.map((q) => q[0].toFixed(2) + "," + q[1].toFixed(2)).join(" ");
+    let dessin = "";
+    pc.lignes.forEach(([n, y]) => { dessin += `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="#999" stroke-width=".05" stroke-dasharray=".4 .3"/><text x="${x0 + .3}" y="${y - .2}" font-size=".6" fill="#666">${esc(n)}</text>`; });
+    dessin += `<line x1="0" y1="${y0}" x2="0" y2="${y1}" stroke="#1e5bd6" stroke-width=".06" stroke-dasharray=".6 .4"/>`;
+    if (ct.length) dessin += `<polygon points="${poly(ct)}" fill="none" stroke="#000" stroke-width=".08"/>`;
+    (pc.traits || []).forEach((t) => { dessin += `<polyline points="${poly(t)}" fill="none" stroke="#1565c0" stroke-width=".05"/>`; });
+    tp.forEach(([n, q]) => { dessin += `<circle cx="${q[0]}" cy="${q[1]}" r=".15"/><text x="${q[0] + .3}" y="${q[1] - .3}" font-size=".7" font-weight="700">${esc(n)}</text>`; });
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const vx = x0 + i * LP, vy = y0 + j * HP, nom = String.fromCharCode(65 + j) + (i + 1);
+      pages += `<section class="feuille"><div class="ent">${esc(pc.titre)} — page ${nom} (${j * nx + i + 1}/${nx * ny}) · colonne ${i + 1}, rangée ${j + 1}</div>
+        <svg width="${LP}cm" height="${HP}cm" viewBox="${vx} ${vy} ${LP} ${HP}" xmlns="http://www.w3.org/2000/svg">${dessin}
+        <rect x="${vx}" y="${vy}" width="${LP}" height="${HP}" fill="none" stroke="#bbb" stroke-width=".03"/>
+        ${i === 0 && j === 0 ? `<rect x="${vx + 1}" y="${vy + 1}" width="10" height="10" fill="none" stroke="#b71c1c" stroke-width=".05"/><text x="${vx + 1.3}" y="${vy + 2}" font-size=".6" fill="#b71c1c">Contrôle : ce carré doit mesurer 10 cm</text>` : ""}
+        <text x="${vx + LP - .4}" y="${vy + HP - .4}" font-size="1.2" fill="#ccc" text-anchor="end">${nom}</text></svg></section>`;
+    }
+  });
+  const w = window.open("", "_blank"); if (!w) { alert("Autorisez les fenêtres pour imprimer."); return; }
+  w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Patron à taille réelle</title><style>
+    @page{size:A4 portrait;margin:1cm}body{margin:0;font:12px system-ui}.feuille{page-break-after:always;break-after:page}
+    .ent{font-size:11px;margin-bottom:2mm}.aide{padding:10px;background:#fff7e0;border:1px solid #e0b040;margin:10px}@media print{.aide{display:none}}</style></head><body>
+    <div class="aide"><b>Imprimer à 100 % (taille réelle, sans « ajuster à la page »).</b> Vérifiez le carré rouge de 10 cm, puis collez les pages : A1, A2… sur la première rangée, B1, B2… en dessous.
+    <button onclick="print()">Imprimer</button></div>${pages}</body></html>`);
+  w.document.close();
+}
+
 // ---------------- dessin d'une pièce (SVG) ----------------
 // [tourne] : la pièce est couchée pour remplir un écran large : V1 en bas, A à droite, G à gauche (B, D, F, H en haut).
-function svgPiece(pc, z = 1, tourne = false) {
+function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   const T = tourne ? (p) => [-p[1], p[0]] : (p) => [p[0], p[1]];
-  const ct = pc.contour.map(T), pts = Object.entries(pc.points).map(([n, p]) => [n, T(p)]);
+  const ct = pc.contour.map(T), tousPts = Object.entries(pc.points).map(([n, p]) => [n, T(p)]);
+  const pieceSeule = !!opt.pieces, video = opt.video;           // video : { points: Set des noms montrés, traits: nombre, contour: bool, surligne: nom }
+  const pts = pieceSeule ? [] : video ? tousPts.filter(([n]) => video.points.has(n)) : tousPts;
   const fond = pc.fond ? pc.fond.map(T) : [], extra = [...(pc.traits || []), ...(pc.gris || [])].flat().map(T), refs = pc.ref ? Object.entries(pc.ref).map(([n, p]) => [n, T(p)]) : [];
-  const tous = [...ct, ...pts.map((x) => x[1]), ...fond, ...extra, ...refs.map((x) => x[1]), T([0, 0])];
+  const tous = [...ct, ...tousPts.map((x) => x[1]), ...fond, ...extra, ...refs.map((x) => x[1]), T([0, 0])];
   let x0 = Math.min(...tous.map((p) => p[0])), x1 = Math.max(...tous.map((p) => p[0]));
   let y0 = Math.min(...tous.map((p) => p[1])), y1 = Math.max(...tous.map((p) => p[1]));
   x0 -= 13; x1 += 9; y0 -= 9; y1 += 7;
@@ -549,7 +889,7 @@ function svgPiece(pc, z = 1, tourne = false) {
   const taille = z > 1 ? `width="${Math.round(W * z * 0.9)}" height="${Math.round(H * z * 0.9)}"` : `width="100%" height="100%"`;
   let s = `<svg class="dessin" viewBox="0 0 ${W} ${H}" ${taille} role="img" aria-label="${esc(pc.titre)}" xmlns="http://www.w3.org/2000/svg">`;
   // les lignes L1, L2… (horizontales ; verticales si la pièce est couchée)
-  pc.lignes.forEach(([n, y]) => {
+  if (!pieceSeule) pc.lignes.forEach(([n, y]) => {
     if (!tourne) {
       s += `<line x1="0" y1="${Y(y)}" x2="${W}" y2="${Y(y)}" stroke="#9aa5bd" stroke-width="${fs(1)}" stroke-dasharray="5 4"/>`;
       s += `<text x="3" y="${Y(y) - 4 * f}" font-size="${fs(18)}" fill="#5b6686">${esc(n)}</text>`;
@@ -559,20 +899,41 @@ function svgPiece(pc, z = 1, tourne = false) {
     }
   });
   // V1
-  if (!tourne) s += `<line x1="${X(0)}" y1="0" x2="${X(0)}" y2="${H}" stroke="#1e5bd6" stroke-width="${fs(1.4)}" stroke-dasharray="8 5"/><text x="${X(0) + 4}" y="${H - 6 * f}" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
+  if (pieceSeule) { /* rien */ } else if (!tourne) s += `<line x1="${X(0)}" y1="0" x2="${X(0)}" y2="${H}" stroke="#1e5bd6" stroke-width="${fs(1.4)}" stroke-dasharray="8 5"/><text x="${X(0) + 4}" y="${H - 6 * f}" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
   else s += `<line x1="0" y1="${Y(0)}" x2="${W}" y2="${Y(0)}" stroke="#1e5bd6" stroke-width="${fs(1.4)}" stroke-dasharray="8 5"/><text x="${W - 4}" y="${Y(0) + 19 * f}" text-anchor="end" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
-  if (fond.length) s += `<polyline points="${poly(fond)}" fill="none" stroke="#9e9e9e" stroke-width="${fs(1.3)}" stroke-dasharray="6 4"/>`;
-  s += `<polygon points="${poly(ct)}" fill="#cfe2ff" fill-opacity=".45" stroke="#16237d" stroke-width="${fs(2.2)}" stroke-linejoin="round"/>`;
+  if (fond.length && !pieceSeule && !video) s += `<polyline points="${poly(fond)}" fill="none" stroke="#9e9e9e" stroke-width="${fs(1.3)}" stroke-dasharray="6 4"/>`;
+  if (!video || video.contour) s += `<polygon points="${poly(ct)}" fill="${pieceSeule ? "#bcd5ff" : "#cfe2ff"}" fill-opacity="${pieceSeule ? ".8" : ".45"}" stroke="#16237d" stroke-width="${fs(pieceSeule ? 3 : 2.2)}" stroke-linejoin="round"/>`;
   if (pc.pince) s += `<polyline points="${poly(pc.pince.map(T))}" fill="none" stroke="#16237d" stroke-width="${fs(1.5)}"/>`;
-  (pc.gris || []).forEach((tr) => { s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#9e9e9e" stroke-width="${fs(1.4)}" stroke-dasharray="6 4"/>`; });
-  (pc.traits || []).forEach((tr) => { s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#1565c0" stroke-width="${fs(1.6)}"/>`; });
-  refs.forEach(([n, p]) => { s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${fs(3)}" fill="#9e9e9e"/><text x="${X(p[0]) + 5 * f}" y="${Y(p[1]) + 16 * f}" font-size="${fs(13)}" fill="#757575">${esc(n)}</text>`; });
+  if (!pieceSeule && !video) (pc.gris || []).forEach((tr) => { s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#9e9e9e" stroke-width="${fs(1.4)}" stroke-dasharray="6 4"/>`; });
+  (pc.traits || []).slice(0, video ? video.traits : pieceSeule ? (ct.length ? 0 : 999) : 999).forEach((tr) => { s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#1565c0" stroke-width="${fs(1.6)}"/>`; });
+  if (!pieceSeule && !video) refs.forEach(([n, p]) => { s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${fs(3)}" fill="#9e9e9e"/><text x="${X(p[0]) + 5 * f}" y="${Y(p[1]) + 16 * f}" font-size="${fs(13)}" fill="#757575">${esc(n)}</text>`; });
   if (pc.fente) s += `<polyline points="${poly(pc.fente.map(T))}" fill="none" stroke="#b71c1c" stroke-width="${fs(2.4)}" stroke-dasharray="7 5"/>`;
-  const cx = (x0 + x1) / 2;
-  pts.forEach(([n, p]) => {
-    s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${fs(5)}" fill="#b57a0a"/>`;
-    const droite = tourne ? p[0] >= cx : p[0] >= -0.01;
-    s += `<text x="${X(p[0]) + (droite ? 8 : -8) * f}" y="${Y(p[1]) - 7 * f}" font-size="${fs(21)}" font-weight="700" fill="#0d1b3d" text-anchor="${droite ? "start" : "end"}">${esc(n)}</text>`;
+  // Les lettres des points : chaque nom est placé autour de son point, à l'endroit libre
+  // (sans toucher un autre nom ni un autre point). Trait fin vers le point si le nom a dû s'éloigner.
+  const taillePolice = 21 * f, hT = taillePolice * 0.9, boites = [];
+  const ptsEcran = pts.map(([n, p]) => [n, X(p[0]), Y(p[1])]);
+  ptsEcran.forEach(([, px, py]) => boites.push([px - 6 * f, py - 6 * f, px + 6 * f, py + 6 * f]));
+  const chevauche = (b) => boites.some((c) => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]) || b[0] < 0 || b[2] > W || b[1] < 0 || b[3] > H;
+  ptsEcran.forEach(([n, px, py]) => {
+    if (video && video.surligne === n) s += `<circle cx="${px}" cy="${py}" r="${fs(14)}" fill="#f2b632" fill-opacity=".45"/>`;
+    s += `<circle cx="${px}" cy="${py}" r="${fs(5)}" fill="#b57a0a"/>`;
+  });
+  ptsEcran.forEach(([n, px, py]) => {
+    const lT = Math.max(1, n.length) * taillePolice * 0.62, d = 7 * f;
+    const essais = [];
+    for (const r of [1, 1.8, 2.8, 4]) for (const [dx, dy] of [[1, -1], [-1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [1, 0], [-1, 0]]) essais.push([dx, dy, r]);
+    let choix = null;
+    for (const [dx, dy, r] of essais) {
+      const ox = px + dx * d * r, oy = py + dy * d * r;
+      const x0b = dx > 0 ? ox : dx < 0 ? ox - lT : ox - lT / 2, y0b = dy < 0 ? oy - hT : dy > 0 ? oy : oy - hT / 2;
+      const b = [x0b, y0b, x0b + lT, y0b + hT];
+      if (!chevauche(b)) { choix = { b, r }; break; }
+    }
+    if (!choix) { const x0b = px + d, y0b = py - d - hT; choix = { b: [x0b, y0b, x0b + lT, y0b + hT], r: 1 }; }
+    boites.push(choix.b);
+    const [bx0, by0, bx1, by1] = choix.b;
+    if (choix.r > 1.8) { const tx = Math.min(Math.max(px, bx0), bx1), ty = Math.min(Math.max(py, by0), by1); s += `<line x1="${px}" y1="${py}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="#b57a0a" stroke-width="${fs(1)}"/>`; }
+    s += `<text x="${(bx0 + bx1) / 2}" y="${(by1 - hT * 0.12).toFixed(1)}" font-size="${fs(21)}" font-weight="700" fill="#0d1b3d" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="${fs(4)}" stroke-linejoin="round">${esc(n)}</text>`;
   });
   return s + "</svg>";
 }
