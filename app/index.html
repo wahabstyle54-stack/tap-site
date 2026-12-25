@@ -317,8 +317,8 @@ function ouvrirMenu() {
     <button data-m="boutique">🛍 Boutique</button>
     <button data-m="stats">📊 Statistiques et dépenses</button>
     <button data-m="formules">🎓 Vidéos des formules</button>
-    <h3>Infos</h3>
     <button data-m="astuces">💡 Astuces${E.astucesNouvelles ? `<span class="badge">${E.astucesNouvelles}</span>` : ""}</button>
+    <h3>TAP et Carnet IA</h3>
     <button data-m="annonces">📣 Annonces et nouveautés</button>
     <h3>Compte</h3>
     <button data-m="abos">⭐ Mes abonnements</button>
@@ -434,13 +434,12 @@ function ecranAccueil() {
       <button class="gros tap" id="espTap"><span class="ico">✂</span><span class="nom">TAP</span><span class="sous">Traçage des patrons</span><span class="etat">${etatTap}</span></button>
       <button class="gros carnet" id="espCarnet"><span class="ico">📒</span><span class="nom">Carnet IA</span><span class="sous">Gestion de l'atelier</span><span class="etat">${etatCarnet}</span></button>
     </div>
-    <div class="tuiles-esp" style="margin-top:10px"><button class="btn" id="accAstuces">💡 Astuces<span class="badge ${E.astucesNouvelles ? "" : "cache"}" id="badgeAstuces">${E.astucesNouvelles || ""}</span></button><button class="btn" id="accAnnonces">📣 Annonces</button></div>
+    <button class="btn" id="accAnnonces" style="margin-top:10px">📣 Annonces et nouveautés (TAP et Carnet IA)</button>
     ${tapAbonne() && carnetAbonne() ? "" : `<a class="btn" href="${PAYER_PACK}" style="text-align:center">🎁 Pack TAP + Carnet IA : les deux abonnements 10 % moins cher</a>`}
     ${boutonsTelecharger()}
     <button class="btn" id="sortir">Se déconnecter</button>`);
   brancherTelecharger();
   brancherDurees();
-  $("#accAstuces").onclick = () => aller(page(ecranAstuces, "Astuces"), "Astuces");
   $("#accAnnonces").onclick = () => aller(page(ecranAnnonces, "Annonces"), "Annonces");
   $("#espTap").onclick = () => aller(page(ecranEspaceTap, "TAP"), "TAP");
   $("#espCarnet").onclick = () => aller(page(ecranEspaceCarnet, "Carnet IA"), "Carnet IA");
@@ -460,7 +459,7 @@ function ecranEspaceTap() {
       <button class="btn" id="std">📐 Mesure standard (client absent)</button>
     </div>
     <div class="tuiles-esp"><button class="btn" id="patrons">💾 Patrons enregistrés${tapAbonne() ? "" : " 🔒"}</button><button class="btn" id="montages">🎬 Vidéos de montage</button>
-      <button class="btn" id="astT">💡 Astuces</button><button class="btn" id="regT">⚙ Réglages</button></div>
+      <button class="btn" id="annT">📣 Annonces</button><button class="btn" id="regT">⚙ Réglages</button></div>
     <div class="carte"><h3>🧥 Poches, col et poignet</h3><p class="doux">Les poches, les cols et les poignets se tracent dans l'application TAP (bouton « Poches, col et poignet »).</p><a class="btn" href="${LIEN_TAP}" target="_blank" rel="noopener">▶ Ouvrir TAP sur Google Play</a></div>
     ${tapAbonne() ? `<a class="btn" href="${PAYER_TAP}">💳 Renouveler l'abonnement TAP (${MOYENS})</a>` : ""}
     ${annonceCarnet()}`);
@@ -468,7 +467,7 @@ function ecranEspaceTap() {
   $("#std").onclick = () => { const st = { montrerStd: true }; aller(page(() => ecranTap(st), "Tracer un patron"), "Tracer un patron"); };
   $("#patrons").onclick = () => aller(page(ecranPatronsEnregistres, "Patrons enregistrés"), "Patrons enregistrés");
   $("#montages").onclick = () => aller(page(ecranMontages, "Vidéos de montage"), "Vidéos de montage");
-  $("#astT").onclick = () => aller(page(ecranAstuces, "Astuces"), "Astuces");
+  $("#annT").onclick = () => aller(page(ecranAnnonces, "Annonces"), "Annonces");
   $("#regT").onclick = () => aller(page(ecranReglages, "Réglages"), "Réglages");
   brancherActualiser(ecranEspaceTap);
   $("#tracer").onclick = () => aller(page(() => ecranTap({}), "Tracer un patron"), "Tracer un patron");
@@ -495,7 +494,7 @@ function ecranEspaceCarnet() {
     <div class="carte"><h3>🛍 Boutique et argent</h3>
       <div class="rangee"><button class="btn" id="bout">${v("🛍 Boutique")}</button><button class="btn" id="stats">${v("📊 Statistiques")}</button></div>
       <button class="btn" id="depC">${v("💸 Dépenses")}</button></div>
-    <div class="tuiles-esp"><button class="btn" id="form">🎓 Vidéos des formules</button><button class="btn" id="astC">💡 Astuces</button>
+    <div class="tuiles-esp"><button class="btn" id="form">🎓 Vidéos des formules</button><button class="btn" id="astC">💡 Astuces<span class="badge ${E.astucesNouvelles ? "" : "cache"}" id="badgeAstuces">${E.astucesNouvelles || ""}</span></button>
       <button class="btn" id="annC">📣 Annonces</button><button class="btn" id="regC">⚙ Réglages</button></div>
     <div class="carte"><h3>📸 Mesure par photo (IA)</h3><p class="doux">La prise des mesures par photo se fait dans l'application Carnet IA, avec l'appareil photo du téléphone.</p><a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener">▶ Ouvrir Carnet IA sur Google Play</a></div>
     ${ab ? `<a class="btn" href="${PAYER_CARNET}">💳 Renouveler l'abonnement Carnet IA (${MOYENS})</a>` : ""}
