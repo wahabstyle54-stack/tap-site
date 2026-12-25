@@ -425,6 +425,8 @@ $("nouveau").onclick = () => {
 try { const q = new URLSearchParams(location.search).get("app"); if (q === "carnet" || q === "pack") { app = q; [["tap","bTap"],["carnet","bCarnet"],["pack","bPack"]].forEach(([k,id]) => $(id).classList.toggle("on", k === q)); } } catch(e) {}
 afficherNumeros();
 afficherOffres();
+// ?app=pack&f=premium : le pack Premium déjà choisi (bouton du site)
+try { if (new URLSearchParams(location.search).get("f") === "premium") { const r = document.querySelector('input[name=formule][value=pack_premium]') || document.querySelector('input[name=formule][value=tap_premium]'); if (r) { r.checked = true; calculer(); } } } catch(e) {}
 try {
   firebase.initializeApp(firebaseConfig);
   db = firebase.firestore();
