@@ -1391,6 +1391,7 @@ function imprimerTailleReelle(p, st) {
 
 // ---------------- dessin d'une pièce (SVG) ----------------
 // [tourne] : la pièce est couchée pour remplir un écran large : V1 en bas, A à droite, G à gauche (B, D, F, H en haut).
+const COUL_ZONE = { fonce: "#1E88E5", b1: "#ED93B1", b2: "#D4537E", cote: "#AFA9EC", milieu: "#5DCAA5", haut: "#F0997B" };
 const COUL_PIECE = { p1: "#8fbaf5", p2: "#f7cf7a", petit: "#9fdca9", dos: "#f8b27c", manche: "#a9dd9b" };
 function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   const T = tourne ? (p) => [-p[1], p[0]] : (p) => [p[0], p[1]];
@@ -1435,7 +1436,18 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
     s += `<defs><pattern id="hach" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="10" stroke="#555" stroke-width="2"/></pattern></defs>`;
     s += `<polygon points="${poly(ct)}" fill="${COUL_PIECE[opt.coul] || "#bcd5ff"}" fill-opacity=".8" stroke="#16237d" stroke-width="${fs(3)}" stroke-linejoin="round"/>`;
     pc.hachures.forEach((h) => { s += `<polygon points="${poly(h.map(T))}" fill="url(#hach)" stroke="#333" stroke-width="${fs(1.2)}"/>`; });
-  } else if (!video || video.contour) s += `<polygon points="${poly(ct)}" fill="${pieceSeule ? (COUL_PIECE[opt.coul] || "#bcd5ff") : "#cfe2ff"}" fill-opacity="${pieceSeule ? ".8" : ".45"}" stroke="#16237d" stroke-width="${fs(pieceSeule ? 3 : 2.2)}" stroke-linejoin="round"/>`;
+  } else if (!video || video.contour) {
+    // couleur de la pièce comme dans TAP : devant bleu, dos orange, manche vert (petit côté vert foncé)
+    const coulBase = /PETIT CÔTÉ/.test(pc.titre) ? "#4CAF50" : /MANCHE/.test(pc.titre) ? "#A5D6A7" : /DOS/.test(pc.titre) ? "#FFCC80" : "#90CAF9";
+    if (ct.length) s += `<polygon points="${poly(ct)}" fill="${pieceSeule ? (COUL_PIECE[opt.coul] || coulBase) : coulBase}" fill-opacity="${pieceSeule ? ".8" : ".55"}" stroke="#16237d" stroke-width="${fs(pieceSeule ? 3 : 2.2)}" stroke-linejoin="round"/>`;
+    if (!pieceSeule) {
+      (pc.zones || []).forEach((zn) => { s += `<polygon points="${poly(zn.contour.map(T))}" fill="${COUL_ZONE[zn.coul] || coulBase}" fill-opacity="${zn.coul === "fonce" ? ".7" : ".75"}" stroke="none"/>`; });
+      if ((pc.hachures || []).length) {
+        s += `<defs><pattern id="hachP" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" stroke="#444" stroke-width="1.6"/></pattern></defs>`;
+        pc.hachures.forEach((h) => { const q = poly(h.map(T)); s += `<polygon points="${q}" fill="#ffffff" stroke="none"/><polygon points="${q}" fill="url(#hachP)" stroke="#333" stroke-width="${fs(1)}"/>`; });
+      }
+    }
+  }
   if (pc.pince && !parts) s += `<polyline points="${poly(pc.pince.map(T))}" fill="none" stroke="#16237d" stroke-width="${fs(1.5)}"/>`;
   if (!pieceSeule && !video) (pc.gris || []).forEach((tr) => { s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#9e9e9e" stroke-width="${fs(1.4)}" stroke-dasharray="6 4"/>`; });
   if (video && !video.contour && video.lst) video.lst.slice(0, video.segs).forEach((sg, k) => { const an = video.anime && video.anime.t === "c" && video.anime.k === k; s += `<polyline points="${poly(sg.l.map(T))}" fill="none" stroke="#c62828" stroke-width="${fs(2.6)}" stroke-linejoin="round"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
@@ -1455,18 +1467,24 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   ptsEcran.forEach(([n, px, py]) => {
     const lT = Math.max(1, n.length) * taillePolice * 0.62, d = 7 * f;
     const essais = [];
-    for (const r of [1, 1.8, 2.8, 4]) for (const [dx, dy] of [[1, -1], [-1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [1, 0], [-1, 0]]) essais.push([dx, dy, r]);
-    let choix = null;
+    for (const r of [0.8, 1.3, 2, 2.8, 3.8]) for (const [dx, dy] of [[1, -1], [-1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [1, 0], [-1, 0]]) essais.push([dx, dy, r]);
+    let choix = null, secours = null;
+    const distBoite = (b, x, y) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3]));
     for (const [dx, dy, r] of essais) {
       const ox = px + dx * d * r, oy = py + dy * d * r;
       const x0b = dx > 0 ? ox : dx < 0 ? ox - lT : ox - lT / 2, y0b = dy < 0 ? oy - hT : dy > 0 ? oy : oy - hT / 2;
       const b = [x0b, y0b, x0b + lT, y0b + hT];
-      if (!chevauche(b)) { choix = { b, r }; break; }
+      if (chevauche(b)) continue;
+      if (!secours) secours = { b, r };
+      // la lettre doit être nettement plus près de SON point que de tous les autres : on sait à qui elle appartient
+      const dOwn = distBoite(b, px, py);
+      if (ptsEcran.every(([m, qx, qy]) => m === n || distBoite(b, qx, qy) > dOwn + 4 * f)) { choix = { b, r }; break; }
     }
+    if (!choix && secours) choix = { ...secours, r: Math.max(secours.r, 2) };
     if (!choix) { const x0b = px + d, y0b = py - d - hT; choix = { b: [x0b, y0b, x0b + lT, y0b + hT], r: 1 }; }
     boites.push(choix.b);
     const [bx0, by0, bx1, by1] = choix.b;
-    if (choix.r > 1.8) { const tx = Math.min(Math.max(px, bx0), bx1), ty = Math.min(Math.max(py, by0), by1); s += `<line x1="${px}" y1="${py}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="#b57a0a" stroke-width="${fs(1)}"/>`; }
+    if (choix.r > 1.3) { const tx = Math.min(Math.max(px, bx0), bx1), ty = Math.min(Math.max(py, by0), by1); s += `<line x1="${px}" y1="${py}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="#b57a0a" stroke-width="${fs(1)}"/>`; }
     s += `<text x="${(bx0 + bx1) / 2}" y="${(by1 - hT * 0.12).toFixed(1)}" font-size="${fs(21)}" font-weight="700" fill="#0d1b3d" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="${fs(4)}" stroke-linejoin="round">${esc(n)}</text>`;
   });
   return s + "</svg>";
