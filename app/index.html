@@ -94,6 +94,21 @@ a.btn{text-align:center;text-decoration:none;display:block}
 .tuile.vert{border-left:5px solid #2e7d32}.tuile.rouge{border-left:5px solid #c62828}
 .barre{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr auto;gap:8px;align-items:center;font-size:13px;margin:6px 0}.barre div{background:var(--ligne);border-radius:6px;height:10px;overflow:hidden}.barre i{display:block;height:100%;background:#c62828}
 .ligneChamp{margin:4px 0}.ligneChamp input{flex:1 1 auto;min-width:0}.rangee>.btn.petit,.ligneChamp>.btn{flex:0 0 auto;width:auto;padding:8px 12px}.liste .client b{white-space:nowrap}
+.espace .rubrique{margin:18px 2px 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.tuiles-app{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:700px){.tuiles-app{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tuile-app{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:128px;padding:14px 8px;border:0;border-radius:16px;color:#fff;cursor:pointer;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.15);font:inherit}
+.tuile-app.large{grid-column:1/-1;flex-direction:row;justify-content:flex-start;gap:16px;min-height:96px;padding:14px 18px;text-align:left}
+.tuile-app.large .nom{font-size:20px}.tuile-app.large .sous{margin-left:auto}
+.espace.tap .tuile-app{background:linear-gradient(135deg,#1F3A5F,#2E5C8A)}
+.espace.carnet .tuile-app{background:linear-gradient(135deg,#0F6B4F,#1E9A72)}
+.tuile-app .rond{display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:#fff;font-size:36px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.2);flex:0 0 62px}
+.tuile-app .nom{font-size:16px;font-weight:700;line-height:1.2}
+.tuile-app .sous{font-size:12.5px;opacity:.88;line-height:1.2}
+.tuile-app .verrou{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.28);border-radius:12px;padding:2px 6px;font-size:13px}
+.tuile-app .badge{background:#e53935}
+.btn.discret{background:transparent;border-style:dashed;font-weight:500;font-size:14px}
+.aide-ecran{background:#eef4ff;border:1px solid #c9d8f5;border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:14.5px;color:#1a2b4d}.aide-ecran summary{cursor:pointer;font-weight:700;padding:2px 0}.aide-ecran p{margin:6px 0 2px;line-height:1.45}
 .tuiles-esp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.tuiles-esp .btn{margin-top:0}
 .onglets{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:4px}
 .onglets button{white-space:nowrap;padding:8px 12px;border-radius:20px;border:1px solid var(--ligne);background:var(--carte);color:var(--fg);font-size:14px}
@@ -295,7 +310,7 @@ function retour() {
 }
 
 // rebond au clic sur tout ce qui est cliquable (comme dans Carnet IA)
-document.addEventListener("pointerdown", (ev) => { const b = ev.target.closest("button,.btn,.client,.choix,.cat,.gros,.telech"); if (!b || b.disabled) return; b.classList.remove("rebond"); void b.offsetWidth; b.classList.add("rebond"); }, true);
+document.addEventListener("pointerdown", (ev) => { const b = ev.target.closest("button,.btn,.client,.choix,.cat,.gros,.telech,.tuile-app"); if (!b || b.disabled) return; b.classList.remove("rebond"); void b.offsetWidth; b.classList.add("rebond"); }, true);
 document.addEventListener("animationend", (ev) => { if (ev.animationName === "rebond") ev.target.classList.remove("rebond"); });
 
 // ---------------- menu ☰ (visible dans chaque partie) ----------------
@@ -369,7 +384,38 @@ function ecranAbonnements() {
 }
 $("#btnRetour").onclick = retour;
 const page = (fn, titre) => { fn.titre = titre; return fn; };
-const ecran = (html) => { $("#ecran").innerHTML = html; };
+// une courte explication en haut de chaque écran (on peut la replier ; le site s'en souvient)
+const AIDES = {
+  "TAP": "TAP trace vos patrons tout seul à partir des mesures : jupes, pantalons, chemises, vestes, gilets, robes et hauts. Tapez les mesures, prenez celles d'un client de Carnet IA, ou utilisez une mesure standard quand le client est absent.",
+  "Carnet IA": "Carnet IA, c'est votre atelier dans le téléphone : les clients et leurs mesures, les commandes et les reçus, l'agenda des livraisons, le personnel, la boutique et l'argent. Le site utilise le même compte et les mêmes données que l'application.",
+  "Tracer un patron": "Choisissez la catégorie, le vêtement et le modèle, puis remplissez les mesures. Les mesures marquées « facultatif » peuvent rester vides : la formule les calcule. Touchez « Voir le patron » pour obtenir le patron et ses valeurs.",
+  "Mesures Carnet IA": "Choisissez un client de Carnet IA : ses mesures remplissent le patron toutes seules.",
+  "Patrons enregistrés": "Ici sont gardés les patrons que vous avez enregistrés. Touchez un patron pour le rouvrir tracé, sans retaper les mesures.",
+  "Vidéos de montage": "Les vidéos de montage montrent comment coudre et assembler chaque modèle. Ce sont des vidéos réelles des formations du Centre Sékou Traoré. Une vidéo se paie une seule fois et reste à vous.",
+  "Mes clients": "La liste de vos clients. Touchez un client pour voir ou modifier sa fiche et ses mesures, ou tracer son patron. Les clients et leurs mesures sont gratuits.",
+  "Nouveau client": "Remplissez le nom, le téléphone et les mesures du client, puis enregistrez. Il apparaît aussi dans l'application Carnet IA.",
+  "Commandes": "Chaque commande d'un client : le modèle, le prix, l'avance, la date de livraison et l'ouvrier qui la coud. Le reste à payer se calcule tout seul, et vous pouvez envoyer le reçu.",
+  "Agenda": "L'agenda montre les livraisons et les rendez-vous jour par jour, pour ne jamais être en retard.",
+  "Personnel": "Vos ouvriers et la façon dont vous les payez : au mois, à la semaine ou à la confection. Pour un ouvrier payé à la confection, chaque modèle a son prix (par exemple boubou 3 000 F, pantalon 1 500 F).",
+  "Espace employé": "Si vous travaillez dans l'atelier de quelqu'un, vous voyez ici les travaux qu'on vous a confiés et vous déclarez ce que vous avez cousu.",
+  "Boutique": "La boutique sert à vendre des habits déjà cousus et des tissus. Notez vos modèles avec leur prix et leur stock, vos tissus en mètres, puis chaque vente : le stock baisse tout seul et vous voyez ce que vous avez gagné. L'onglet Argent donne le bénéfice du mois.",
+  "Statistiques et dépenses": "Combien votre atelier a reçu, dépensé et gagné : ce mois-ci, cette année ou depuis le début. Notez ici chaque dépense (courant, machines, nourriture…) pour connaître votre vrai bénéfice.",
+  "Vidéos des formules": "Les vidéos des formules apprennent à tracer chaque patron pas à pas, avec la voix qui explique chaque formule.",
+  "Astuces": "Des conseils de couture publiés par Wahab Couture : textes, images, messages vocaux et vidéos. Les nouvelles astuces sont marquées « Nouveau ».",
+  "Annonces": "Les nouveautés de TAP et de Carnet IA, les nouvelles versions et les offres du moment.",
+  "Réglages": "Le profil de votre atelier (il s'affiche sur les reçus), les champs de mesure de vos fiches, le prix de confection de chaque modèle pour vos ouvriers, et la taille du texte.",
+  "Mes abonnements": "Vos abonnements TAP et Carnet IA, leur date de fin et les boutons pour payer ou renouveler par mobile money. Le paiement s'active tout seul.",
+  "Nouvelle vente": "Choisissez le modèle vendu, la quantité et l'argent reçu. Si la vente est confirmée, les pièces sortent du stock toutes seules.",
+  "Nouveau modèle": "Un modèle à vendre dans la boutique : son nom, son prix de vente, ce qu'il vous coûte et le nombre de pièces en stock.",
+  "Nouveau tissu": "Un tissu à vendre : son prix au mètre et le nombre de mètres en stock."
+};
+function aideEcran() {
+  const t = $("#titre") ? $("#titre").textContent : "", txt = AIDES[t]; if (!txt || !E.uid) return "";
+  const ferme = stocker.lire("aidesFermees", []).includes(t);
+  return `<details class="aide-ecran" data-aide="${esc(t)}" ${ferme ? "" : "open"}><summary>ℹ️ À quoi sert cette page ?</summary><p>${esc(txt)}</p></details>`;
+}
+const ecran = (html) => { $("#ecran").innerHTML = aideEcran() + html;
+  const d = $("#ecran .aide-ecran"); if (d) d.addEventListener("toggle", () => { const l = stocker.lire("aidesFermees", []).filter((x) => x !== d.dataset.aide); if (!d.open) l.push(d.dataset.aide); stocker.ecrire("aidesFermees", l); }); };
 
 // ---------------- connexion ----------------
 async function quandCompte(u) {
@@ -446,74 +492,79 @@ function ecranAccueil() {
   $("#sortir").onclick = () => API.deconnecter();
 }
 
+// ---------------- les espaces : grandes tuiles colorées, une couleur par application ----------------
+// tuile : [id, icône, nom, petite ligne, verrou, large]
+const tuile = ([id, ico, nom, sous, verrou, large]) => `<button class="tuile-app${large ? " large" : ""}" id="${id}">
+  <span class="rond" aria-hidden="true">${ico}</span><span class="nom">${nom}</span>${sous ? `<span class="sous">${sous}</span>` : ""}${verrou ? '<span class="verrou" title="Réservé aux abonnés">🔒</span>' : ""}</button>`;
+const rubrique = (titre, tuiles) => `<h3 class="rubrique">${titre}</h3><div class="tuiles-app">${tuiles.map(tuile).join("")}</div>`;
+const lienApp = (lien, texte) => `<a class="btn discret" href="${lien}" target="_blank" rel="noopener">${texte}</a>`;
+const ouvrirEcran = (fn, titre) => () => aller(page(fn, titre), titre);
+
 function ecranEspaceTap() {
-  const bandeau = tapAbonne()
-    ? `<div class="bandeau ok">⭐ Abonnement TAP actif jusqu'au ${dateFr(finMs(E.tap.fin))} : tous les patrons sont ouverts.</div>`
-    : `<div class="bandeau essai">Sans abonnement TAP, vous voyez seulement le début du devant de 3 patrons (aperçu), puis tout est bloqué. Abonnez-vous pour ouvrir tous les patrons en entier.</div>${boutonsPayer("tap")}`;
-  ecran(`${bandeauDurees()}${bandeau}
-    <div class="carte">
-      <h3>✂ Tracer un patron</h3>
-      <p class="doux">Jupes, pantalons, chemises, tunique, gilets, vestes (col classique, croisé, col châle, col pointu, Abacost), robes et hauts (corset, bustier).</p>
-      <button class="btn principal" id="tracer">Nouveau patron (taper les mesures)</button>
-      <button class="btn" id="client">Mesures Carnet IA (${E.clients.length} clients)</button>
-      <button class="btn" id="std">📐 Mesure standard (client absent)</button>
-    </div>
-    <div class="tuiles-esp"><button class="btn" id="patrons">💾 Patrons enregistrés${tapAbonne() ? "" : " 🔒"}</button><button class="btn" id="montages">🎬 Vidéos de montage</button>
-      <button class="btn" id="annT">📣 Annonces</button><button class="btn" id="regT">⚙ Réglages</button></div>
-    <div class="carte"><h3>🧥 Poches, col et poignet</h3><p class="doux">Les poches, les cols et les poignets se tracent dans l'application TAP (bouton « Poches, col et poignet »).</p><a class="btn" href="${LIEN_TAP}" target="_blank" rel="noopener">▶ Ouvrir TAP sur Google Play</a></div>
-    ${tapAbonne() ? `<a class="btn" href="${PAYER_TAP}">💳 Renouveler l'abonnement TAP (${MOYENS})</a>` : ""}
-    ${annonceCarnet()}`);
-  brancherDurees(); brancherAnnonces();
-  $("#std").onclick = () => { const st = { montrerStd: true }; aller(page(() => ecranTap(st), "Tracer un patron"), "Tracer un patron"); };
-  $("#patrons").onclick = () => aller(page(ecranPatronsEnregistres, "Patrons enregistrés"), "Patrons enregistrés");
-  $("#montages").onclick = () => aller(page(ecranMontages, "Vidéos de montage"), "Vidéos de montage");
-  $("#annT").onclick = () => aller(page(ecranAnnonces, "Annonces"), "Annonces");
-  $("#regT").onclick = () => aller(page(ecranReglages, "Réglages"), "Réglages");
-  brancherActualiser(ecranEspaceTap);
+  const ab = tapAbonne();
+  const bandeau = ab ? "" : `<div class="bandeau essai">Sans abonnement TAP, vous voyez seulement le début du devant de 3 patrons, puis tout est bloqué.</div>${boutonsPayer("tap")}`;
+  ecran(`<div class="espace tap">${bandeauDurees()}${bandeau}
+    ${rubrique("Tracer un patron", [
+      ["tracer", "✂️", "Nouveau patron", "Taper les mesures", false, true],
+      ["client", "📏", "Mesures Carnet IA", `${E.clients.length} clients`],
+      ["std", "📐", "Mesure standard", "Client absent"]])}
+    ${rubrique("Mes travaux", [
+      ["patrons", "📁", "Patrons enregistrés", "", !ab],
+      ["montages", "🎬", "Vidéos de montage", "Formations filmées"]])}
+    ${rubrique("Infos et réglages", [
+      ["annT", "📣", "Annonces", "Nouveautés"],
+      ["regT", "⚙️", "Réglages", "Atelier, affichage"]])}
+    ${ab ? `<a class="btn" href="${PAYER_TAP}">💳 Renouveler l'abonnement TAP (${MOYENS})</a>` : ""}
+    ${lienApp(LIEN_TAP, "👔 Poches, col et poignet : dans l'application TAP")}</div>`);
+  brancherDurees();
   $("#tracer").onclick = () => aller(page(() => ecranTap({}), "Tracer un patron"), "Tracer un patron");
   $("#client").onclick = () => { const st = {}; aller(page(() => ecranTap(st), "Tracer un patron"), "Tracer un patron"); aller(page(() => ecranChoixClient(st), "Mesures Carnet IA"), "Mesures Carnet IA"); };
+  $("#std").onclick = () => { const st = { montrerStd: true }; aller(page(() => ecranTap(st), "Tracer un patron"), "Tracer un patron"); };
+  $("#patrons").onclick = ouvrirEcran(ecranPatronsEnregistres, "Patrons enregistrés");
+  $("#montages").onclick = ouvrirEcran(ecranMontages, "Vidéos de montage");
+  $("#annT").onclick = ouvrirEcran(ecranAnnonces, "Annonces");
+  $("#regT").onclick = ouvrirEcran(ecranReglages, "Réglages");
+  brancherActualiser(ecranEspaceTap);
 }
 
 function ecranEspaceCarnet() {
-  const cj = carnetJours(), ab = carnetAbonne();
-  const bandeau = ab
-    ? `<div class="bandeau ok">⭐ Abonnement Carnet IA actif : ${cj.jours} jours restants.</div>`
-    : `<div class="bandeau essai">Sans abonnement Carnet IA, les clients et leurs mesures restent gratuits, comme dans l'application. Commandes, reçus, agenda et personnel sont réservés aux abonnés Carnet IA.</div>${boutonsPayer("carnet")}`;
-  const v = (t) => ab ? t : t + " 🔒";
-  ecran(`${bandeauDurees()}${bandeau}
-    <div class="carte">
-      <h3>👤 Clients et mesures</h3>
-      <div class="rangee"><button class="btn" id="mesClients">Mes clients (${E.clients.length})</button><button class="btn" id="nouveau">+ Nouveau client</button></div>
-    </div>
-    <div class="carte">
-      <h3>🏪 Atelier</h3>
-      <div class="rangee"><button class="btn" id="cmds">${v("📦 Commandes")}</button><button class="btn" id="agenda">${v("📅 Agenda")}</button></div>
-      <button class="btn" id="perso">${v("👥 Personnel")}</button>
-      <button class="btn" id="espEmp">🧵 Espace employé (mes travaux)</button>
-    </div>
-    <div class="carte"><h3>🛍 Boutique et argent</h3>
-      <div class="rangee"><button class="btn" id="bout">${v("🛍 Boutique")}</button><button class="btn" id="stats">${v("📊 Statistiques")}</button></div>
-      <button class="btn" id="depC">${v("💸 Dépenses")}</button></div>
-    <div class="tuiles-esp"><button class="btn" id="form">🎓 Vidéos des formules</button><button class="btn" id="astC">💡 Astuces<span class="badge ${E.astucesNouvelles ? "" : "cache"}" id="badgeAstuces">${E.astucesNouvelles || ""}</span></button>
-      <button class="btn" id="annC">📣 Annonces</button><button class="btn" id="regC">⚙ Réglages</button></div>
-    <div class="carte"><h3>📸 Mesure par photo (IA)</h3><p class="doux">La prise des mesures par photo se fait dans l'application Carnet IA, avec l'appareil photo du téléphone.</p><a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener">▶ Ouvrir Carnet IA sur Google Play</a></div>
+  const ab = carnetAbonne(), nb = E.astucesNouvelles;
+  const bandeau = ab ? "" : `<div class="bandeau essai">Sans abonnement, les clients et leurs mesures restent gratuits. Les tuiles 🔒 sont réservées aux abonnés Carnet IA.</div>${boutonsPayer("carnet")}`;
+  ecran(`<div class="espace carnet">${bandeauDurees()}${bandeau}
+    ${rubrique("Clients et mesures", [
+      ["mesClients", "👥", "Mes clients", `${E.clients.length} clients`],
+      ["nouveau", "➕", "Nouveau client", "Fiche et mesures"]])}
+    ${rubrique("Atelier", [
+      ["cmds", "📦", "Commandes", "", !ab],
+      ["agenda", "📅", "Agenda", "Livraisons", !ab],
+      ["perso", "👨🏾‍💼", "Personnel", "", !ab],
+      ["espEmp", "🧵", "Espace employé", "Mes travaux"]])}
+    ${rubrique("Boutique et argent", [
+      ["bout", "🏪", "Boutique", "Modèles, tissus, ventes", !ab],
+      ["stats", "📊", "Statistiques", "Bénéfice du mois", !ab],
+      ["depC", "💸", "Dépenses", "", !ab]])}
+    ${rubrique("Apprendre et réglages", [
+      ["form", "🎓", "Formules en vidéo", ""],
+      ["astC", "💡", `Astuces${nb ? ` <span class="badge" id="badgeAstuces">${nb}</span>` : ""}`, "Conseils de Wahab"],
+      ["annC", "📣", "Annonces", "Nouveautés"],
+      ["regC", "⚙️", "Réglages", "Atelier, champs, tarifs"]])}
     ${ab ? `<a class="btn" href="${PAYER_CARNET}">💳 Renouveler l'abonnement Carnet IA (${MOYENS})</a>` : ""}
-    ${annonceTap()}`);
-  brancherDurees(); brancherAnnonces();
-  $("#bout").onclick = () => aller(page(ecranBoutique, "Boutique"), "Boutique");
-  $("#stats").onclick = () => aller(page(ecranStatistiques, "Statistiques et dépenses"), "Statistiques et dépenses");
-  $("#depC").onclick = () => aller(page(ecranStatistiques, "Statistiques et dépenses"), "Statistiques et dépenses");
-  $("#form").onclick = () => aller(page(ecranFormules, "Vidéos des formules"), "Vidéos des formules");
-  $("#astC").onclick = () => aller(page(ecranAstuces, "Astuces"), "Astuces");
-  $("#annC").onclick = () => aller(page(ecranAnnonces, "Annonces"), "Annonces");
-  $("#regC").onclick = () => aller(page(ecranReglages, "Réglages"), "Réglages");
-  brancherActualiser(ecranEspaceCarnet);
-  $("#mesClients").onclick = () => aller(page(ecranClients, "Mes clients"), "Mes clients");
+    ${lienApp("https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia", "📸 Mesure par photo (IA) : dans l'application Carnet IA")}</div>`);
+  brancherDurees();
+  $("#mesClients").onclick = ouvrirEcran(ecranClients, "Mes clients");
   $("#nouveau").onclick = () => aller(page(() => ecranFiche(null), "Nouveau client"), "Nouveau client");
-  $("#cmds").onclick = () => aller(page(ecranCommandes, "Commandes"), "Commandes");
-  $("#agenda").onclick = () => aller(page(ecranAgenda, "Agenda"), "Agenda");
-  $("#perso").onclick = () => aller(page(ecranPersonnel, "Personnel"), "Personnel");
-  $("#espEmp").onclick = () => aller(page(ecranEspaceEmploye, "Espace employé"), "Espace employé");
+  $("#cmds").onclick = ouvrirEcran(ecranCommandes, "Commandes");
+  $("#agenda").onclick = ouvrirEcran(ecranAgenda, "Agenda");
+  $("#perso").onclick = ouvrirEcran(ecranPersonnel, "Personnel");
+  $("#espEmp").onclick = ouvrirEcran(ecranEspaceEmploye, "Espace employé");
+  $("#bout").onclick = ouvrirEcran(ecranBoutique, "Boutique");
+  $("#stats").onclick = ouvrirEcran(ecranStatistiques, "Statistiques et dépenses");
+  $("#depC").onclick = ouvrirEcran(ecranStatistiques, "Statistiques et dépenses");
+  $("#form").onclick = ouvrirEcran(ecranFormules, "Vidéos des formules");
+  $("#astC").onclick = ouvrirEcran(ecranAstuces, "Astuces");
+  $("#annC").onclick = ouvrirEcran(ecranAnnonces, "Annonces");
+  $("#regC").onclick = ouvrirEcran(ecranReglages, "Réglages");
+  brancherActualiser(ecranEspaceCarnet);
 }
 
 // ---------------- clients ----------------
@@ -603,7 +654,7 @@ function ecranFiche(client) {
 // Formats repris de Carnet IA (donnees/Depot.kt) : chaque élément = { j: texte JSON, m: date, s: true si supprimé }.
 // Les dates sont des « jours » (nombre de jours depuis le 1er janvier 1970), comme dans l'application.
 const STATUTS = [["EN_ATTENTE", "En attente"], ["EN_COURS", "En cours"], ["TERMINEE", "Terminée"], ["LIVREE", "Livrée"]];
-const MODES_PAIE = [["MENSUEL", "Salaire mensuel", "Salaire par mois (F)"], ["HEBDOMADAIRE", "Salaire hebdomadaire", "Salaire par semaine (F)"], ["CONFECTION", "Par confection", "Prix par confection, par défaut (F)"]];
+const MODES_PAIE = [["MENSUEL", "Salaire mensuel", "Salaire par mois (F)"], ["HEBDOMADAIRE", "Salaire hebdomadaire", "Salaire par semaine (F)"], ["CONFECTION", "Par confection", ""]];
 const MS_JOUR = 86400000;
 const aujourdHui = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / MS_JOUR);
 const jourVersSaisie = (j) => j ? new Date(j * MS_JOUR).toISOString().slice(0, 10) : "";
@@ -778,7 +829,7 @@ function ecranPersonnel() {
   avecCarnet(() => {
     ecran(`<div class="carte liste" id="liste">${C.employes.length ? C.employes.slice().sort((a, b) => a.nom.localeCompare(b.nom)).map((e) => {
         const att = C.travaux.filter((t) => t.employeId === e.id && !t.valide).reduce((s, t) => s + (t.quantite || 1), 0);
-        return `<div class="client" data-id="${esc(e.id)}" role="button" tabindex="0"><span>${esc(e.nom)}<br><span class="doux">${(MODES_PAIE.find(([k]) => k === e.modePaie) || MODES_PAIE[0])[1]} · ${fcfa(e.montant)}</span></span><span class="doux">${att ? att + " à valider" : ""}</span></div>`; }).join("")
+        return `<div class="client" data-id="${esc(e.id)}" role="button" tabindex="0"><span>${esc(e.nom)}<br><span class="doux">${(MODES_PAIE.find(([k]) => k === e.modePaie) || MODES_PAIE[0])[1]}${e.modePaie === "CONFECTION" ? " · prix selon le modèle" : " · " + fcfa(e.montant)}</span></span><span class="doux">${att ? att + " à valider" : ""}</span></div>`; }).join("")
         : '<p class="doux">Aucun employé.</p>'}</div><button class="btn principal" id="nouv">+ Nouvel employé</button>`);
     document.querySelectorAll("#liste .client").forEach((el) => el.onclick = () => { const e = C.employes.find((x) => x.id === el.dataset.id); aller(page(() => ecranEmploye(e), e.nom), e.nom); });
     $("#nouv").onclick = () => aller(page(() => ecranEmploye(null), "Nouvel employé"), "Nouvel employé");
@@ -791,29 +842,48 @@ function ecranEmploye(emp) {
   ecran(`<div class="carte"><label for="nom">Nom</label><input id="nom" value="${esc(e.nom)}">
       <label for="tel">Téléphone</label><input id="tel" inputmode="tel" value="${esc(e.telephone)}">
       <div class="rangee"><div><label for="mp">Mode de paie</label><select id="mp">${MODES_PAIE.map(([k, n]) => `<option value="${k}" ${k === e.modePaie ? "selected" : ""}>${n}</option>`).join("")}</select></div>
-        <div><label for="mt" id="lmt">${(MODES_PAIE.find(([k]) => k === e.modePaie) || MODES_PAIE[0])[2]}</label><input id="mt" inputmode="numeric" value="${e.montant || ""}"></div></div>
+        <div id="blocMt" ${e.modePaie === "CONFECTION" ? 'class="cache"' : ""}><label for="mt" id="lmt">${(MODES_PAIE.find(([k]) => k === e.modePaie) || MODES_PAIE[0])[2]}</label><input id="mt" inputmode="numeric" value="${e.modePaie === "CONFECTION" ? "" : e.montant || ""}"></div></div>
+      <p class="doux ${e.modePaie === "CONFECTION" ? "" : "cache"}" id="noteConf">Payé à la confection : il n'y a pas de prix unique. Chaque modèle a son prix, que vous choisissez quand vous notez une confection.</p>
       <div id="err" class="bandeau erreur cache"></div><button class="btn principal" id="ok">Enregistrer</button></div>
     ${emp ? `<div class="carte"><h3>Confections</h3>
       ${e.modePaie === "CONFECTION" ? `<p>Gagné (validé) : <b>${fcfa(gain)}</b> · Payé : <b>${fcfa(totPaye)}</b> · Reste à payer : <b>${fcfa(Math.max(gain - totPaye, 0))}</b></p>` : `<p>Payé au total : <b>${fcfa(totPaye)}</b></p>`}
       ${trav.map((t) => `<div class="ligne"><span>${jourFr(t.jour)} — ${esc(t.description || "")} ×${t.quantite || 1}<br><span class="doux">${fcfa(prixTravail(t))} la confection</span></span>
         <span>${t.valide ? "✔ Validé" : `<button class="btn petit" data-val="${esc(t.id)}">Valider</button>`}</span></div>`).join("") || '<p class="doux">Aucune confection.</p>'}
-      <div class="rangee"><input id="td" placeholder="Confection (ex. : pantalon)" aria-label="Confection"><input id="tq" inputmode="numeric" placeholder="Nombre" aria-label="Nombre" style="max-width:110px"></div>
-      <select id="tt" aria-label="Tarif"><option value="-1">Prix par défaut de l'employé</option>${C.tarifs.map((t) => `<option value="${t.prix}">${esc(t.nom)} — ${fcfa(t.prix)}</option>`).join("")}</select>
-      <button class="btn" id="addt">+ Ajouter la confection (validée)</button></div>
+      <h4 style="margin:14px 0 4px">+ Noter une confection</h4>
+      <label for="tt">Modèle cousu</label><select id="tt">${C.tarifs.slice().sort((a, b) => a.nom.localeCompare(b.nom)).map((t) => `<option value="${esc(t.id)}">${esc(t.nom)} — ${fcfa(t.prix)}</option>`).join("")}<option value="autre">✏️ Autre modèle (écrire son nom et son prix)</option></select>
+      <div id="blocAutre" class="${C.tarifs.length ? "cache" : ""}"><label for="td">Nom du modèle</label><input id="td" placeholder="ex. Boubou brodé">
+        <label class="l" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="garder" checked style="width:auto"> Garder ce prix pour ce modèle (la prochaine fois, il se remplit tout seul)</label></div>
+      <div class="grille">${champ("tp", "Prix payé à l'ouvrier pour 1 pièce (F)", C.tarifs.length ? C.tarifs.slice().sort((a, b) => a.nom.localeCompare(b.nom))[0].prix : "", "", 'inputmode="numeric"')}${champ("tq", "Nombre de pièces", "1", "", 'inputmode="numeric"')}</div>
+      <p class="doux" id="totConf"></p>
+      <button class="btn" id="addt">+ Ajouter la confection (validée)</button>
+      <button class="btn discret" id="voirTarifs">💰 Voir ou changer le prix de chaque modèle</button></div>
     <div class="carte"><h3>Paiements</h3>${paies.map((p) => `<div class="ligne"><span>${jourFr(p.jour)}${p.note ? " — " + esc(p.note) : ""}</span><span>${fcfa(p.montant)}</span></div>`).join("") || '<p class="doux">Aucun paiement.</p>'}
       <div class="rangee"><input id="pm" inputmode="numeric" placeholder="Montant (F)" aria-label="Montant payé"><input id="pn" placeholder="Note" aria-label="Note"></div><button class="btn" id="addp">+ Ajouter le paiement</button></div>
     <div class="carte"><button class="btn" id="suppr" style="color:#b71c1c">Supprimer l'employé</button></div>` : ""}`);
-  $("#mp").onchange = () => { $("#lmt").textContent = (MODES_PAIE.find(([k]) => k === $("#mp").value) || MODES_PAIE[0])[2]; };
+  $("#mp").onchange = () => { const k = $("#mp").value; $("#lmt").textContent = (MODES_PAIE.find(([x]) => x === k) || MODES_PAIE[0])[2];
+    $("#blocMt").classList.toggle("cache", k === "CONFECTION"); $("#noteConf").classList.toggle("cache", k !== "CONFECTION"); };
   $("#ok").onclick = async () => {
-    const n = { ...e, nom: $("#nom").value.trim(), telephone: $("#tel").value.trim(), modePaie: $("#mp").value, montant: entier($("#mt").value) };
+    const n = { ...e, nom: $("#nom").value.trim(), telephone: $("#tel").value.trim(), modePaie: $("#mp").value, montant: $("#mp").value === "CONFECTION" ? 0 : entier($("#mt").value) };
     if (!n.nom) return champsMessage("Indiquez le nom.");
     try { await API.ecrire("employes", n.id, n); const i = C.employes.findIndex((x) => x.id === n.id); if (i >= 0) C.employes[i] = n; else C.employes.push(n); retour(); } catch (x) { champsMessage("Enregistrement impossible. Vérifiez Internet."); }
   };
   if (!emp) return;
   const recharger = () => { E.pile.pop(); aller(page(() => ecranEmploye(e), e.nom), e.nom); };
   document.querySelectorAll("[data-val]").forEach((b) => b.onclick = async () => { const t = C.travaux.find((x) => x.id === b.dataset.val); const n = { ...t, valide: true }; await API.ecrire("travaux", n.id, n); Object.assign(t, n); recharger(); });
-  $("#addt").onclick = async () => { const d = $("#td").value.trim(); if (!d) return; const t = { id: uuid(), employeId: e.id, commandeId: "", description: d, quantite: entier($("#tq").value) || 1, jour: aujourdHui(), valide: true, prix: Number($("#tt").value) };
-    await API.ecrire("travaux", t.id, t); C.travaux.push(t); recharger(); };
+  const majConf = () => { const q = entier($("#tq").value) || 1, pr = entier($("#tp").value); $("#totConf").textContent = pr ? `Total : ${q} × ${fcfa(pr)} = ${fcfa(q * pr)}` : ""; };
+  $("#tt").onchange = () => { const t = C.tarifs.find((x) => x.id === $("#tt").value); $("#blocAutre").classList.toggle("cache", !!t); $("#tp").value = t ? t.prix : ""; majConf(); };
+  $("#tp").oninput = majConf; $("#tq").oninput = majConf; majConf();
+  $("#voirTarifs").onclick = () => aller(page(ecranReglages, "Réglages"), "Réglages");
+  $("#addt").onclick = async () => {
+    const tar = C.tarifs.find((x) => x.id === $("#tt").value), d = tar ? tar.nom : $("#td").value.trim(), prix = entier($("#tp").value);
+    if (!d) return champsMessage("Écrivez le nom du modèle cousu.");
+    if (!prix) return champsMessage("Indiquez le prix payé à l'ouvrier pour ce modèle.");
+    try {
+      if (!tar && $("#garder").checked && !C.tarifs.some((x) => x.nom.toLowerCase() === d.toLowerCase())) { const nt = { id: uuid(), nom: d, prix }; await API.ecrire("tarifs", nt.id, nt); C.tarifs.push(nt); }
+      const t = { id: uuid(), employeId: e.id, commandeId: "", description: d, quantite: entier($("#tq").value) || 1, jour: aujourdHui(), valide: true, prix };
+      await API.ecrire("travaux", t.id, t); C.travaux.push(t); recharger();
+    } catch (x) { champsMessage("Enregistrement impossible. Vérifiez Internet."); }
+  };
   $("#addp").onclick = async () => { const mt = entier($("#pm").value); if (!mt) return; const p = { id: uuid(), employeId: e.id, montant: mt, jour: aujourdHui(), note: $("#pn").value.trim() }; await API.ecrire("paiements", p.id, p); C.paiements.push(p); recharger(); };
   $("#suppr").onclick = async () => {
     if (!confirm("Supprimer " + e.nom + ", ses confections et ses paiements ? Ses commandes restent, sans couturier.")) return;
@@ -1403,8 +1473,8 @@ function ecranReglages() {
       <div id="rChamps"></div>
       <div class="rangee" style="margin-top:8px"><input id="rNouveau" placeholder="Nouveau champ (ex. Tour de hanche)" aria-label="Nouveau champ"><select id="rGroupe" aria-label="Haut ou bas" style="width:auto"><option value="HAUT">Haut</option><option value="BAS">Bas</option></select></div>
       <button class="btn" id="rAjout">+ Ajouter le champ</button></div>
-    <div class="carte"><h3>💰 Tarifs de confection</h3><p class="doux">Le prix de chaque modèle, proposé dans les commandes.</p><div id="rTarifs"><p class="doux">Lecture…</p></div>
-      <div class="rangee" style="margin-top:8px"><input id="tNom" placeholder="Modèle (ex. Boubou)" aria-label="Modèle"><input id="tPrix" placeholder="Prix (F)" inputmode="numeric" aria-label="Prix" style="max-width:120px"></div>
+    <div class="carte"><h3>💰 Prix de confection des ouvriers (par modèle)</h3><p class="doux">Ce que vous payez à l'ouvrier pour coudre une pièce de chaque modèle (ex. boubou brodé 3 000 F, pantalon 1 500 F). Quand vous notez une confection d'un ouvrier, le prix se remplit tout seul.</p><div id="rTarifs"><p class="doux">Lecture…</p></div>
+      <div class="rangee" style="margin-top:8px"><input id="tNom" placeholder="Modèle (ex. Boubou brodé)" aria-label="Modèle"><input id="tPrix" placeholder="Prix ouvrier (F)" inputmode="numeric" aria-label="Prix payé à l'ouvrier" style="max-width:140px"></div>
       <button class="btn" id="tAjout">+ Ajouter le tarif</button></div>
     <div class="carte"><h3>🌍 Langue et affichage</h3>
       <label for="rLangue">Langue</label><select id="rLangue"><option>Français</option></select>
@@ -1449,14 +1519,14 @@ function ecranReglages() {
     $("#rTarifs").innerHTML = tarifs.length ? tarifs.sort((x, y) => x.nom.localeCompare(y.nom)).map((t) => `<div class="client"><span>${esc(t.nom)}</span><span class="rangee"><b>${fcfa(t.prix)}</b><button class="btn petit" data-tsup="${esc(t.id)}" style="width:auto;margin:0" aria-label="Supprimer ${esc(t.nom)}">🗑</button></span></div>`).join("") : '<p class="doux">Aucun tarif.</p>';
     $("#rTarifs").classList.add("liste");
     $("#rTarifs").querySelectorAll("[data-tsup]").forEach((b) => b.onclick = async () => { const t = tarifs.find((x) => x.id === b.dataset.tsup); if (!confirm(`Supprimer le tarif « ${t.nom} » ?`)) return;
-      try { await supprimerCarnet("tarifs", t); tarifs = tarifs.filter((x) => x !== t); C.charge = false; dessinerTarifs(); } catch (e) { champsMessage("Suppression impossible."); } });
+      try { await supprimerCarnet("tarifs", t); tarifs = tarifs.filter((x) => x !== t); C.tarifs = C.tarifs.filter((x) => x.id !== t.id); dessinerTarifs(); } catch (e) { champsMessage("Suppression impossible."); } });
   };
   lireListe("tarifs").then((l) => { tarifs = l; dessinerTarifs(); }).catch(() => { $("#rTarifs").innerHTML = '<p class="doux">Lecture impossible.</p>'; });
   bouton($("#tAjout"), "Ajout…", async () => {
     const nom = valeurDe("tNom"), prix = entier(valeurDe("tPrix"));
     const fin = () => { $("#tAjout").disabled = false; $("#tAjout").textContent = "+ Ajouter le tarif"; };
     if (!nom || !prix) { champsMessage("Indiquez le modèle et son prix."); return fin(); }
-    const t = { id: uuid(), nom, prix }; await API.ecrire("tarifs", t.id, t); tarifs.push(t); C.charge = false;
+    const t = { id: uuid(), nom, prix }; await API.ecrire("tarifs", t.id, t); tarifs.push(t); if (C.charge) C.tarifs.push(t);
     $("#tNom").value = ""; $("#tPrix").value = ""; champsMessage(""); fin(); dessinerTarifs();
   });
 }
