@@ -113,6 +113,7 @@ a.btn{text-align:center;text-decoration:none;display:block}
 .btn.discret{background:transparent;border-style:dashed;font-weight:500;font-size:14px}
 .aide-ecran{background:#eef4ff;border:1px solid #c9d8f5;border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:14.5px;color:#1a2b4d}.aide-ecran summary{cursor:pointer;font-weight:700;padding:2px 0}.aide-ecran p{margin:6px 0 2px;line-height:1.45}
 .tuiles-app.petites .tuile-app{min-height:104px;background:linear-gradient(135deg,#1F3A5F,#2E5C8A);opacity:.82}.tuiles-app.petites .tuile-app.actif{opacity:1;outline:3px solid #f5b400;outline-offset:2px}.tuiles-app.petites .rond{width:48px;height:48px;font-size:28px;flex-basis:48px}
+.btn.carte-bancaire{background:#fff;border:2px solid #1a73e8;color:#1a3a8f;font-weight:600}
 .tuiles-esp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.tuiles-esp .btn{margin-top:0}
 .onglets{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:4px}
 .onglets button{white-space:nowrap;padding:8px 12px;border-radius:20px;border:1px solid var(--ligne);background:var(--carte);color:var(--fg);font-size:14px}
@@ -195,7 +196,10 @@ const LIEN_TAP = "https://play.google.com/store/apps/details?id=com.wahabcouture
 const PAYER_TAP = "../payer/?app=tap", PAYER_CARNET = "../payer/?app=carnet", PAYER_PACK = "../payer/?app=pack";
 const MOYENS = "Orange Money, Moov, Wave";
 // boutons « payer » (page de paiement mobile money du site, activée par le Vérificateur) et « actualiser »
-const boutonsPayer = (app) => `<a class="btn principal" href="${app === "tap" ? PAYER_TAP : PAYER_CARNET}">💳 Payer l'abonnement ${app === "tap" ? "TAP" : "Carnet IA"} (${MOYENS})</a>
+const LIEN_CARNET = "https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia";
+const boutonCarte = (app) => /iPhone|iPad|iPod/.test(navigator.userAgent) ? "" : `<a class="btn carte-bancaire" href="${app === "tap" ? LIEN_TAP : LIEN_CARNET}" target="_blank" rel="noopener">💳 Payer par carte bancaire (Visa, Mastercard) — dans l'application ${app === "tap" ? "TAP" : "Carnet IA"}, avec Google Play</a>`;
+const boutonsPayer = (app) => `<a class="btn principal" href="${app === "tap" ? PAYER_TAP : PAYER_CARNET}">📱 Payer l'abonnement ${app === "tap" ? "TAP" : "Carnet IA"} (${MOYENS})</a>
+  ${boutonCarte(app)}
   <button class="btn" data-actu="1">J'ai payé : actualiser</button>`;
 const brancherActualiser = (apres) => document.querySelectorAll("[data-actu]").forEach((b) => b.onclick = async () => { b.disabled = true; b.textContent = "Vérification…"; await API.chargerTout().catch(() => {}); apres(); });
 // les 2 gros boutons de téléchargement (liens APK lus dans Firestore : config/tapVersion et config/carnetVersion, comme la page de paiement)
@@ -383,8 +387,8 @@ function ecranAbonnements() {
   const carLigne = carnetAbonne()
     ? `<div class="bandeau ok">⭐ Abonnement Carnet IA actif jusqu'au <b>${dateFr(cj.fin)}</b> (${cj.jours} jours restants).</div>`
     : `<div class="bandeau essai">${cj && cj.fin ? "Abonnement Carnet IA terminé le " + dateFr(cj.fin) + "." : "Pas d'abonnement Carnet IA."} Clients et mesures restent gratuits.</div>`;
-  ecran(`<div class="carte"><h3>✂ TAP</h3>${tapLigne}<a class="btn principal" href="${PAYER_TAP}">💳 ${tapAbonne() ? "Renouveler" : "Payer"} l'abonnement TAP (${MOYENS})</a></div>
-    <div class="carte"><h3>📒 Carnet IA</h3>${carLigne}<a class="btn principal" href="${PAYER_CARNET}">💳 ${carnetAbonne() ? "Renouveler" : "Payer"} l'abonnement Carnet IA (${MOYENS})</a></div>
+  ecran(`<div class="carte"><h3>✂ TAP</h3>${tapLigne}<a class="btn principal" href="${PAYER_TAP}">📱 ${tapAbonne() ? "Renouveler" : "Payer"} l'abonnement TAP (${MOYENS})</a>${boutonCarte("tap")}</div>
+    <div class="carte"><h3>📒 Carnet IA</h3>${carLigne}<a class="btn principal" href="${PAYER_CARNET}">📱 ${carnetAbonne() ? "Renouveler" : "Payer"} l'abonnement Carnet IA (${MOYENS})</a>${boutonCarte("carnet")}</div>
     <div class="carte"><h3>🎁 Pack TAP + Carnet IA</h3><p class="doux">Les deux abonnements pour 1 mois, 10 % moins cher : Abonnement TAP + Carnet IA <b>4 500 F</b> (au lieu de 5 000 F), ou TAP Premium + Carnet IA <b>9 000 F</b> (au lieu de 10 000 F).</p><a class="btn principal" href="${PAYER_PACK}">🎁 Prendre le pack (${MOYENS})</a></div>
     <button class="btn" data-actu="1">↻ Actualiser après un paiement</button>`);
   brancherActualiser(ecranAbonnements);
@@ -1521,7 +1525,7 @@ function ecranPack() {
       <div><span class="prix">9 000 F</span><s>10 000 F</s> <span class="doux">/ mois</span></div>
       <ul><li>TAP Premium : 60 patrons par mois, vidéos de traçage et 3D</li><li>Carnet IA complet</li></ul>
       <a class="btn principal" href="${PAYER_PACK}&f=premium">Choisir et payer</a></div>
-    <p class="doux" style="text-align:center">Paiement par ${MOYENS}. Les deux abonnements s'activent ensemble, sur votre compte.</p>
+    <p class="doux" style="text-align:center">Paiement par ${MOYENS}. Les deux abonnements s'activent ensemble, sur votre compte.<br>Par carte bancaire, chaque abonnement se paie dans son application (Google Play), sans la réduction du pack.</p>
     <button class="btn" data-actu="1">J'ai payé : actualiser</button>`);
   brancherActualiser(() => { E.pile = []; aller(page(ecranAccueil, "TAP et Carnet de mesure")); });
 }
