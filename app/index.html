@@ -7,9 +7,9 @@
 <meta name="description" content="TAP et Carnet de mesure : vos clients, leurs mesures et vos patrons, sans télécharger l'application.">
 <meta name="theme-color" content="#16237d">
 <style>
-:root{--bg:#f3f6fb;--carte:#fff;--fg:#0d1b3d;--doux:#4a5878;--ligne:#d3dcec;--marine:#16237d;--or:#b57a0a;--orpale:#f6e3b4;
+:root{--champ:#7d8bb0;--fondchamp:#f7f9fd;--bg:#f3f6fb;--carte:#fff;--fg:#0d1b3d;--doux:#4a5878;--ligne:#d3dcec;--marine:#16237d;--or:#b57a0a;--orpale:#f6e3b4;
   --vert:#1b6e3a;--vertpale:#e3f3e8;--rouge:#a32d2d;--rougepale:#fcebeb;--rayon:12px}
-@media (prefers-color-scheme:dark){:root{--bg:#0a1230;--carte:#111d4a;--fg:#eaf0ff;--doux:#9fb0d6;--ligne:#27366b;--marine:#6f86ff;--or:#f2b632;--orpale:#3a2f10;
+@media (prefers-color-scheme:dark){:root{--champ:#9fb0d6;--fondchamp:#0a1230;--bg:#0a1230;--carte:#111d4a;--fg:#eaf0ff;--doux:#9fb0d6;--ligne:#27366b;--marine:#6f86ff;--or:#f2b632;--orpale:#3a2f10;
   --vert:#7fd39b;--vertpale:#123322;--rouge:#f09595;--rougepale:#3a1414}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
@@ -23,7 +23,9 @@ h3{font-size:16px;margin:0 0 6px}
 p{margin:6px 0}
 .doux{color:var(--doux);font-size:14px}
 label{display:block;font-size:14px;color:var(--doux);margin:10px 0 4px}
-input,select{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--ligne);border-radius:8px;background:var(--carte);color:var(--fg)}
+input,select{width:100%;font-size:17px;padding:10px 12px;border:1.5px solid var(--champ);border-radius:8px;background:var(--fondchamp);color:var(--fg)}
+input:focus,select:focus{outline:2px solid var(--marine);outline-offset:1px}
+input::placeholder{color:var(--doux);opacity:.8}
 button{font-size:16px;cursor:pointer}
 .btn{display:block;width:100%;padding:12px;border-radius:10px;border:1px solid var(--ligne);background:var(--carte);color:var(--fg);margin-top:10px;font-weight:600}
 .btn.principal{background:var(--marine);border-color:var(--marine);color:#fff}
@@ -52,7 +54,9 @@ td.v{text-align:right;font-weight:600;white-space:nowrap}
 .charge{text-align:center;color:var(--doux);padding:24px}
 .mesures .ligne{display:flex;align-items:center;gap:8px;margin:6px 0}
 .mesures .ligne span{flex:1;font-size:15px}
-.mesures .ligne input{width:110px;flex:none;text-align:right}
+.mesures .ligne input{width:120px;flex:none;text-align:right}
+.choix.bientot{opacity:.55;cursor:default}
+.choix small{display:block;color:var(--doux);font-size:12px}
 a{color:var(--marine)}
 footer{text-align:center;font-size:13px;color:var(--doux);padding:20px 16px 40px}
 </style>
@@ -291,7 +295,7 @@ function ecranFiche(client) {
   const fiche = client ? (E.fiches[client.id] || null) : null;
   const v = (fiche && fiche.valeurs) || {};
   const genre = (fiche && fiche.genre) || "FEMME", cat = (fiche && fiche.categorie) || "ADULTE";
-  const ligne = (c) => `<div class="ligne"><span>${esc(c.nom)}</span><input inputmode="decimal" data-champ="${esc(c.id)}" value="${v[c.id] != null ? String(v[c.id]).replace(".", ",") : ""}" aria-label="${esc(c.nom)} en cm"></div>`;
+  const ligne = (c) => `<div class="ligne"><span>${esc(c.nom)}</span><input placeholder="cm" inputmode="decimal" data-champ="${esc(c.id)}" value="${v[c.id] != null ? String(v[c.id]).replace(".", ",") : ""}" aria-label="${esc(c.nom)} en cm"></div>`;
   ecran(`<div class="carte">
       <label for="nom">Nom du client</label><input id="nom" value="${esc(client ? client.nom : "")}">
       <label for="tel">Téléphone</label><input id="tel" inputmode="tel" value="${esc(client ? client.telephone : "")}">
@@ -359,6 +363,13 @@ function categorieDuClient(c) {
   return f.categorie === "ENFANT" ? "Fille" : "Femme";
 }
 
+const jupesOk = (cat) => cat === "Femme" || cat === "Fille";
+function vetementsDe(cat) {      // [nom, lot prévu] ; lot vide = disponible sur le site
+  const f = cat === "Femme" || cat === "Fille";
+  return f
+    ? [["Jupe", ""], ["Pantalon", 2], ["Chemise", 2], ["Veste", 3], ["Gilet", 3], ["Robe", 4], ["Haut", 4]]
+    : [["Pantalon", 2], ["Chemise", 2], ["Veste", 3], ["Gilet", 3], ["Tunique", 4], ["Costume", 3]];
+}
 function ecranTap(st) {
   st.categorie = st.categorie || (st.client ? categorieDuClient(st.client) : "Femme");
   st.modele = st.modele || "JupeDroite";
@@ -370,20 +381,25 @@ function ecranTap(st) {
       <button class="btn petit" id="choisirClient">${st.client ? "Changer de client" : "Choisir un client de Carnet"}</button>
     </div>
     <div class="carte"><h3>Catégorie</h3>
-      <div class="grille">${["Femme", "Fille"].map((c) => `<button class="choix ${st.categorie === c ? "actif" : ""}" data-cat="${c}" aria-pressed="${st.categorie === c}">${c}</button>`).join("")}</div>
+      <div class="grille">${["Homme", "Femme", "Garçon", "Fille"].map((c) => `<button class="choix ${st.categorie === c ? "actif" : ""}" data-cat="${c}" aria-pressed="${st.categorie === c}">${c}</button>`).join("")}</div>
     </div>
-    <div class="carte"><h3>Jupe</h3>
+    <div class="carte"><h3>Vêtement</h3>
+      <div class="grille">${vetementsDe(st.categorie).map(([v, lot]) => lot
+        ? `<button class="choix bientot" disabled>${v}<small>bientôt (lot ${lot})</small></button>`
+        : `<button class="choix actif" aria-pressed="true">${v}</button>`).join("")}</div>
+    </div>
+    ${jupesOk(st.categorie) ? `<div class="carte"><h3>Modèle de jupe</h3>
       <div class="grille">${MODELES_JUPE.map(([id, n]) => `<button class="choix ${st.modele === id ? "actif" : ""}" data-mod="${id}" aria-pressed="${st.modele === id}">${n}</button>`).join("")}</div>
-    </div>
-    <div class="carte mesures"><h3>Mesures (cm)</h3>
-      <div class="ligne"><span>Tour de ceinture</span><input inputmode="decimal" id="m_tc" value="${val("tc")}"></div>
-      <div class="ligne"><span>Tour de bassin</span><input inputmode="decimal" id="m_tb" value="${val("tb")}"></div>
-      <div class="ligne"><span>Longueur de la jupe</span><input inputmode="decimal" id="m_lj" value="${val("lj")}"></div>
-      <div class="ligne"><span>Tour de genou (facultatif)</span><input inputmode="decimal" id="m_tg" value="${val("tg")}"></div>
-      <div class="ligne"><span>Longueur genou (facultatif)</span><input inputmode="decimal" id="m_lgJupe" value="${val("lgJupe")}"></div>
+    </div>` : `<div class="bandeau essai">Les patrons ${st.categorie === "Homme" ? "homme" : "garçon"} (pantalon, chemise, veste, gilet…) arrivent aux prochains lots. Pour l'instant, le site trace les jupes (Femme et Fille).</div>`}
+    <div class="carte mesures ${jupesOk(st.categorie) ? "" : "cache"}"><h3>Mesures (cm)</h3>
+      <div class="ligne"><span>Tour de ceinture</span><input placeholder="cm" inputmode="decimal" id="m_tc" value="${val("tc")}"></div>
+      <div class="ligne"><span>Tour de bassin</span><input placeholder="cm" inputmode="decimal" id="m_tb" value="${val("tb")}"></div>
+      <div class="ligne"><span>Longueur de la jupe</span><input placeholder="cm" inputmode="decimal" id="m_lj" value="${val("lj")}"></div>
+      <div class="ligne"><span>Tour de genou (facultatif)</span><input placeholder="cm" inputmode="decimal" id="m_tg" value="${val("tg")}"></div>
+      <div class="ligne"><span>Longueur genou (facultatif)</span><input placeholder="cm" inputmode="decimal" id="m_lgJupe" value="${val("lgJupe")}"></div>
     </div>
     <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
-    <button class="btn principal" id="calc">Voir le patron</button>`);
+    <button class="btn principal ${jupesOk(st.categorie) ? "" : "cache"}" id="calc">Voir le patron</button>`);
   const lireMesures = () => { ["tc", "tb", "lj", "tg", "lgJupe"].forEach((k) => st.m[k] = $("#m_" + k).value.trim()); };
   document.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => { lireMesures(); st.categorie = b.dataset.cat; ecranTap(st); });
   document.querySelectorAll("[data-mod]").forEach((b) => b.onclick = () => { lireMesures(); st.modele = b.dataset.mod; ecranTap(st); });
