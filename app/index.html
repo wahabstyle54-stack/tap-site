@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TAP et Carnet de mesure</title>
+<meta name="description" content="TAP et Carnet de mesure : vos clients, leurs mesures et vos patrons, sans télécharger l'application.">
+<meta name="theme-color" content="#16237d">
+<style>
+:root{--bg:#f3f6fb;--carte:#fff;--fg:#0d1b3d;--doux:#4a5878;--ligne:#d3dcec;--marine:#16237d;--or:#b57a0a;--orpale:#f6e3b4;
+  --vert:#1b6e3a;--vertpale:#e3f3e8;--rouge:#a32d2d;--rougepale:#fcebeb;--rayon:12px}
+@media (prefers-color-scheme:dark){:root{--bg:#0a1230;--carte:#111d4a;--fg:#eaf0ff;--doux:#9fb0d6;--ligne:#27366b;--marine:#6f86ff;--or:#f2b632;--orpale:#3a2f10;
+  --vert:#7fd39b;--vertpale:#123322;--rouge:#f09595;--rougepale:#3a1414}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+header{background:var(--marine);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header h1{font-size:17px;margin:0;flex:1;font-weight:600}
+header button{background:transparent;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:8px;padding:6px 10px;font-size:14px}
+main{max-width:760px;margin:0 auto;padding:16px}
+.carte{background:var(--carte);border:1px solid var(--ligne);border-radius:var(--rayon);padding:14px 16px;margin-bottom:12px}
+h2{font-size:19px;margin:4px 0 12px}
+h3{font-size:16px;margin:0 0 6px}
+p{margin:6px 0}
+.doux{color:var(--doux);font-size:14px}
+label{display:block;font-size:14px;color:var(--doux);margin:10px 0 4px}
+input,select{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--ligne);border-radius:8px;background:var(--carte);color:var(--fg)}
+button{font-size:16px;cursor:pointer}
+.btn{display:block;width:100%;padding:12px;border-radius:10px;border:1px solid var(--ligne);background:var(--carte);color:var(--fg);margin-top:10px;font-weight:600}
+.btn.principal{background:var(--marine);border-color:var(--marine);color:#fff}
+.btn.petit{display:inline-block;width:auto;padding:8px 12px;font-size:14px;margin:4px 4px 0 0}
+.rangee{display:flex;gap:8px;align-items:center}
+.rangee>*{flex:1}
+.bandeau{border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.bandeau.ok{background:var(--vertpale);color:var(--vert)}
+.bandeau.essai{background:var(--orpale);color:var(--or)}
+.bandeau.erreur{background:var(--rougepale);color:var(--rouge)}
+.liste .client{display:flex;justify-content:space-between;align-items:center;padding:12px 4px;border-bottom:1px solid var(--ligne);cursor:pointer}
+.liste .client:last-child{border-bottom:0}
+.num{color:var(--doux);font-size:13px;margin-right:6px}
+.grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.choix{padding:12px;border:1px solid var(--ligne);border-radius:10px;background:var(--carte);color:var(--fg);text-align:left}
+.choix.actif{border:2px solid var(--marine)}
+.onglets{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:4px}
+.onglets button{white-space:nowrap;padding:8px 12px;border-radius:20px;border:1px solid var(--ligne);background:var(--carte);color:var(--fg);font-size:14px}
+.onglets button.actif{background:var(--marine);color:#fff;border-color:var(--marine)}
+.dessin{width:100%;background:#fff;border:1px solid var(--ligne);border-radius:10px;touch-action:pinch-zoom}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:7px 4px;border-bottom:1px solid var(--ligne)}
+td.v{text-align:right;font-weight:600;white-space:nowrap}
+.voile{text-align:center;padding:22px 12px}
+.cache{display:none!important}
+.charge{text-align:center;color:var(--doux);padding:24px}
+.mesures .ligne{display:flex;align-items:center;gap:8px;margin:6px 0}
+.mesures .ligne span{flex:1;font-size:15px}
+.mesures .ligne input{width:110px;flex:none;text-align:right}
+a{color:var(--marine)}
+footer{text-align:center;font-size:13px;color:var(--doux);padding:20px 16px 40px}
+</style>
+</head>
+<body>
+<header><h1 id="titre">TAP et Carnet de mesure</h1><button id="btnRetour" class="cache" aria-label="Retour">← Retour</button></header>
+<main id="ecran"><div class="charge">Chargement…</div></main>
+<footer>
+  Plus de fonctions dans les applications :
+  <a href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap">TAP</a> ·
+  <a href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">Carnet IA</a><br>
+  <a href="../carnet-ia/confidentialite.html">Confidentialité</a>
+</footer>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+"use strict";
+// =====================================================================
+// TAP et Carnet de mesure — site web (lot 1 : connexion, clients et mesures, jupes)
+// Les données sont celles de Carnet IA (même compte, même base) :
+//   utilisateurs/{uid}/clients/{id} et utilisateurs/{uid}/fiches/{id} : { j: texte JSON, m: date, s: supprimé }
+// Les patrons sont calculés par le serveur (les formules ne sont jamais envoyées au navigateur).
+// =====================================================================
+const URL_CALCUL = "https://tap-calcul.wahabcouture.workers.dev";
+const firebaseConfig = {
+  apiKey: "AIzaSyBGejuMzJy5FYBUzU6P_c4QDaf_IaE8xhQ",
+  authDomain: "carnet-ia.firebaseapp.com",
+  projectId: "carnet-ia",
+  storageBucket: "carnet-ia.firebasestorage.app",
+  messagingSenderId: "347125848414",
+  appId: "1:347125848414:web:74a5dca885f75b2c6a57cf"
+};
+const DOMAINE_TECHNIQUE = "tel.carnet-ia.firebaseapp.com";
+const LIEN_TAP = "https://play.google.com/store/apps/details?id=com.wahabcouture.tap";
+
+const CHAMPS_DEFAUT = [
+  ["c_tour_cou", "Tour de cou", "HAUT"], ["c_epaule", "Largeur d'épaules", "HAUT"], ["c_dos", "Largeur dos", "HAUT"],
+  ["c_poitrine", "Tour de poitrine", "HAUT"], ["c_manche", "Longueur manche", "HAUT"], ["c_tour_bras", "Tour de bras", "HAUT"],
+  ["c_poignet", "Poignet", "HAUT"], ["c_longueur_haut", "Longueur haut", "HAUT"], ["c_longueur_robe", "Longueur robe", "HAUT"],
+  ["c_tour_taille_nat", "Tour de taille", "BAS"], ["c_tour_taille", "Tour de ceinture", "BAS"], ["c_bassin", "Tour de bassin", "BAS"],
+  ["c_tour_cuisse", "Tour de cuisse", "BAS"], ["c_pantalon", "Longueur pantalon", "BAS"], ["c_entrejambe", "Entrejambe", "BAS"],
+  ["c_longueur_jupe", "Longueur jupe", "BAS"]
+].map(([id, nom, groupe]) => ({ id, nom, groupe }));
+
+const MODELES_JUPE = [
+  ["JupeDroite", "Jupe droite"], ["JupeMini", "Jupe mini"], ["JupeClassique", "Jupe classique"],
+  ["JupeEvasee", "Jupe évasée"], ["JupeTrainante", "Jupe traînante"], ["Jupe8Pieces", "Jupe 8 pièces"], ["Jupe6Pieces", "Jupe 6 pièces"]
+];
+
+// ---------------- état ----------------
+const E = { uid: null, compte: "", atelier: null, clients: [], fiches: {}, champs: CHAMPS_DEFAUT, carnet: null, tap: null, charge: false, pile: [] };
+
+// ---------------- outils ----------------
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const cm = (v) => { const r = Math.round(v * 100) / 100; return String(r).replace(".", ",") + " cm"; };
+const nombre = (s) => { const n = parseFloat(String(s ?? "").replace(",", ".")); return isFinite(n) && n > 0 ? n : 0; };
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); }));
+function telephone(saisie) {   // comme Carnet IA : chiffres seulement, indicatif 223 pour un numéro malien à 8 chiffres
+  let c = String(saisie).replace(/\D/g, "");
+  if (c.startsWith("00")) c = c.slice(2);
+  if (c.length === 8) c = "223" + c;
+  return c;
+}
+const dateFr = (ms) => new Date(ms).toLocaleDateString("fr-FR");
+
+// ---------------- Firebase ----------------
+let auth = null, db = null;
+const API = {
+  init() {
+    firebase.initializeApp(firebaseConfig);
+    auth = firebase.auth(); db = firebase.firestore();
+    auth.onAuthStateChanged((u) => quandCompte(u));
+  },
+  async connecterTel(saisie, mdp) {
+    const s = saisie.trim();
+    let email;
+    if (s.includes("@")) email = s.toLowerCase();
+    else {
+      const num = telephone(s);
+      if (num.length < 9 || num.length > 15) throw new Error("Numéro de téléphone incorrect.");
+      email = num + "@" + DOMAINE_TECHNIQUE;
+      try { const f = await db.collection("identifiants").doc(num).get(); if (f.exists && f.data().email) email = f.data().email; } catch (e) { /* adresse technique */ }
+    }
+    await auth.signInWithEmailAndPassword(email, mdp);
+  },
+  async connecterGoogle() { await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); },
+  async deconnecter() { await auth.signOut(); },
+  racine() { return db.collection("utilisateurs").doc(E.uid); },
+  async chargerTout() {
+    const r = API.racine();
+    const [cl, fi, ch, at, ab, tab] = await Promise.all([
+      r.collection("clients").get(), r.collection("fiches").get(),
+      r.collection("reglages").doc("champs").get().catch(() => null), r.collection("reglages").doc("atelier").get().catch(() => null),
+      db.collection("abonnements").doc(E.uid).get().catch(() => null), db.collection("tapAbonnements").doc(E.uid).get().catch(() => null)
+    ]);
+    const lire = (d) => { if (d.get("s") === true) return null; const j = d.get("j"); if (!j) return null; try { return JSON.parse(j); } catch (e) { return null; } };
+    E.clients = cl.docs.map(lire).filter((c) => c && c.nom).sort((a, b) => a.nom.toLowerCase().localeCompare(b.nom.toLowerCase()));
+    E.fiches = {}; fi.docs.forEach((d) => { const f = lire(d); if (f) E.fiches[f.id || d.id] = f; });
+    if (ch && ch.exists) { try { const t = JSON.parse(ch.get("j")); if (Array.isArray(t) && t.length) E.champs = t.map((c) => ({ id: c.id, nom: c.nom, groupe: c.groupe || "HAUT" })); } catch (e) {} }
+    if (at && at.exists) { try { E.atelier = JSON.parse(at.get("j")); } catch (e) {} }
+    E.carnet = ab && ab.exists ? ab.data() : null;
+    E.tap = tab && tab.exists ? tab.data() : null;
+  },
+  async ecrire(liste, id, objet) {      // comme la sauvegarde de Carnet IA : texte JSON + date, puis le jeton change
+    const r = API.racine(), b = db.batch(), now = firebase.firestore.FieldValue.serverTimestamp();
+    b.set(r.collection(liste).doc(id), { j: JSON.stringify(objet), m: now });
+    b.set(r.collection("etat").doc("sauvegarde"), { jeton: uuid(), m: now });
+    await b.commit();
+  },
+  async jeton() { return auth.currentUser ? auth.currentUser.getIdToken() : ""; },
+  async calculer(demande) {
+    const r = await fetch(URL_CALCUL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...demande, idToken: await API.jeton() }) });
+    return r.json();
+  }
+};
+
+// ---------------- abonnements ----------------
+const finMs = (v) => v ? (v.toMillis ? v.toMillis() : (v.seconds ? v.seconds * 1000 : Number(v))) : 0;
+function tapAbonne() { const t = E.tap; return !!t && t.formule && t.formule !== "essai" && finMs(t.fin) > Date.now(); }
+function carnetJours() { const c = E.carnet; if (!c) return null; const f = finMs(c.fin); return f > Date.now() ? { jours: Math.ceil((f - Date.now()) / 86400000), fin: f } : { jours: 0, fin: f }; }
+
+// ---------------- navigation ----------------
+function aller(fn, titre) {
+  E.pile.push(fn); $("#titre").textContent = titre || "TAP et Carnet de mesure";
+  $("#btnRetour").classList.toggle("cache", E.pile.length <= 1);
+  window.scrollTo(0, 0); fn();
+}
+function retour() {
+  if (E.pile.length <= 1) return;
+  E.pile.pop(); const fn = E.pile.pop(); aller(fn, fn.titre);
+}
+$("#btnRetour").onclick = retour;
+const page = (fn, titre) => { fn.titre = titre; return fn; };
+const ecran = (html) => { $("#ecran").innerHTML = html; };
+
+// ---------------- connexion ----------------
+async function quandCompte(u) {
+  if (!u) { E.uid = null; E.pile = []; aller(page(ecranConnexion, "TAP et Carnet de mesure")); return; }
+  E.uid = u.uid;
+  E.compte = (u.email || "").endsWith("@" + DOMAINE_TECHNIQUE) ? "+" + u.email.split("@")[0] : (u.email || "");
+  ecran('<div class="charge">Lecture de vos clients…</div>');
+  try { await API.chargerTout(); }
+  catch (e) { ecran('<div class="bandeau erreur">Vos données n\'ont pas pu être lues. Vérifiez Internet puis rechargez la page.</div><button class="btn" onclick="location.reload()">Recharger</button>'); return; }
+  E.pile = []; aller(page(ecranAccueil, "TAP et Carnet de mesure"));
+}
+
+function ecranConnexion() {
+  ecran(`<div class="carte">
+    <h2>Se connecter</h2>
+    <p class="doux">Utilisez le même compte que dans l'application Carnet IA ou TAP.</p>
+    <label for="tel">Numéro de téléphone (ou e-mail)</label>
+    <input id="tel" inputmode="tel" autocomplete="username" placeholder="70 00 00 00">
+    <label for="mdp">Mot de passe</label>
+    <input id="mdp" type="password" autocomplete="current-password">
+    <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
+    <button class="btn principal" id="go">Se connecter</button>
+    <button class="btn" id="google">Continuer avec Google</button>
+    <p class="doux" style="margin-top:14px">Pas encore de compte ? Créez-le gratuitement dans l'application
+      <a href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">Carnet IA</a>.</p>
+  </div>`);
+  const err = (m) => { const e = $("#err"); e.textContent = m; e.classList.toggle("cache", !m); };
+  $("#go").onclick = async () => {
+    err("");
+    const t = $("#tel").value, m = $("#mdp").value;
+    if (!t.trim()) return err("Indiquez votre numéro de téléphone.");
+    if (!m) return err("Indiquez votre mot de passe.");
+    $("#go").disabled = true; $("#go").textContent = "Connexion…";
+    try { await API.connecterTel(t, m); }
+    catch (e) {
+      const c = e.code || "";
+      err(c.includes("wrong-password") || c.includes("invalid-credential") || c.includes("user-not-found") || c.includes("invalid-login")
+        ? "Numéro ou mot de passe incorrect." : c.includes("too-many") ? "Trop d'essais. Attendez quelques minutes."
+        : c.includes("network") ? "Pas de connexion Internet." : (e.message || "La connexion a échoué."));
+      $("#go").disabled = false; $("#go").textContent = "Se connecter";
+    }
+  };
+  $("#mdp").onkeydown = (ev) => { if (ev.key === "Enter") $("#go").click(); };
+  $("#google").onclick = async () => {
+    err("");
+    try { await API.connecterGoogle(); }
+    catch (e) { err((e.code || "").includes("unauthorized-domain") ? "La connexion Google n'est pas encore activée pour ce site. Utilisez votre numéro." : (e.code || "").includes("popup-closed") ? "" : "La connexion Google a échoué."); }
+  };
+}
+
+// ---------------- accueil ----------------
+function ecranAccueil() {
+  const nomAt = (E.atelier && E.atelier.nomAtelier) || "Mon atelier";
+  const cj = carnetJours();
+  const bandeau = tapAbonne()
+    ? `<div class="bandeau ok">⭐ Abonnement TAP actif jusqu'au ${dateFr(finMs(E.tap.fin))} : tous les patrons sont ouverts.</div>`
+    : `<div class="bandeau essai">Essai gratuit : le devant de chaque patron est offert. Le reste est réservé aux abonnés TAP.</div>`;
+  ecran(`<p style="margin:0 0 10px"><b>${esc(nomAt)}</b><br><span class="doux">${esc(E.compte)}</span></p>
+    ${bandeau}
+    ${cj && cj.jours > 0 ? `<div class="bandeau ok">⭐ Abonnement Carnet IA actif : ${cj.jours} jours restants.</div>` : ""}
+    <div class="carte">
+      <h3>📒 Carnet</h3><p class="doux">Clients et mesures (gratuit) — les mêmes que dans l'application.</p>
+      <div class="rangee"><button class="btn" id="mesClients">Mes clients (${E.clients.length})</button><button class="btn" id="nouveau">+ Nouveau client</button></div>
+    </div>
+    <div class="carte">
+      <h3>✂ TAP</h3><p class="doux">Patrons avec les valeurs, calculés avec les mesures de vos clients.</p>
+      <p class="doux">Disponible : toutes les jupes. Bientôt : pantalons, chemises, vestes, robes…</p>
+      <button class="btn principal" id="tracer">Tracer un patron</button>
+    </div>
+    <button class="btn" id="sortir">Se déconnecter</button>`);
+  $("#mesClients").onclick = () => aller(page(ecranClients, "Mes clients"), "Mes clients");
+  $("#nouveau").onclick = () => aller(page(() => ecranFiche(null), "Nouveau client"), "Nouveau client");
+  $("#tracer").onclick = () => aller(page(() => ecranTap({}), "Tracer un patron"), "Tracer un patron");
+  $("#sortir").onclick = () => API.deconnecter();
+}
+
+// ---------------- clients ----------------
+function ecranClients() {
+  ecran(`<input id="cherche" placeholder="Chercher un client (nom ou numéro)" aria-label="Chercher un client">
+    <div class="carte liste" id="liste" style="margin-top:10px"></div>
+    <button class="btn principal" id="nouveau">+ Nouveau client</button>`);
+  const dessiner = () => {
+    const q = $("#cherche").value.trim().toLowerCase();
+    const l = E.clients.filter((c) => !q || c.nom.toLowerCase().includes(q) || String(c.telephone || "").includes(q) || String(c.numero || "").includes(q));
+    $("#liste").innerHTML = l.length ? l.map((c) => `<div class="client" data-id="${esc(c.id)}" role="button" tabindex="0">
+      <span><span class="num">${c.numero ? String(c.numero).padStart(3, "0") : ""}</span>${esc(c.nom)}</span>
+      <span class="doux">${E.fiches[c.id] ? Object.keys(E.fiches[c.id].valeurs || {}).length + " mesures" : "pas de mesures"}</span></div>`).join("")
+      : '<p class="doux">Aucun client.</p>';
+    $("#liste").querySelectorAll(".client").forEach((el) => {
+      const ouvrir = () => { const c = E.clients.find((x) => x.id === el.dataset.id); aller(page(() => ecranFiche(c), c.nom), c.nom); };
+      el.onclick = ouvrir; el.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") ouvrir(); };
+    });
+  };
+  $("#cherche").oninput = dessiner; dessiner();
+  $("#nouveau").onclick = () => aller(page(() => ecranFiche(null), "Nouveau client"), "Nouveau client");
+}
+
+function ecranFiche(client) {
+  const fiche = client ? (E.fiches[client.id] || null) : null;
+  const v = (fiche && fiche.valeurs) || {};
+  const genre = (fiche && fiche.genre) || "FEMME", cat = (fiche && fiche.categorie) || "ADULTE";
+  const ligne = (c) => `<div class="ligne"><span>${esc(c.nom)}</span><input inputmode="decimal" data-champ="${esc(c.id)}" value="${v[c.id] != null ? String(v[c.id]).replace(".", ",") : ""}" aria-label="${esc(c.nom)} en cm"></div>`;
+  ecran(`<div class="carte">
+      <label for="nom">Nom du client</label><input id="nom" value="${esc(client ? client.nom : "")}">
+      <label for="tel">Téléphone</label><input id="tel" inputmode="tel" value="${esc(client ? client.telephone : "")}">
+      <label for="adr">Adresse (facultatif)</label><input id="adr" value="${esc(client ? client.adresse : "")}">
+      <div class="rangee"><div><label for="genre">Genre</label><select id="genre"><option value="FEMME">Femme</option><option value="HOMME">Homme</option></select></div>
+      <div><label for="cat">Âge</label><select id="cat"><option value="ADULTE">Adulte</option><option value="ENFANT">Enfant</option></select></div></div>
+    </div>
+    <div class="carte mesures"><h3>Mesures (cm)</h3>
+      <p class="doux">Haut</p>${E.champs.filter((c) => c.groupe !== "BAS").map(ligne).join("")}
+      <p class="doux" style="margin-top:12px">Bas</p>${E.champs.filter((c) => c.groupe === "BAS").map(ligne).join("")}
+    </div>
+    <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
+    <button class="btn principal" id="enreg">Enregistrer</button>
+    ${client ? '<button class="btn" id="tracer">✂ Tracer un patron pour ce client</button>' : ""}`);
+  $("#genre").value = genre; $("#cat").value = cat;
+  const err = (m) => { const e = $("#err"); e.textContent = m; e.classList.toggle("cache", !m); };
+  $("#enreg").onclick = async () => {
+    err("");
+    const nom = $("#nom").value.trim();
+    if (!nom) return err("Indiquez le nom du client.");
+    const valeurs = {};
+    let mauvais = "";
+    document.querySelectorAll("[data-champ]").forEach((i) => {
+      const t = i.value.trim(); if (!t) return;
+      const n = nombre(t); if (!n || n > 300) mauvais = mauvais || i.getAttribute("aria-label"); else valeurs[i.dataset.champ] = n;
+    });
+    if (mauvais) return err("Mesure incorrecte : " + mauvais.replace(" en cm", "") + ".");
+    $("#enreg").disabled = true; $("#enreg").textContent = "Enregistrement…";
+    try {
+      let c = client;
+      if (!c) {
+        const plusGrand = Math.max(0, (E.atelier && E.atelier.dernierNumeroClient) || 0, ...E.clients.map((x) => x.numero || 0));
+        c = { id: uuid(), nom, telephone: $("#tel").value.trim(), adresse: $("#adr").value.trim(), creeLe: Date.now(), numero: plusGrand + 1 };
+      } else {
+        c = { ...client, nom, telephone: $("#tel").value.trim(), adresse: $("#adr").value.trim() };
+      }
+      await API.ecrire("clients", c.id, c);
+      const ancienne = E.fiches[c.id];
+      const modifiees = Object.keys(valeurs).filter((k) => !ancienne || (ancienne.valeurs || {})[k] !== valeurs[k]);
+      const f = ancienne ? { ...ancienne } : { id: c.id, taille: "", valeursIA: [], ventre: "NORMAL", hanches: "NORMAL", aisance: "PRES_DU_CORPS", tailleCorps: "" };
+      f.genre = $("#genre").value; f.categorie = $("#cat").value; f.valeurs = valeurs; f.modifieLe = Date.now();
+      f.valeursIA = (f.valeursIA || []).filter((k) => !modifiees.includes(k) && valeurs[k] != null);
+      await API.ecrire("fiches", c.id, f);
+      const i = E.clients.findIndex((x) => x.id === c.id);
+      if (i >= 0) E.clients[i] = c; else E.clients.push(c);
+      E.clients.sort((a, b) => a.nom.toLowerCase().localeCompare(b.nom.toLowerCase()));
+      E.fiches[c.id] = f;
+      $("#enreg").textContent = "✔ Enregistré";
+      setTimeout(() => { E.pile.pop(); aller(page(() => ecranFiche(c), c.nom), c.nom); }, 700);
+    } catch (e) {
+      err("L'enregistrement a échoué. Vérifiez Internet et réessayez.");
+      $("#enreg").disabled = false; $("#enreg").textContent = "Enregistrer";
+    }
+  };
+  if (client) $("#tracer").onclick = () => aller(page(() => ecranTap({ client }), "Tracer un patron"), "Tracer un patron");
+}
+
+// ---------------- TAP : choix, mesures, patron ----------------
+function mesuresDuClient(c) {
+  const v = ((E.fiches[c.id] || {}).valeurs) || {};
+  return { tc: v.c_tour_taille || "", tb: v.c_bassin || "", lj: v.c_longueur_jupe || "" };
+}
+function categorieDuClient(c) {
+  const f = E.fiches[c.id]; if (!f) return "Femme";
+  return f.categorie === "ENFANT" ? "Fille" : "Femme";
+}
+
+function ecranTap(st) {
+  st.categorie = st.categorie || (st.client ? categorieDuClient(st.client) : "Femme");
+  st.modele = st.modele || "JupeDroite";
+  st.m = st.m || (st.client ? mesuresDuClient(st.client) : { tc: "", tb: "", lj: "" });
+  const val = (k) => st.m[k] != null && st.m[k] !== "" ? String(st.m[k]).replace(".", ",") : "";
+  ecran(`<div class="carte">
+      <h3>Client</h3>
+      <p>${st.client ? "<b>" + esc(st.client.nom) + "</b>" : '<span class="doux">Aucun client choisi : tapez les mesures.</span>'}</p>
+      <button class="btn petit" id="choisirClient">${st.client ? "Changer de client" : "Choisir un client de Carnet"}</button>
+    </div>
+    <div class="carte"><h3>Catégorie</h3>
+      <div class="grille">${["Femme", "Fille"].map((c) => `<button class="choix ${st.categorie === c ? "actif" : ""}" data-cat="${c}" aria-pressed="${st.categorie === c}">${c}</button>`).join("")}</div>
+    </div>
+    <div class="carte"><h3>Jupe</h3>
+      <div class="grille">${MODELES_JUPE.map(([id, n]) => `<button class="choix ${st.modele === id ? "actif" : ""}" data-mod="${id}" aria-pressed="${st.modele === id}">${n}</button>`).join("")}</div>
+    </div>
+    <div class="carte mesures"><h3>Mesures (cm)</h3>
+      <div class="ligne"><span>Tour de ceinture</span><input inputmode="decimal" id="m_tc" value="${val("tc")}"></div>
+      <div class="ligne"><span>Tour de bassin</span><input inputmode="decimal" id="m_tb" value="${val("tb")}"></div>
+      <div class="ligne"><span>Longueur de la jupe</span><input inputmode="decimal" id="m_lj" value="${val("lj")}"></div>
+      <div class="ligne"><span>Tour de genou (facultatif)</span><input inputmode="decimal" id="m_tg" value="${val("tg")}"></div>
+      <div class="ligne"><span>Longueur genou (facultatif)</span><input inputmode="decimal" id="m_lgJupe" value="${val("lgJupe")}"></div>
+    </div>
+    <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
+    <button class="btn principal" id="calc">Voir le patron</button>`);
+  const lireMesures = () => { ["tc", "tb", "lj", "tg", "lgJupe"].forEach((k) => st.m[k] = $("#m_" + k).value.trim()); };
+  document.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => { lireMesures(); st.categorie = b.dataset.cat; ecranTap(st); });
+  document.querySelectorAll("[data-mod]").forEach((b) => b.onclick = () => { lireMesures(); st.modele = b.dataset.mod; ecranTap(st); });
+  $("#choisirClient").onclick = () => { lireMesures(); aller(page(() => ecranChoixClient(st), "Choisir un client"), "Choisir un client"); };
+  $("#calc").onclick = () => {
+    lireMesures();
+    const err = (m) => { const e = $("#err"); e.textContent = m; e.classList.toggle("cache", !m); };
+    const manque = [["tc", "le tour de ceinture"], ["tb", "le tour de bassin"], ["lj", "la longueur de la jupe"]].filter(([k]) => !nombre(st.m[k])).map(([, n]) => n);
+    if (manque.length) return err("Indiquez " + manque.join(", ") + ".");
+    err("");
+    const nomMod = (MODELES_JUPE.find(([id]) => id === st.modele) || [, ""])[1];
+    aller(page(() => ecranPatron(st), nomMod), nomMod);
+  };
+}
+
+function ecranChoixClient(st) {
+  ecran(`<input id="cherche" placeholder="Chercher un client" aria-label="Chercher un client"><div class="carte liste" id="liste" style="margin-top:10px"></div>`);
+  const dessiner = () => {
+    const q = $("#cherche").value.trim().toLowerCase();
+    const l = E.clients.filter((c) => !q || c.nom.toLowerCase().includes(q));
+    $("#liste").innerHTML = l.length ? l.map((c) => { const m = mesuresDuClient(c); const ok = m.tc && m.tb && m.lj;
+      return `<div class="client" data-id="${esc(c.id)}" role="button" tabindex="0"><span>${esc(c.nom)}</span><span class="doux">${ok ? "mesures de jupe ✔" : "mesures à compléter"}</span></div>`; }).join("") : '<p class="doux">Aucun client.</p>';
+    $("#liste").querySelectorAll(".client").forEach((el) => {
+      const ch = () => { const c = E.clients.find((x) => x.id === el.dataset.id); st.client = c; st.m = mesuresDuClient(c); st.categorie = categorieDuClient(c); retour(); };
+      el.onclick = ch; el.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") ch(); };
+    });
+  };
+  $("#cherche").oninput = dessiner; dessiner();
+}
+
+async function ecranPatron(st) {
+  ecran('<div class="charge">Calcul du patron…</div>');
+  const mes = {}; ["tc", "tb", "lj", "tg", "lgJupe"].forEach((k) => mes[k] = nombre(st.m[k]));
+  mes.traine = st.traine == null ? 15 : st.traine;
+  let r;
+  try { r = await API.calculer({ modele: st.modele, categorie: st.categorie, mesures: mes }); }
+  catch (e) { r = { erreur: "Le serveur de calcul ne répond pas. Vérifiez Internet et réessayez." }; }
+  if (!r || r.erreur) { ecran(`<div class="bandeau erreur">${esc((r && r.erreur) || "Erreur")}</div><button class="btn" id="re">Réessayer</button>`); $("#re").onclick = () => ecranPatron(st); return; }
+  st.resultat = r; st.onglet = Math.min(st.onglet || 0, r.pages.length - 1);
+  afficherPatron(st);
+}
+
+function afficherPatron(st) {
+  const r = st.resultat, p = r.pages[st.onglet], ouvert = p.gratuit || tapAbonne();
+  ecran(`${st.client ? `<p class="doux" style="margin:0 0 8px">Client : <b>${esc(st.client.nom)}</b> · ${esc(st.categorie)}</p>` : `<p class="doux" style="margin:0 0 8px">${esc(st.categorie)}</p>`}
+    <div class="onglets" role="tablist">${r.pages.map((x, i) => `<button role="tab" aria-selected="${i === st.onglet}" class="${i === st.onglet ? "actif" : ""}" data-i="${i}">${esc(x.titre)}${x.gratuit || tapAbonne() ? "" : " 🔒"}</button>`).join("")}</div>
+    <div id="corps"></div>`);
+  document.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => { st.onglet = +b.dataset.i; afficherPatron(st); });
+  const corps = $("#corps");
+  if (!ouvert) {
+    corps.innerHTML = `<div class="carte voile"><h3>🔒 Réservé aux abonnés TAP</h3>
+      <p class="doux">Le devant est offert pendant l'essai. Pour voir cette partie, abonnez-vous dans l'application TAP, avec le même compte : le site s'ouvrira aussitôt.</p>
+      <a class="btn principal" style="text-decoration:none" href="${LIEN_TAP}">Ouvrir TAP sur le Play Store</a>
+      <button class="btn" id="dejaAbonne">Je suis déjà abonné : actualiser</button></div>`;
+    $("#dejaAbonne").onclick = async () => { await API.chargerTout().catch(() => {}); afficherPatron(st); };
+    return;
+  }
+  let html = "";
+  if (p.traine) {
+    html += `<div class="carte rangee" style="align-items:center"><span>Traîne (K sous L4)</span>
+      <button class="btn petit" id="moins" aria-label="Moins">−</button><b style="flex:none">${st.traine == null ? 15 : st.traine} cm</b><button class="btn petit" id="plus" aria-label="Plus">+</button></div>`;
+  }
+  p.pieces.forEach((pc, k) => { html += `<div class="carte"><h3>${esc(pc.titre)}</h3><p class="doux">${esc(pc.coupe)}</p>${svgPiece(pc)}</div>`; });
+  html += `<div class="carte"><h3>Les valeurs</h3><table>${p.valeurs.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="v">${cm(v)}</td></tr>`).join("")}</table>
+    <p class="doux" style="margin-top:10px">Ajoutez la valeur de couture autour des pièces. La ceinture est une pièce à part.</p></div>
+    <button class="btn" onclick="window.print()">🖨 Imprimer</button>`;
+  corps.innerHTML = html;
+  if (p.traine) {
+    const changer = (d) => { st.traine = Math.max(0, Math.min(60, (st.traine == null ? 15 : st.traine) + d)); ecranPatron(st); };
+    $("#moins").onclick = () => changer(-1); $("#plus").onclick = () => changer(1);
+  }
+}
+
+// ---------------- dessin d'une pièce (SVG) ----------------
+function svgPiece(pc) {
+  const tous = [...pc.contour, ...Object.values(pc.points)];
+  let x0 = Math.min(...tous.map((p) => p[0]), 0), x1 = Math.max(...tous.map((p) => p[0]), 0);
+  let y0 = Math.min(...tous.map((p) => p[1]), 0), y1 = Math.max(...tous.map((p) => p[1]));
+  const marge = 9; x0 -= marge + 4; x1 += marge; y0 -= 6; y1 += 6;
+  const W = 600, k = W / (x1 - x0), H = Math.round((y1 - y0) * k);
+  const X = (x) => ((x - x0) * k).toFixed(1), Y = (y) => ((y - y0) * k).toFixed(1);
+  const poly = (l) => l.map((p) => X(p[0]) + "," + Y(p[1])).join(" ");
+  let s = `<svg class="dessin" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(pc.titre)}" xmlns="http://www.w3.org/2000/svg">`;
+  pc.lignes.forEach(([n, y]) => {
+    s += `<line x1="${X(x0)}" y1="${Y(y)}" x2="${X(x1)}" y2="${Y(y)}" stroke="#9aa5bd" stroke-width="1" stroke-dasharray="5 4"/>`;
+    s += `<text x="${X(x0) * 1 + 3}" y="${Y(y) - 4}" font-size="18" fill="#5b6686">${esc(n)}</text>`;
+  });
+  s += `<line x1="${X(0)}" y1="${Y(y0)}" x2="${X(0)}" y2="${Y(y1)}" stroke="#1e5bd6" stroke-width="1.4" stroke-dasharray="8 5"/>`;
+  s += `<text x="${X(0) * 1 + 4}" y="18" font-size="17" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
+  s += `<polygon points="${poly(pc.contour)}" fill="#cfe2ff" fill-opacity=".45" stroke="#16237d" stroke-width="2.2" stroke-linejoin="round"/>`;
+  if (pc.pince) s += `<polyline points="${poly(pc.pince)}" fill="none" stroke="#16237d" stroke-width="1.5"/>`;
+  if (pc.fente) s += `<polyline points="${poly(pc.fente)}" fill="none" stroke="#b71c1c" stroke-width="2.4" stroke-dasharray="7 5"/>`;
+  Object.entries(pc.points).forEach(([n, p]) => {
+    s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="#b57a0a"/>`;
+    const droite = p[0] >= -0.01;
+    s += `<text x="${X(p[0]) * 1 + (droite ? 8 : -8)}" y="${Y(p[1]) * 1 - 7}" font-size="21" font-weight="700" fill="#0d1b3d" text-anchor="${droite ? "start" : "end"}">${esc(n)}</text>`;
+  });
+  return s + "</svg>";
+}
+
+// ---------------- démarrage ----------------
+try { API.init(); }
+catch (e) { ecran('<div class="bandeau erreur">Le site n\'a pas pu démarrer. Rechargez la page.</div>'); }
+</script>
+</body>
+</html>
