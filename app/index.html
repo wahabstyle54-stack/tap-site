@@ -1924,15 +1924,19 @@ function ecranStatistiques() {
 }
 
 // ================= CARNET : VIDÉOS DES FORMULES =================
+const GROUPES_FORMULES = [["pantalon", "👖", "Pantalon", "Homme, femme, garçon, fille : devant + dos", 2000], ["chemise", "👔", "Chemise", "Homme, femme, garçon, fille : devant + dos + manche", 2000],
+  ["tunique", "🥻", "Tunique", "Homme et garçon : devant + dos + manche", 2000], ["gilet", "🦺", "Gilet", "Homme, femme, garçon, fille : devant + dos", 2000],
+  ["veste", "🧥", "Veste", "Homme (5 modèles), femme, garçon, fille : devant + dos + manche", 3000], ["robe", "💃🏾", "Robe", "Femme et fille", 2000],
+  ["jupe", "👗", "Jupe", "Femme et fille : tous les modèles", 2000], ["haut", "👚", "Haut femme", "Femme et fille : les corsets", 2000]];
 function ecranFormules() {
-  ecran(`<div class="carte"><h3>🎓 Les formules en vidéo</h3>
-    <p>Dans Carnet IA, chaque patron s'apprend en vidéo : le tracé se fait pas à pas, et la voix explique chaque formule. Jupes, pantalons, chemises, tunique, gilets, vestes, robes, hauts et cols.</p>
-    <p class="doux">Pour protéger les formules de Wahab Couture, ces vidéos se regardent seulement dans l'application Carnet IA. Le site n'affiche jamais les formules.</p>
-    <a class="btn principal" href="${PAYER_CARNET}">💳 Acheter des formules en vidéo, à vie (${MOYENS})</a>
-    <a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener">▶ Télécharger Carnet IA pour les regarder</a></div>
-    <div class="carte"><h3>💡 Et sur le site ?</h3><p class="doux">Sur le site, TAP trace le patron avec vos valeurs, en vidéo segment par segment, sans les formules.</p>
-    <button class="btn" id="fTap">✂ Tracer un patron</button></div>`);
-  $("#fTap").onclick = () => aller(page(() => ecranTap({}), "Tracer un patron"), "Tracer un patron");
+  const achetes = new Set((E.carnet && E.carnet.formules) || []), n = GROUPES_FORMULES.filter(([id]) => achetes.has(id)).length;
+  ecran(`<div class="bandeau ${n ? "ok" : "essai"}">${n ? `Vous avez <b>${n}</b> groupe(s) de formules sur 8. Ils sont à vous pour toujours.` : "Chaque groupe de formules se paie une seule fois et reste à vous pour toujours."}</div>
+    <div class="carte liste">${GROUPES_FORMULES.map(([id, ico, nom, contenu, prix]) => `<div class="client" style="cursor:default"><span class="rangee"><span style="font-size:30px;flex:0 0 auto">${ico}</span><span><b>${nom}</b><br><span class="doux">${contenu}</span></span></span>
+      <span style="flex:0 0 auto;text-align:right">${achetes.has(id) ? '<b style="color:#1b5e20">🔓 Acheté</b>' : `🔒 ${fcfa(prix)}`}</span></div>`).join("")}</div>
+    ${n < 8 ? `<a class="btn principal" href="${PAYER_CARNET}">💳 Acheter des formules (${MOYENS})</a><button class="btn" data-actu="1">J'ai payé : actualiser</button>` : ""}
+    <div class="carte"><h3>▶ Regarder les vidéos</h3><p class="doux">Les vidéos des formules achetées se regardent dans l'application Carnet IA (menu « Vidéos des formules »). Elles arrivent bientôt aussi sur le site, avec le même déblocage. Dans TAP, il n'y a jamais de formule.</p>
+    <a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener">▶ Ouvrir Carnet IA</a></div>`);
+  brancherActualiser(ecranFormules);
 }
 
 // ---------------- démarrage ----------------
