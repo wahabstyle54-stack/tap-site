@@ -195,7 +195,8 @@ const boutonsPayer = (app) => `<a class="btn principal" href="${app === "tap" ? 
   <button class="btn" data-actu="1">J'ai payé : actualiser</button>`;
 const brancherActualiser = (apres) => document.querySelectorAll("[data-actu]").forEach((b) => b.onclick = async () => { b.disabled = true; b.textContent = "Vérification…"; await API.chargerTout().catch(() => {}); apres(); });
 // les 2 gros boutons de téléchargement (liens APK lus dans Firestore : config/tapVersion et config/carnetVersion, comme la page de paiement)
-const boutonsTelecharger = () => `<div class="gros-telech">
+const SUR_IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const boutonsTelecharger = () => SUR_IPHONE ? `<div class="carte"><h3>📱 Sur iPhone</h3><p>TAP et Carnet IA fonctionnent ici, dans le site, sans rien télécharger. Pour l'ouvrir comme une application : touchez le bouton <b>Partager</b> de Safari (le carré avec une flèche ↑), puis <b>« Sur l'écran d'accueil »</b>.</p></div>` : `<div class="gros-telech">
   <a class="telech tap" href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap" target="_blank" rel="noopener"><span class="ico">▶</span><span><b>Télécharger TAP</b><small>sur Google Play</small></span></a>
   <a class="telech carnet" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener"><span class="ico">▶</span><span><b>Télécharger Carnet IA</b><small>sur Google Play</small></span></a></div>
   <p class="doux" style="text-align:center;margin:2px 0 8px">Téléphone sans Play Store : <a id="dlTap" href="../paiement/" target="_blank" rel="noopener">APK de TAP</a> · <a id="dlCarnet" href="../paiement/" target="_blank" rel="noopener">APK de Carnet IA</a></p>`;
