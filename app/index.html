@@ -1230,28 +1230,43 @@ function phraseValeur(nom, v) {
 }
 function etapesVideo(p) {
   const pc = p.pieces[0], noms = Object.keys(pc.points), vus = new Set(), et = [];
-  et.push({ txt: "On trace " + pc.titre.toLowerCase() + ". D'abord la ligne V1, au milieu, puis les lignes de construction.", pts: [], traits: 0, contour: false });
-  p.valeurs.filter(([n]) => /^L[A-Z0-9]*⬇️/.test(n)).forEach(([n, v]) => et.push({ txt: "Ligne " + n.split("⬇️")[1] + ", à " + lireCm(v) + " de la ligne du haut.", pts: [], traits: 0, contour: false }));
+  const dd = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const nomPres = (q) => { let best = null, bd = 0.6; Object.entries(pc.points).forEach(([n, pp]) => { const d = dd(pp, q); if (d < bd) { bd = d; best = n; } }); return best; };
+  // le contour, coupé aux points nommés : un morceau = un segment ou une courbe entre 2 points
+  const ct = pc.contour, coupes = [], segs = [];
+  if (ct.length) ct.forEach((q, i) => { const n = nomPres(q); if (n && (!coupes.length || coupes[coupes.length - 1].n !== n)) coupes.push({ i, n }); });
+  if (coupes.length >= 2) {
+    for (let k = 0; k < coupes.length; k++) {
+      const a = coupes[k], b = coupes[(k + 1) % coupes.length];
+      const l = b.i > a.i ? ct.slice(a.i, b.i + 1) : [...ct.slice(a.i), ...ct.slice(0, b.i + 1)];
+      if (l.length >= 2 && a.n !== b.n) segs.push({ l, a: a.n, b: b.n, txt: (l.length > 3 ? "Courbe de " : "Segment de ") + a.n + " à " + b.n + "." });
+    }
+  } else if (ct.length) segs.push({ l: [...ct, ct[0]], a: null, b: null, txt: "Tracez le contour." });
+  const traits = (pc.traits || []).map((tr, i) => { const a = nomPres(tr[0]), b = nomPres(tr[tr.length - 1]), tous = [...new Set(tr.map(nomPres).filter(Boolean))]; return { i, a, b, tous, txt: (tr.length > 3 ? "Courbe" : "Ligne") + (a && b && a !== b ? " de " + a + " à " + b : " intérieure") + "." }; });
+  const segsFaits = new Set(), traitsFaits = new Set(), copie = () => ({ segsFaits: new Set(segsFaits), traitsFaits: new Set(traitsFaits) });
+  const pret = (x) => (!x.a || vus.has(x.a)) && (!x.b || vus.has(x.b));
+  // dès que les 2 points d'un morceau sont placés, on le trace (le contour d'abord, puis les lignes intérieures)
+  const tracerPrets = () => {
+    segs.forEach((sg, k) => { if (segsFaits.has(k) || !sg.a || !pret(sg)) return; segsFaits.add(k); et.push({ txt: sg.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "c", k }, ...copie() }); });
+    traits.forEach((tr) => { if (traitsFaits.has(tr.i) || !tr.a || !tr.b || !tr.tous.every((n) => vus.has(n))) return; traitsFaits.add(tr.i); et.push({ txt: tr.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "t", i: tr.i }, ...copie() }); });
+  };
+  et.push({ txt: "On trace " + pc.titre.toLowerCase() + ". D'abord la ligne V1, au milieu, puis les lignes de construction.", pts: [], traits: 0, contour: false, lst: segs, ...copie() });
+  p.valeurs.filter(([n]) => /^L[A-Z0-9]*⬇️/.test(n)).forEach(([n, v]) => et.push({ txt: "Ligne " + n.split("⬇️")[1] + ", à " + lireCm(v) + " de la ligne du haut.", pts: [], traits: 0, contour: false, lst: segs, ...copie() }));
+  const autresPts = new Set(p.pieces.slice(1).flatMap((q) => Object.keys(q.points)).filter((m) => !noms.includes(m)));
   p.valeurs.filter(([n]) => !/^L[A-Z0-9]*⬇️/.test(n)).forEach(([n, v]) => {
-    const mots = n.split(/➡️|⬇️|⬆️|⬅️|[ ,()=]/).map((x) => x.trim()).filter(Boolean), nouveaux = mots.filter((m) => noms.includes(m) && !vus.has(m));
+    const mots = n.split(/➡️|⬇️|⬆️|⬅️|[ ,()=]/).map((x) => x.trim()).filter(Boolean);
+    if (mots.some((m) => autresPts.has(m))) return;
+    const nouveaux = mots.filter((m) => noms.includes(m) && !vus.has(m));
     nouveaux.forEach((m) => vus.add(m));
-    et.push({ txt: phraseValeur(n, v), pts: nouveaux, traits: 0, contour: false, surligne: nouveaux[nouveaux.length - 1] || mots.find((m) => noms.includes(m)) });
+    et.push({ txt: phraseValeur(n, v), pts: nouveaux, traits: 0, contour: false, lst: segs, surligne: nouveaux[nouveaux.length - 1] || mots.find((m) => noms.includes(m)), ...copie() });
+    if (nouveaux.length) tracerPrets();
   });
   const restants = noms.filter((m) => !vus.has(m));
-  if (restants.length) et.push({ txt: "Placez aussi les points " + restants.join(", ") + ".", pts: restants, traits: 0, contour: false });
-  const nt = (pc.traits || []).length, dd = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const nomPres = (q) => { let best = null, bd = 0.6; Object.entries(pc.points).forEach(([n, p]) => { const d = dd(p, q); if (d < bd) { bd = d; best = n; } }); return best; };
-  // le contour, segment par segment et courbe par courbe (coupé aux points nommés)
-  const ct = pc.contour, coupes = [];
-  if (ct.length) { ct.forEach((q, i) => { const n = nomPres(q); if (n && (!coupes.length || coupes[coupes.length - 1].n !== n)) coupes.push({ i, n }); }); }
-  const segs = [];
-  if (coupes.length >= 2) { for (let k = 0; k < coupes.length; k++) { const a = coupes[k], b = coupes[(k + 1) % coupes.length]; const l = b.i > a.i ? ct.slice(a.i, b.i + 1) : [...ct.slice(a.i), ...ct.slice(0, b.i + 1)]; if (l.length >= 2 && a.n !== b.n) segs.push({ l, txt: (l.length > 3 ? "Courbe" : "Ligne") + " de " + a.n + " à " + b.n + "." }); } }
-  else if (ct.length) segs.push({ l: [...ct, ct[0]], txt: "Tracez le contour." });
-  if (segs.length) et.push({ txt: "On trace maintenant le contour, segment par segment.", pts: [], traits: 0, segs: 0, contour: false, lst: segs });
-  segs.forEach((sg, k) => et.push({ txt: sg.txt, pts: [], traits: 0, segs: k + 1, contour: false, lst: segs, anime: { t: "c", k } }));
-  (pc.traits || []).forEach((tr, i) => { const a = nomPres(tr[0]), b = nomPres(tr[tr.length - 1]);
-    et.push({ txt: (tr.length > 3 ? "Courbe" : "Ligne") + (a && b && a !== b ? " de " + a + " à " + b : " intérieure") + ".", pts: [], traits: i + 1, segs: segs.length, contour: false, lst: segs, anime: { t: "t", i } }); });
-  et.push({ txt: pc.contour.length ? "Voici le contour de la pièce. " + pc.coupe.charAt(0).toUpperCase() + pc.coupe.slice(1) + ". N'oubliez pas la valeur de couture." : "Le schéma est terminé. N'oubliez pas la valeur de couture.", pts: [], traits: nt, contour: true });
+  if (restants.length) { restants.forEach((m) => vus.add(m)); et.push({ txt: "Placez aussi les points " + restants.join(", ") + ".", pts: restants, traits: 0, contour: false, lst: segs, ...copie() }); tracerPrets(); }
+  // ce qui reste (morceaux sans point nommé au bout)
+  segs.forEach((sg, k) => { if (segsFaits.has(k)) return; segsFaits.add(k); et.push({ txt: sg.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "c", k }, ...copie() }); });
+  traits.forEach((tr) => { if (traitsFaits.has(tr.i)) return; traitsFaits.add(tr.i); et.push({ txt: tr.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "t", i: tr.i }, ...copie() }); });
+  et.push({ txt: pc.contour.length ? "Voici le contour de la pièce. " + pc.coupe.charAt(0).toUpperCase() + pc.coupe.slice(1) + ". N'oubliez pas la valeur de couture." : "Le schéma est terminé. N'oubliez pas la valeur de couture.", pts: [], traits: (pc.traits || []).length, contour: true, lst: segs, ...copie() });
   return et;
 }
 function lancerVideo(st, p) {
@@ -1262,7 +1277,7 @@ function lancerVideo(st, p) {
   const montrer = () => {
     if (v.fini) return;
     const e = et[v.i], visibles = new Set(et.slice(0, v.i + 1).flatMap((x) => x.pts));
-    cadre.innerHTML = svgPiece(pc, st.zoom || 1, !!st.tourne, { video: { points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime } });
+    cadre.innerHTML = svgPiece(pc, st.zoom || 1, !!st.tourne, { video: { points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime, segsFaits: e.segsFaits, traitsFaits: e.traitsFaits } });
     $("#phrase").textContent = (v.i + 1) + "/" + et.length + " — " + e.txt;
     const etape = v.i, duree = Math.max(1200 + e.txt.length * 65, e.anime ? 3000 : 0), debut = Date.now(), mini = e.anime ? 2900 : 0;        // le trait finit de se tracer avant l'étape suivante
     const suite = () => { if (v.fini || v.pause || v.i !== etape) return; if (Date.now() - debut < mini) { clearTimeout(v.minuteur); v.minuteur = setTimeout(suite, mini - (Date.now() - debut)); return; } clearTimeout(v.minuteur); if (v.i < et.length - 1) { v.i++; montrer(); } };
@@ -1450,8 +1465,8 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   }
   if (pc.pince && !parts) s += `<polyline points="${poly(pc.pince.map(T))}" fill="none" stroke="#16237d" stroke-width="${fs(1.5)}"/>`;
   if (!pieceSeule && !video) (pc.gris || []).forEach((tr) => { s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#9e9e9e" stroke-width="${fs(1.4)}" stroke-dasharray="6 4"/>`; });
-  if (video && !video.contour && video.lst) video.lst.slice(0, video.segs).forEach((sg, k) => { const an = video.anime && video.anime.t === "c" && video.anime.k === k; s += `<polyline points="${poly(sg.l.map(T))}" fill="none" stroke="#c62828" stroke-width="${fs(2.6)}" stroke-linejoin="round"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
-  (pc.traits || []).slice(0, video ? video.traits : pieceSeule ? (ct.length ? 0 : 999) : 999).forEach((tr, i) => { const an = video && video.anime && video.anime.t === "t" && video.anime.i === i; s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#1565c0" stroke-width="${fs(1.6)}"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
+  if (video && !video.contour && video.lst) video.lst.forEach((sg, k) => { if (!(video.segsFaits ? video.segsFaits.has(k) : k < video.segs)) return; const an = video.anime && video.anime.t === "c" && video.anime.k === k; s += `<polyline points="${poly(sg.l.map(T))}" fill="none" stroke="#c62828" stroke-width="${fs(2.6)}" stroke-linejoin="round"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
+  (pc.traits || []).forEach((tr, i) => { if (video ? !(video.traitsFaits ? video.traitsFaits.has(i) : i < video.traits) : i >= (pieceSeule ? (ct.length ? 0 : 999) : 999)) return; const an = video && video.anime && video.anime.t === "t" && video.anime.i === i; s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#1565c0" stroke-width="${fs(1.6)}"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
   if (!pieceSeule && !video) refs.forEach(([n, p]) => { s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${fs(3)}" fill="#9e9e9e"/><text x="${X(p[0]) + 5 * f}" y="${Y(p[1]) + 16 * f}" font-size="${fs(13)}" fill="#757575">${esc(n)}</text>`; });
   if (pc.fente) s += `<polyline points="${poly(pc.fente.map(T))}" fill="none" stroke="#b71c1c" stroke-width="${fs(2.4)}" stroke-dasharray="7 5"/>`;
   // Les lettres des points : chaque nom est placé autour de son point, à l'endroit libre
