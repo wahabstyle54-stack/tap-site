@@ -112,6 +112,7 @@ a.btn{text-align:center;text-decoration:none;display:block}
 .tuile-app .badge{background:#e53935}
 .btn.discret{background:transparent;border-style:dashed;font-weight:500;font-size:14px}
 .aide-ecran{background:#eef4ff;border:1px solid #c9d8f5;border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:14.5px;color:#1a2b4d}.aide-ecran summary{cursor:pointer;font-weight:700;padding:2px 0}.aide-ecran p{margin:6px 0 2px;line-height:1.45}
+.tuiles-app.pieces .rond{width:54px;height:54px;font-size:30px;flex-basis:54px}.tuiles-app.pieces .tuile-app{background:linear-gradient(135deg,#1F3A5F,#2E5C8A)}
 .tuiles-app.petites .tuile-app{min-height:104px;background:linear-gradient(135deg,#1F3A5F,#2E5C8A);opacity:.82}.tuiles-app.petites .tuile-app.actif{opacity:1;outline:3px solid #f5b400;outline-offset:2px}.tuiles-app.petites .rond{width:48px;height:48px;font-size:28px;flex-basis:48px}
 .btn.carte-bancaire{background:#fff;border:2px solid #1a73e8;color:#1a3a8f;font-weight:600}
 .btn.colore{color:#fff;border:0;font-weight:700}.btn.colore.vert{background:linear-gradient(135deg,#0F6B4F,#1E9A72)}.btn.colore.bleu{background:linear-gradient(135deg,#1F3A5F,#2E5C8A)}
@@ -137,7 +138,18 @@ a.btn{text-align:center;text-decoration:none;display:block}
  .dessins{flex:1;min-height:0;flex-wrap:nowrap}
  .dessins .piece{display:flex;flex-direction:column;min-height:0}
  .piece .cadre{flex:1;height:auto;min-height:0}
- .patron>.valeurs{overflow:auto;margin:0}}
+ .patron>.valeurs{overflow:auto;margin:0}
+ .patron.avecPanneau{grid-template-rows:auto minmax(0,1fr)}
+ .patron.avecPanneau>.gauche{grid-row:1/3;grid-column:1}
+ .patron.avecPanneau>.panneauPiece{grid-column:2;grid-row:1;margin:0}
+ .patron.avecPanneau>.valeurs{grid-column:2;grid-row:2}}
+.panneauPiece{background:#eef4ff;border:1.5px solid #c9d8f5;border-radius:12px;padding:8px 10px;margin-bottom:10px}
+.panneauPiece h4{margin:0 0 6px;font-size:14px}
+.panneauPiece .champsPiece{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px 8px}
+.panneauPiece label{font-size:12.5px;margin:0;display:block;color:#1a2b4d}
+.panneauPiece input{padding:6px 8px;font-size:16px}
+.panneauPiece .msg{font-size:13px;color:#b71c1c;margin-top:4px}
+.panneauPiece .lienClient{background:none;border:0;color:#1a3a8f;text-decoration:underline;font-size:13px;padding:4px 0;margin-top:4px;cursor:pointer}
 .vues{display:flex;gap:8px;margin-bottom:10px}
 .vues button{flex:1;padding:12px;border-radius:10px;border:1.5px solid var(--marine);background:var(--carte);color:var(--marine);font-weight:700}
 .vues button.actif{background:var(--marine);color:#fff}
@@ -402,7 +414,7 @@ const AIDES = {
   "Carnet IA": "Carnet IA, c'est votre atelier dans le téléphone : les clients et leurs mesures, les commandes et les reçus, l'agenda des livraisons, le personnel, la boutique et l'argent. Le site utilise le même compte et les mêmes données que l'application.",
   "Tracer un patron": "Choisissez la catégorie, le vêtement et le modèle, puis remplissez les mesures. Les mesures marquées « facultatif » peuvent rester vides : la formule les calcule. Touchez « Voir le patron » pour obtenir le patron et ses valeurs.",
   "Mesures Carnet IA": "Choisissez un client de Carnet IA : ses mesures remplissent le patron toutes seules.",
-  "Poches, col et poignet": "Choisissez la pièce : une poche (3 formes), un col (4 formes) ou le poignet. Tapez les mesures demandées, puis touchez « Voir le patron » : la pièce se trace avec ses valeurs.",
+  "Poches, col et poignet": "Touchez la pièce voulue : une poche (3 formes), un col (4 formes) ou le poignet. Tapez la mesure dans le petit cadre : la pièce se dessine toute seule, avec ses valeurs.",
   "Patrons enregistrés": "Ici sont gardés les patrons que vous avez enregistrés. Touchez un patron pour le rouvrir tracé, sans retaper les mesures.",
   "Vidéos de montage": "Les vidéos de montage montrent comment coudre et assembler chaque modèle. Ce sont des vidéos réelles des formations du Centre Sékou Traoré. Une vidéo se paie une seule fois et reste à vous.",
   "Mes clients": "La liste de vos clients. Touchez un client pour voir ou modifier sa fiche et ses mesures, ou tracer son patron. Les clients et leurs mesures sont gratuits.",
@@ -1148,7 +1160,7 @@ async function ecranPatron(st) {
 function afficherPatron(st) {
   $("#ecran").classList.add("large"); $("#ecran").style.maxWidth = window.innerWidth >= 900 ? "none" : "";
   const r = st.resultat, p = r.pages[st.onglet], ouvert = !p.bloque;
-  ecran(`${st.client ? `<p class="doux" style="margin:0 0 8px">Client : <b>${esc(st.client.nom)}</b> · ${esc(st.categorie)}</p>` : `<p class="doux" style="margin:0 0 8px">${esc(st.categorie)}</p>`}
+  ecran(`${st.vetement === "PiecesTap" ? (st.client ? `<p class="doux" style="margin:0 0 8px">Client : <b>${esc(st.client.nom)}</b></p>` : "") : st.client ? `<p class="doux" style="margin:0 0 8px">Client : <b>${esc(st.client.nom)}</b> · ${esc(st.categorie)}</p>` : `<p class="doux" style="margin:0 0 8px">${esc(st.categorie)}</p>`}
     <div class="onglets" role="tablist">${r.pages.map((x, i) => `<button role="tab" aria-selected="${i === st.onglet}" class="${i === st.onglet ? "actif" : ""}" data-i="${i}">${esc(x.titre)}${x.bloque ? " 🔒" : x.apercu ? " (aperçu)" : ""}</button>`).join("")}</div>
     <div id="corps"></div>`);
   document.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => { arreterVideo(); st.onglet = +b.dataset.i; afficherPatron(st); });
@@ -1170,7 +1182,8 @@ function afficherPatron(st) {
     html += `<div class="bandeau essai">👀 Aperçu gratuit : seulement le début du devant. Aperçus restants : <b>${r.essai ? r.essai.restants : 0} / ${r.essai ? r.essai.total : 3}</b>.</div>`;
     st.mode = null;
   }
-  html += `<div class="patron"><div class="gauche">
+  const avecPan = st.vetement === "PiecesTap";
+  html += `<div class="patron${avecPan ? " avecPanneau" : ""}">${avecPan ? panneauPiece(st) : ""}<div class="gauche">
     <div class="zoom"><button class="zm" data-d="-1" aria-label="Réduire">−</button><button class="zm" data-d="1" aria-label="Agrandir">+</button>
     <button class="tourner" aria-pressed="${!!st.tourne}" aria-label="Faire tourner le patron" style="width:auto;height:auto;min-height:42px;padding:4px 10px;font-size:15px;line-height:1.15;white-space:nowrap">🔄 Faire tourner</button>
     ${p.apercu ? "" : `<button class="mode" data-m="video" aria-pressed="${st.mode === "video"}" style="width:auto;padding:0 12px;font-size:15px">🎬 Vidéo</button>`}
@@ -1189,6 +1202,7 @@ function afficherPatron(st) {
   const sep = st.mode === "pieces" ? p.pieces.filter((pc) => pc.parties).map((pc) => `<div class="carte"><h3>✂ ${esc(pc.titre)} — ${pc.parties.length} pièces séparées</h3><p class="doux">Les surfaces hachurées sont à retirer. Ajoutez la valeur de couture autour de chaque pièce.</p><div class="separees">` + pc.parties.map((q, i) => `<div class="piece"><h4><span class="pastille" style="background:${COUL_PIECE[q.coul]}">${i + 1}</span> ${esc(q.nom)} <span class="doux" style="font-weight:400">· ${esc(pc.coupe)}</span></h4>
       <div class="cadre">${svgPiece({ ...pc, titre: q.nom, contour: q.contour, lignes: [], traits: [], gris: [], fond: null, ref: null, pince: null, fente: null }, 1, false, { pieces: true, seule: true, coul: q.coul })}</div></div>`).join("") + "</div></div>").join("") : "";
   corps.innerHTML = html + sep + '<div id="zone3d"></div>';
+  if (avecPan) brancherPanneau(st);
   if ($("#b3d")) $("#b3d").onclick = () => { ouvrir3D(st); setTimeout(() => $("#zone3d").scrollIntoView({ behavior: "smooth" }), 200); };
   corps.querySelectorAll(".tourner").forEach((b) => b.onclick = () => { st.tourne = !st.tourne; afficherPatron(st); });
   corps.querySelectorAll(".mode").forEach((b) => b.onclick = () => { arreterVideo(); st.mode = st.mode === b.dataset.m ? null : b.dataset.m; afficherPatron(st); });
@@ -1489,29 +1503,51 @@ function brancherDurees() { const d = $("#durees"); if (d) d.onclick = () => all
 const CHOIX_PIECES = [["Poches1", "👔", "Poche", "coins coupés"], ["Poches2", "👔", "Poche", "en pointe"], ["Poches3", "👔", "Poche", "arrondie"],
   ["Col1", "🧥", "Col 1", "veste (haut + pied)"], ["Col2", "🥋", "Col 2", "Mao / officier"], ["Col3", "👕", "Col 3", "chemise / tunique"], ["Col5", "👔", "Col 4", "chemise (haut + pied)"],
   ["Poignet", "🧵", "Poignet", "chemise"]];
+function etatPieces() { return E.piecesTap || (E.piecesTap = { vetement: "PiecesTap", modele: "Poches1", categorie: "Homme", m: {} }); }
 function ecranPiecesTap() {
-  const st = E.piecesTap || (E.piecesTap = { vetement: "PiecesTap", modele: "Poches1", categorie: "Homme", m: {} });
-  if (st.choix && st.choix.client) { st.m.d = st.choix.m.d || st.m.d; st.client = st.choix.client; st.choix = null; }
+  const st = etatPieces();
+  ecran(`<div class="tuiles-app">${CHOIX_PIECES.map(([id, ico, nom, sous]) => tuile([`pt_${id}`, ico, nom, sous])).join("")}</div>`);
+  $("#ecran .tuiles-app").classList.add("pieces");
+  CHOIX_PIECES.forEach(([id, , nom, sous]) => $(`#pt_${id}`).onclick = () => { st.modele = id; st.resultat = null; const t = nom + " — " + sous; aller(page(() => ecranPieceDirecte(st), t), t); });
+}
+const mesuresPieceOk = (st) => /^Col/.test(st.modele) ? (nombre(st.m.mcol) || (nombre(st.m.edev) && nombre(st.m.edos))) : nombre(st.m.d);
+function panneauPiece(st) {
   const val = (k) => st.m[k] != null && st.m[k] !== "" ? String(st.m[k]).replace(".", ",") : "";
   const col = /^Col/.test(st.modele);
-  ecran(`<div class="tuiles-app petites">${CHOIX_PIECES.map(([id, ico, nom, sous]) => `<button class="tuile-app ${st.modele === id ? "actif" : ""}" data-pt="${id}" aria-pressed="${st.modele === id}"><span class="rond" aria-hidden="true">${ico}</span><span class="nom">${nom}</span><span class="sous">${sous}</span></button>`).join("")}</div>
-    <div class="carte mesures" style="margin-top:12px"><h3>Mesures (cm)</h3>
-      ${col ? '<p class="doux">Donnez la mesure du col, <b>ou</b> l\'encolure du devant et celle du dos (lues sur le patron). La mesure du col passe en premier.</p>' : ""}
-      ${mesuresDe(st).map(([k, n, fac]) => `<div class="ligne"><span>${n}${fac && !["mcol", "edev", "edos"].includes(k) ? " (facultatif)" : ""}</span><input placeholder="cm" inputmode="decimal" id="m_${k}" value="${val(k)}"></div>`).join("")}
-      ${!col && E.clients.length ? '<button class="btn petit" id="ptClient">Prendre le dos d\'un client de Carnet IA</button>' : ""}</div>
-    <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
-    <button class="btn principal" id="ptOk">Voir le patron</button>`);
-  const lire = () => mesuresDe(st).forEach(([k]) => st.m[k] = $("#m_" + k).value.trim());
-  document.querySelectorAll("[data-pt]").forEach((b) => b.onclick = () => { lire(); st.modele = b.dataset.pt; ecranPiecesTap(); });
+  return `<div class="panneauPiece"><h4>📏 Mesures (cm)${col ? " — la mesure du col, ou l'encolure devant + dos" : ""}</h4>
+    <div class="champsPiece">${mesuresDe(st).map(([k, n, fac]) => `<div><label for="m_${k}">${n}${fac && !["mcol", "edev", "edos"].includes(k) ? " (facult.)" : ""}</label><input id="m_${k}" inputmode="decimal" placeholder="cm" value="${val(k)}"></div>`).join("")}</div>
+    ${!col && E.clients.length ? '<button class="lienClient" id="ptClient">Prendre le dos d\'un client de Carnet IA</button>' : ""}
+    <div class="msg" id="msgPiece" aria-live="polite"></div></div>`;
+}
+function brancherPanneau(st) {
+  let minuterie = null;
+  const lire = () => mesuresDe(st).forEach(([k]) => { const i = $("#m_" + k); if (i) st.m[k] = i.value.trim(); });
+  mesuresDe(st).forEach(([k]) => { const i = $("#m_" + k); if (!i) return;
+    i.oninput = () => { clearTimeout(minuterie); minuterie = setTimeout(() => recalculPiece(st, k, i.selectionStart), 700); };
+    i.onkeydown = (ev) => { if (ev.key === "Enter") { clearTimeout(minuterie); recalculPiece(st, k, i.selectionStart); } }; });
   if ($("#ptClient")) $("#ptClient").onclick = () => { lire(); st.choix = { vetement: "Chemise", categorie: "Homme" }; aller(page(() => ecranChoixClient(st.choix), "Mesures Carnet IA"), "Mesures Carnet IA"); };
-  $("#ptOk").onclick = () => {
-    lire();
-    if (!col && !nombre(st.m.d)) return champsMessage("Indiquez la largeur du dos.");
-    if (col && !nombre(st.m.mcol) && !(nombre(st.m.edev) && nombre(st.m.edos))) return champsMessage("Donnez la mesure du col, ou l'encolure du devant et celle du dos.");
-    champsMessage("");
-    const c = CHOIX_PIECES.find(([id]) => id === st.modele), titre = c[2] + " — " + c[3];
-    aller(page(() => ecranPatron(st), titre), titre);
-  };
+}
+async function recalculPiece(st, focus, curseur) {
+  mesuresDe(st).forEach(([k]) => { const i = $("#m_" + k); if (i) st.m[k] = i.value.trim(); });
+  const msg = $("#msgPiece");
+  if (!mesuresPieceOk(st)) { if (msg) msg.textContent = /^Col/.test(st.modele) ? "Donnez la mesure du col, ou l'encolure du devant et celle du dos." : "Indiquez la largeur du dos."; return; }
+  if (msg) msg.textContent = "Calcul…";
+  const mes = {}; mesuresDe(st).forEach(([k]) => mes[k] = nombre(st.m[k]));
+  let r; try { r = await API.calculer({ modele: st.modele, categorie: st.categorie, mesures: mes }); } catch (e) { r = { erreur: "Le serveur de calcul ne répond pas. Vérifiez Internet." }; }
+  if (r && r.reserve) return ecranPatron(st);
+  if (!r || r.erreur || !r.pages) { if ($("#msgPiece")) $("#msgPiece").textContent = (r && r.erreur) || "Erreur"; return; }
+  st.resultat = r; st.onglet = 0; st.enregistre = false;
+  const y = window.scrollY; afficherPatron(st); window.scrollTo(0, y);
+  const i = focus && $("#m_" + focus); if (i) { i.focus(); try { i.setSelectionRange(curseur, curseur); } catch (e) {} }
+}
+function ecranPieceDirecte(st) {
+  if (st.choix && st.choix.client) { st.m.d = st.choix.m.d || st.m.d; st.client = st.choix.client; st.choix = null; st.resultat = null; }
+  if (st.resultat && st.resultat.pages) { afficherPatron(st); return; }
+  if (mesuresPieceOk(st)) { ecranPatron(st); return; }
+  $("#ecran").classList.add("large");
+  ecran(`<div class="patron avecPanneau">${panneauPiece(st)}<div class="gauche"><div class="carte" style="text-align:center;padding:30px 12px"><div style="font-size:56px">${(CHOIX_PIECES.find(([id]) => id === st.modele) || [, "👔"])[1]}</div><p class="doux">Tapez la mesure : la pièce se dessine toute seule.</p></div></div></div>`);
+  brancherPanneau(st);
+  const premier = $(".panneauPiece input"); if (premier) premier.focus();
 }
 
 // ================= LE PACK TAP + CARNET IA (−10 %) =================
