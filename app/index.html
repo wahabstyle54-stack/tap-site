@@ -27,6 +27,37 @@ input,select{width:100%;font-size:17px;padding:10px 12px;border:1.5px solid var(
 input:focus,select:focus{outline:2px solid var(--marine);outline-offset:1px}
 input::placeholder{color:var(--doux);opacity:.8}
 button{font-size:16px;cursor:pointer}
+.gros-boutons{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:6px}
+.gros{display:flex;flex-direction:column;align-items:center;gap:4px;padding:28px 16px;border-radius:18px;border:0;color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18);transition:transform .12s}
+.gros:active{transform:scale(.97)}
+.gros.tap{background:linear-gradient(135deg,#1F3A5F,#2E5C8A)}
+.gros.carnet{background:linear-gradient(135deg,#0F6B4F,#1E9A72)}
+.gros .ico{font-size:44px}.gros .nom{font-size:26px;font-weight:800}.gros .sous{font-size:14px;opacity:.9}
+.gros .etat{margin-top:8px;font-size:12.5px;background:rgba(255,255,255,.18);padding:5px 10px;border-radius:14px;text-align:center}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.photos img{width:100%;border-radius:8px;border:1px solid var(--ligne)}
+select{width:100%;padding:10px;border-radius:8px;border:1px solid var(--ligne);background:var(--carte);color:var(--fg)}
+button,.btn,a.btn,.client,.choix{transition:transform .1s ease,box-shadow .1s ease;-webkit-tap-highlight-color:transparent}
+button:not(:disabled):active,.btn:active,.client:active,.choix:active{transform:scale(.95)}
+.rebond{animation:rebond .32s ease}
+@keyframes rebond{0%{transform:scale(1)}35%{transform:scale(.92)}70%{transform:scale(1.04)}100%{transform:scale(1)}}
+.btn,.choix{box-shadow:0 2px 5px rgba(0,0,0,.10)}
+.grille.cats{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:520px){.grille.cats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cat{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 6px;border-radius:14px;border:2px solid transparent;font-weight:700;color:#fff;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,.15)}
+.cat .ico{font-size:34px;line-height:1}
+.cat.homme{background:linear-gradient(135deg,#1F4E8C,#3274C2)}.cat.femme{background:linear-gradient(135deg,#B0306A,#E0569A)}
+.cat.garcon{background:linear-gradient(135deg,#0E7C66,#22A884)}.cat.fille{background:linear-gradient(135deg,#7A3FB0,#A86AD8)}
+.cat:not(.actif){opacity:.72;filter:saturate(.8)}
+.cat.actif{border-color:#fff;outline:3px solid var(--marine);opacity:1}
+.pastille{display:inline-block;width:24px;height:24px;border-radius:50%;text-align:center;line-height:24px;font-weight:800;color:#16237d;border:2px solid #16237d}
+.separees{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.separees .cadre{height:auto}.separees .dessin{display:block;width:100%;height:58vh}
+.gros-telech{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0 4px}
+.telech{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;text-decoration:none;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.16)}
+.telech .ico{font-size:30px;background:rgba(255,255,255,.2);border-radius:50%;width:48px;height:48px;display:flex;align-items:center;justify-content:center;flex:none}
+.telech b{display:block;font-size:18px}.telech small{opacity:.9}
+.telech.tap{background:linear-gradient(135deg,#1F3A5F,#2E5C8A)}.telech.carnet{background:linear-gradient(135deg,#5B2C83,#8A4FBF)}
+.trace{stroke-dasharray:1;stroke-dashoffset:1;animation:tracer 2.6s ease-in-out forwards}
+@keyframes tracer{to{stroke-dashoffset:0}}
 .btn{display:block;width:100%;padding:12px;border-radius:10px;border:1px solid var(--ligne);background:var(--carte);color:var(--fg);margin-top:10px;font-weight:600}
 .btn.principal{background:var(--marine);border-color:var(--marine);color:#fff}
 .carte>.ligne{display:flex;align-items:center;gap:8px;margin:6px 0}
@@ -122,6 +153,24 @@ const firebaseConfig = {
 };
 const DOMAINE_TECHNIQUE = "tel.carnet-ia.firebaseapp.com";
 const LIEN_TAP = "https://play.google.com/store/apps/details?id=com.wahabcouture.tap";
+const PAYER_TAP = "../payer/?app=tap", PAYER_CARNET = "../payer/?app=carnet";
+const MOYENS = "Orange Money, Moov, Wave";
+// boutons « payer » (page de paiement mobile money du site, activée par le Vérificateur) et « actualiser »
+const boutonsPayer = (app) => `<a class="btn principal" href="${app === "tap" ? PAYER_TAP : PAYER_CARNET}">💳 Payer l'abonnement ${app === "tap" ? "TAP" : "Carnet IA"} (${MOYENS})</a>
+  <button class="btn" data-actu="1">J'ai payé : actualiser</button>`;
+const brancherActualiser = (apres) => document.querySelectorAll("[data-actu]").forEach((b) => b.onclick = async () => { b.disabled = true; b.textContent = "Vérification…"; await API.chargerTout().catch(() => {}); apres(); });
+// les 2 gros boutons de téléchargement (liens APK lus dans Firestore : config/tapVersion et config/carnetVersion, comme la page de paiement)
+const boutonsTelecharger = () => `<div class="gros-telech">
+  <a class="telech tap" href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap" target="_blank" rel="noopener"><span class="ico">▶</span><span><b>Télécharger TAP</b><small>sur Google Play</small></span></a>
+  <a class="telech carnet" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener"><span class="ico">▶</span><span><b>Télécharger Carnet IA</b><small>sur Google Play</small></span></a></div>
+  <p class="doux" style="text-align:center;margin:2px 0 8px">Téléphone sans Play Store : <a id="dlTap" href="../paiement/" target="_blank" rel="noopener">APK de TAP</a> · <a id="dlCarnet" href="../paiement/" target="_blank" rel="noopener">APK de Carnet IA</a></p>`;
+function brancherTelecharger() {
+  try { [["tapVersion", "Tap"], ["carnetVersion", "Carnet"]].forEach(([doc, nom]) => db.collection("config").doc(doc).get().then((d) => {
+    const lien = d.exists ? String(d.get("lien") || "") : ""; if (!lien.startsWith("https://")) return;
+    const a = document.getElementById("dl" + nom); if (a) a.href = lien;
+    const v = String(d.get("versionName") || "").trim(), t = document.getElementById("v" + nom); if (v && t) t.textContent = "Version " + v + " · Android";
+  }).catch(() => {})); } catch (e) {}
+}
 
 const CHAMPS_DEFAUT = [
   ["c_tour_cou", "Tour de cou", "HAUT"], ["c_epaule", "Largeur d'épaules", "HAUT"], ["c_dos", "Largeur dos", "HAUT"],
@@ -223,6 +272,10 @@ function retour() {
   if (E.pile.length <= 1) return;
   E.pile.pop(); const fn = E.pile.pop(); aller(fn, fn.titre);
 }
+
+// rebond au clic sur tout ce qui est cliquable (comme dans Carnet IA)
+document.addEventListener("pointerdown", (ev) => { const b = ev.target.closest("button,.btn,.client,.choix,.cat,.gros,.telech"); if (!b || b.disabled) return; b.classList.remove("rebond"); void b.offsetWidth; b.classList.add("rebond"); }, true);
+document.addEventListener("animationend", (ev) => { if (ev.animationName === "rebond") ev.target.classList.remove("rebond"); });
 $("#btnRetour").onclick = retour;
 const page = (fn, titre) => { fn.titre = titre; return fn; };
 const ecran = (html) => { $("#ecran").innerHTML = html; };
@@ -251,7 +304,8 @@ function ecranConnexion() {
     <button class="btn" id="google">Continuer avec Google</button>
     <p class="doux" style="margin-top:14px">Pas encore de compte ? Créez-le gratuitement dans l'application
       <a href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">Carnet IA</a>.</p>
-  </div>`);
+  </div>${boutonsTelecharger()}`);
+  brancherTelecharger();
   const err = (m) => { const e = $("#err"); e.textContent = m; e.classList.toggle("cache", !m); };
   $("#go").onclick = async () => {
     err("");
@@ -280,32 +334,63 @@ function ecranConnexion() {
 function ecranAccueil() {
   const nomAt = (E.atelier && (E.atelier.nom || E.atelier.nomAtelier)) || "Mon atelier";
   const cj = carnetJours();
+  const etatTap = tapAbonne() ? `⭐ Abonné jusqu'au ${dateFr(finMs(E.tap.fin))}` : "Non abonné · le devant de chaque patron est gratuit";
+  const etatCarnet = carnetAbonne() ? `⭐ Abonné jusqu'au ${dateFr(cj.fin)}` : "Non abonné · clients et mesures gratuits";
+  ecran(`<p style="margin:0 0 14px"><b>${esc(nomAt)}</b><br><span class="doux">${esc(E.compte)}</span></p>
+    <div class="gros-boutons">
+      <button class="gros tap" id="espTap"><span class="ico">✂</span><span class="nom">TAP</span><span class="sous">Traçage des patrons</span><span class="etat">${etatTap}</span></button>
+      <button class="gros carnet" id="espCarnet"><span class="ico">📒</span><span class="nom">Carnet IA</span><span class="sous">Gestion de l'atelier</span><span class="etat">${etatCarnet}</span></button>
+    </div>
+    ${boutonsTelecharger()}
+    <button class="btn" id="sortir">Se déconnecter</button>`);
+  brancherTelecharger();
+  $("#espTap").onclick = () => aller(page(ecranEspaceTap, "TAP"), "TAP");
+  $("#espCarnet").onclick = () => aller(page(ecranEspaceCarnet, "Carnet IA"), "Carnet IA");
+  $("#sortir").onclick = () => API.deconnecter();
+}
+
+function ecranEspaceTap() {
   const bandeau = tapAbonne()
     ? `<div class="bandeau ok">⭐ Abonnement TAP actif jusqu'au ${dateFr(finMs(E.tap.fin))} : tous les patrons sont ouverts.</div>`
-    : `<div class="bandeau essai">Essai gratuit : le devant de chaque patron est offert. Le reste est réservé aux abonnés TAP.</div>`;
-  ecran(`<p style="margin:0 0 10px"><b>${esc(nomAt)}</b><br><span class="doux">${esc(E.compte)}</span></p>
-    ${bandeau}
-    ${cj && cj.jours > 0 ? `<div class="bandeau ok">⭐ Abonnement Carnet IA actif : ${cj.jours} jours restants.</div>` : ""}
+    : `<div class="bandeau essai">Sans abonnement TAP, le devant de chaque patron est gratuit. Le reste (dos, manches, autres parties) est réservé aux abonnés TAP.</div>${boutonsPayer("tap")}`;
+  ecran(`${bandeau}
     <div class="carte">
-      <h3>📒 Carnet</h3><p class="doux">Clients et mesures (gratuit) — les mêmes que dans l'application.</p>
+      <h3>✂ Tracer un patron</h3>
+      <p class="doux">Jupes, pantalons, chemises, tunique, gilets, vestes (col classique, croisé, col châle, col pointu, Abacost), robes et hauts (corset, bustier).</p>
+      <button class="btn principal" id="tracer">Nouveau patron (taper les mesures)</button>
+      <button class="btn" id="client">Mesures Carnet IA (${E.clients.length} clients)</button>
+    </div>
+    ${tapAbonne() ? `<a class="btn" href="${PAYER_TAP}">💳 Renouveler l'abonnement TAP (${MOYENS})</a>` : ""}`);
+  brancherActualiser(ecranEspaceTap);
+  $("#tracer").onclick = () => aller(page(() => ecranTap({}), "Tracer un patron"), "Tracer un patron");
+  $("#client").onclick = () => { const st = {}; aller(page(() => ecranTap(st), "Tracer un patron"), "Tracer un patron"); aller(page(() => ecranChoixClient(st), "Mesures Carnet IA"), "Mesures Carnet IA"); };
+}
+
+function ecranEspaceCarnet() {
+  const cj = carnetJours(), ab = carnetAbonne();
+  const bandeau = ab
+    ? `<div class="bandeau ok">⭐ Abonnement Carnet IA actif : ${cj.jours} jours restants.</div>`
+    : `<div class="bandeau essai">Sans abonnement Carnet IA, les clients et leurs mesures restent gratuits, comme dans l'application. Commandes, reçus, agenda et personnel sont réservés aux abonnés Carnet IA.</div>${boutonsPayer("carnet")}`;
+  const v = (t) => ab ? t : t + " 🔒";
+  ecran(`${bandeau}
+    <div class="carte">
+      <h3>👤 Clients et mesures</h3>
       <div class="rangee"><button class="btn" id="mesClients">Mes clients (${E.clients.length})</button><button class="btn" id="nouveau">+ Nouveau client</button></div>
-      <p class="doux" style="margin-top:12px">Commandes, agenda, reçus et personnel ${carnetAbonne() ? "" : "(abonnés Carnet IA)"} :</p>
-      <div class="rangee"><button class="btn" id="cmds">📦 Commandes</button><button class="btn" id="agenda">📅 Agenda</button></div>
-      <button class="btn" id="perso">👥 Personnel</button>
     </div>
     <div class="carte">
-      <h3>✂ TAP</h3><p class="doux">Patrons avec les valeurs, calculés avec les mesures de vos clients.</p>
-      <p class="doux">Disponible : tous les patrons de TAP — jupes, pantalons, chemises, tunique, gilets, vestes (col classique, croisé, col châle, col pointu, Abacost), robes et hauts (corset, bustier).</p>
-      <button class="btn principal" id="tracer">Tracer un patron</button>
+      <h3>🏪 Atelier</h3>
+      <div class="rangee"><button class="btn" id="cmds">${v("📦 Commandes")}</button><button class="btn" id="agenda">${v("📅 Agenda")}</button></div>
+      <button class="btn" id="perso">${v("👥 Personnel")}</button>
+      <button class="btn" id="espEmp">🧵 Espace employé (mes travaux)</button>
     </div>
-    <button class="btn" id="sortir">Se déconnecter</button>`);
+    ${ab ? `<a class="btn" href="${PAYER_CARNET}">💳 Renouveler l'abonnement Carnet IA (${MOYENS})</a>` : ""}`);
+  brancherActualiser(ecranEspaceCarnet);
   $("#mesClients").onclick = () => aller(page(ecranClients, "Mes clients"), "Mes clients");
   $("#nouveau").onclick = () => aller(page(() => ecranFiche(null), "Nouveau client"), "Nouveau client");
-  $("#tracer").onclick = () => aller(page(() => ecranTap({}), "Tracer un patron"), "Tracer un patron");
   $("#cmds").onclick = () => aller(page(ecranCommandes, "Commandes"), "Commandes");
   $("#agenda").onclick = () => aller(page(ecranAgenda, "Agenda"), "Agenda");
   $("#perso").onclick = () => aller(page(ecranPersonnel, "Personnel"), "Personnel");
-  $("#sortir").onclick = () => API.deconnecter();
+  $("#espEmp").onclick = () => aller(page(ecranEspaceEmploye, "Espace employé"), "Espace employé");
 }
 
 // ---------------- clients ----------------
@@ -429,8 +514,9 @@ const reste = (c) => Math.max((c.prix || 0) - paye(c.id), 0);
 const carnetAbonne = () => { const c = carnetJours(); return !!c && c.jours > 0; };
 function reserveCarnet() {
   ecran(`<div class="bandeau essai">Les commandes, l'agenda, les reçus et le personnel sont réservés aux abonnés <b>Carnet IA</b>.</div>
-    <div class="carte"><p>Abonnez-vous dans l'application Carnet IA : votre abonnement s'ouvre aussitôt ici, avec les mêmes données.</p>
-    <a class="btn principal" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" style="display:block;text-align:center;text-decoration:none">Ouvrir Carnet IA</a></div>`);
+    <div class="carte"><p>Payez l'abonnement ici, par mobile money : il s'active tout seul, avec les mêmes données que l'application.</p>
+    ${boutonsPayer("carnet")}</div>`);
+  brancherActualiser(retour);
 }
 async function avecCarnet(fn) {
   if (!carnetAbonne()) return reserveCarnet();
@@ -660,6 +746,106 @@ function mesuresDe(st) {
     ["lt", "Longueur taille", 1], ...age, ...sein];
   return [];
 }
+// ---------------- espace employé (comme EspaceEmploye.kt de Carnet IA) ----------------
+async function mesAteliersEmploye() {
+  const m = db.collection("membres").doc(E.uid), liste = {};
+  const fi = await m.collection("ateliers").get().catch(() => null);
+  if (fi) fi.docs.forEach((f) => { const a = f.get("atelier") || f.id; liste[a] = { atelier: a, role: f.get("role") || "", employeId: f.get("employeId") || "", nom: f.get("nom") || "", nomAtelier: f.get("nomAtelier") || "" }; });
+  const anc = await m.get().catch(() => null);
+  if (anc && anc.exists) { const a = anc.get("atelier") || ""; if (a && a !== E.uid && !liste[a]) liste[a] = { atelier: a, role: anc.get("role") || "", employeId: anc.get("employeId") || "", nom: anc.get("nom") || "", nomAtelier: "" }; }
+  return Object.values(liste).filter((x) => x.role === "employe" && x.employeId);
+}
+const jsonListe = (t) => { try { const a = JSON.parse(t || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+
+async function ecranEspaceEmploye(choisi) {
+  ecran('<div class="charge">Lecture de vos travaux…</div>');
+  let ateliers;
+  try { ateliers = await mesAteliersEmploye(); } catch (e) { ateliers = []; }
+  if (!ateliers.length) {
+    ecran(`<div class="carte"><h3>🧵 Espace employé</h3>
+      <p>Ce compte n'est employé dans aucun atelier.</p>
+      <p class="doux">Pour devenir employé, le propriétaire de l'atelier vous ajoute dans Personnel, puis vous entrez le code de l'atelier dans l'application Carnet IA (Mon compte). Votre espace apparaît alors ici aussi.</p></div>`);
+    return;
+  }
+  const ac = choisi || ateliers[0];
+  const empRef = db.collection("ateliers").doc(ac.atelier).collection("employes").doc(ac.employeId);
+  let fiche, confies;
+  try { [fiche, confies] = await Promise.all([empRef.get(), empRef.collection("confies").get()]); }
+  catch (e) { ecran('<div class="bandeau erreur">Votre espace n\'a pas pu être lu. Vérifiez Internet, ou demandez au propriétaire si votre accès existe toujours.</div>'); return; }
+  const f = (k, d) => fiche.exists && fiche.get(k) != null ? fiche.get(k) : d;
+  const travaux = jsonListe(f("travaux", "[]")).sort((a, b) => (b.jour || 0) - (a.jour || 0));
+  const payeConnu = fiche.exists && fiche.get("paye") != null;
+  const paiements = jsonListe(f("paiements", "[]")).sort((a, b) => (b.jour || 0) - (a.jour || 0));
+  const gagne = Number(f("gagne", 0)), paye = Number(f("paye", 0));
+  const cf = confies.docs.map((c) => ({ id: c.id, vetement: c.get("vetement") || "", confieLe: c.get("confieLe") || 0,
+    photosModele: jsonListe(c.get("photosModele")), photosTissu: jsonListe(c.get("photosTissu")),
+    mesures: jsonListe(c.get("mesures")), recommandations: c.get("recommandations") || "", vocaux: jsonListe(c.get("vocaux")) }))
+    .sort((a, b) => b.confieLe - a.confieLe);
+  const mode = f("modePaie", ""), montant = Number(f("montant", 0));
+  ecran(`${ateliers.length > 1 ? `<div class="onglets">${ateliers.map((a, i) => `<button class="${a.atelier === ac.atelier ? "actif" : ""}" data-at="${i}">${esc(a.nomAtelier || "Atelier " + (i + 1))}</button>`).join("")}</div>` : ""}
+    <div class="carte"><h3>${esc(f("nom", ac.nom) || "Mon espace")}</h3>
+      ${mode ? `<p class="doux">Paie : ${esc(mode)}${montant ? " · " + fcfa(montant) : ""}</p>` : ""}
+      <div class="ligne"><span>Gagné (travaux validés)</span><span><b>${fcfa(gagne)}</b></span></div>
+      ${payeConnu ? `<div class="ligne"><span>Déjà payé</span><span>${fcfa(paye)}</span></div><div class="ligne"><span>Reste à recevoir</span><span><b>${fcfa(Math.max(gagne - paye, 0))}</b></span></div>` : ""}
+    </div>
+    <div class="carte"><h3>📦 Travaux confiés (${cf.length})</h3>
+      ${cf.length ? cf.map((c, i) => `<div class="client" data-c="${i}" role="button" tabindex="0"><span>${esc(c.vetement || "Travail")}</span><span class="doux">${c.confieLe ? dateFr(c.confieLe) : ""}</span></div>`).join("") : '<p class="doux">Aucun travail confié pour le moment.</p>'}
+    </div>
+    <button class="btn principal" id="declarer">+ Déclarer un travail fait</button>
+    <div class="carte"><h3>🧾 Mes travaux</h3>
+      ${travaux.length ? travaux.map((t) => `<div class="ligne"><span>${esc(t.description || "")} ×${t.quantite || 1}<br><small class="doux">${t.jour ? dateFr(t.jour) : ""} · ${t.valide ? "✔ validé" : "en attente de validation"}</small></span><span>${t.valide ? fcfa(t.montant || 0) : ""}</span></div>`).join("") : '<p class="doux">Aucun travail déclaré.</p>'}
+    </div>
+    ${payeConnu && paiements.length ? `<div class="carte"><h3>💵 Mes paiements</h3>${paiements.map((p) => `<div class="ligne"><span>${dateFr(p.jour)}</span><span>${fcfa(p.montant)}</span></div>`).join("")}</div>` : ""}
+    <button class="btn" id="actu">↻ Actualiser</button>`);
+  document.querySelectorAll("[data-at]").forEach((b) => b.onclick = () => ecranEspaceEmploye(ateliers[+b.dataset.at]));
+  document.querySelectorAll("[data-c]").forEach((el) => el.onclick = () => aller(page(() => ecranTravailConfie(ac, cf[+el.dataset.c]), cf[+el.dataset.c].vetement || "Travail"), cf[+el.dataset.c].vetement || "Travail"));
+  $("#declarer").onclick = () => aller(page(() => ecranDeclarer(ac, cf, null), "Déclarer un travail"), "Déclarer un travail");
+  $("#actu").onclick = () => ecranEspaceEmploye(ac);
+}
+
+async function ecranTravailConfie(ac, c) {
+  const ph = (l, titre) => l.length ? `<div class="carte"><h3>${titre}</h3><div class="photos">${l.map((n) => `<img data-photo="${esc(n)}" alt="${titre}">`).join("")}</div></div>` : "";
+  ecran(`<div class="carte"><h3>${esc(c.vetement || "Travail")}</h3><p class="doux">Confié le ${c.confieLe ? dateFr(c.confieLe) : "—"}</p></div>
+    ${c.mesures.length ? `<div class="carte"><h3>📏 Mesures</h3>${c.mesures.map((m) => `<div class="ligne"><span>${esc(m.nom)}</span><span><b>${String(m.valeur).replace(".", ",")} cm</b></span></div>`).join("")}</div>` : ""}
+    ${c.recommandations ? `<div class="carte"><h3>💬 Recommandations du client</h3><p>${esc(c.recommandations)}</p></div>` : ""}
+    ${c.vocaux.length ? `<div class="carte"><h3>🎙 Messages vocaux</h3>${c.vocaux.map((n) => `<audio controls data-vocal="${esc(n)}" style="width:100%;margin-top:6px"></audio>`).join("")}</div>` : ""}
+    ${ph(c.photosModele, "Photos du modèle")}${ph(c.photosTissu, "Photos du tissu")}
+    <button class="btn principal" id="fait">✔ Déclarer ce travail fait</button>`);
+  $("#fait").onclick = () => aller(page(() => ecranDeclarer(ac, [c], c), "Déclarer un travail"), "Déclarer un travail");
+  const lire = async (nom) => { const d = await db.collection("utilisateurs").doc(ac.atelier).collection("photos").doc(nom).get(); const o = d.exists ? d.get("o") : null; return o ? o.toBase64() : null; };
+  document.querySelectorAll("[data-photo]").forEach(async (img) => { try { const b = await lire(img.dataset.photo); if (b) img.src = "data:image/jpeg;base64," + b; else img.replaceWith(Object.assign(document.createElement("p"), { className: "doux", textContent: "Photo pas encore envoyée par l'atelier." })); } catch (e) {} });
+  document.querySelectorAll("[data-vocal]").forEach(async (au) => { try { const b = await lire(au.dataset.vocal); if (b) au.src = "data:audio/mp4;base64," + b; } catch (e) {} });
+}
+
+function ecranDeclarer(ac, cf, travail) {
+  const auj = new Date().toISOString().slice(0, 10);
+  ecran(`<div class="carte">
+      ${cf.length > 1 || !travail ? `<label for="tr">Travail confié (facultatif)</label><select id="tr"><option value="">— Autre travail —</option>${cf.map((c, i) => `<option value="${i}" ${travail === c ? "selected" : ""}>${esc(c.vetement || "Travail")}</option>`).join("")}</select>` : ""}
+      <label for="desc">Travail fait</label><input id="desc" value="${esc(travail ? travail.vetement : "")}" placeholder="Ex. : chemise homme">
+      <label for="qte">Quantité</label><input id="qte" inputmode="numeric" value="1">
+      <label for="jour">Jour</label><input id="jour" type="date" value="${auj}">
+      <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
+      <button class="btn principal" id="env">Envoyer au propriétaire</button>
+      <p class="doux">Le propriétaire valide ensuite le travail ; le montant apparaît alors dans « Mes travaux ».</p></div>`);
+  const sel = $("#tr"); if (sel) sel.onchange = () => { const c = cf[+sel.value]; if (c && !$("#desc").value.trim()) $("#desc").value = c.vetement; };
+  $("#env").onclick = async () => {
+    const err = (m) => { const e = $("#err"); e.textContent = m; e.classList.toggle("cache", !m); };
+    const desc = $("#desc").value.trim(), q = parseInt($("#qte").value, 10), j = new Date($("#jour").value + "T12:00:00").getTime();
+    if (!desc) return err("Indiquez le travail fait.");
+    if (!(q > 0)) return err("La quantité doit être au moins 1.");
+    const c = sel ? cf[+sel.value] : travail;
+    $("#env").disabled = true; $("#env").textContent = "Envoi…";
+    try {
+      const at = db.collection("ateliers").doc(ac.atelier), b = db.batch();
+      b.set(at.collection("employes").doc(ac.employeId).collection("declarations").doc(uuid()),
+        { commandeId: c ? c.id : "", description: desc, quantite: q, jour: isNaN(j) ? Date.now() : j, m: firebase.firestore.FieldValue.serverTimestamp() });
+      b.set(at.collection("etat").doc("declarations"), { jeton: uuid() });
+      await b.commit();
+      retour();
+    } catch (e) { err("L'envoi n'a pas abouti. Vérifiez la connexion internet, puis réessayez."); $("#env").disabled = false; $("#env").textContent = "Envoyer au propriétaire"; }
+  };
+}
+
 function ecranTap(st) {
   st.categorie = st.categorie || (st.client ? categorieDuClient(st.client) : "Femme");
   if (!st.vetement || (st.vetement === "Jupe" && !jupesOk(st.categorie))) st.vetement = jupesOk(st.categorie) ? "Jupe" : "Pantalon";
@@ -673,7 +859,7 @@ function ecranTap(st) {
       <button class="btn petit" id="choisirClient">${st.client ? "Changer de client" : "Choisir un client de Carnet"}</button>
     </div>
     <div class="carte"><h3>Catégorie</h3>
-      <div class="grille">${["Homme", "Femme", "Garçon", "Fille"].map((c) => `<button class="choix ${st.categorie === c ? "actif" : ""}" data-cat="${c}" aria-pressed="${st.categorie === c}">${c}</button>`).join("")}</div>
+      <div class="grille cats">${[["Homme", "👨🏾", "homme"], ["Femme", "👩🏾", "femme"], ["Garçon", "👦🏾", "garcon"], ["Fille", "👧🏾", "fille"]].map(([c, ico, cl]) => `<button class="cat ${cl} ${st.categorie === c ? "actif" : ""}" data-cat="${c}" aria-pressed="${st.categorie === c}"><span class="ico" aria-hidden="true">${ico}</span>${c}</button>`).join("")}</div>
     </div>
     <div class="carte"><h3>Vêtement</h3>
       <div class="grille">${vetementsDe(st.categorie).map(([v, lot]) => lot
@@ -742,10 +928,9 @@ function afficherPatron(st) {
   const corps = $("#corps");
   if (!ouvert) {
     corps.innerHTML = `<div class="carte voile"><h3>🔒 Réservé aux abonnés TAP</h3>
-      <p class="doux">Le devant est offert pendant l'essai. Pour voir cette partie, abonnez-vous dans l'application TAP, avec le même compte : le site s'ouvrira aussitôt.</p>
-      <a class="btn principal" style="text-decoration:none" href="${LIEN_TAP}">Ouvrir TAP sur le Play Store</a>
-      <button class="btn" id="dejaAbonne">Je suis déjà abonné : actualiser</button></div>`;
-    $("#dejaAbonne").onclick = async () => { await API.chargerTout().catch(() => {}); afficherPatron(st); };
+      <p class="doux">Le devant est offert. Pour voir cette partie, payez l'abonnement TAP ici, par mobile money : il s'active tout seul.</p>
+      ${boutonsPayer("tap")}</div>`;
+    brancherActualiser(() => afficherPatron(st));
     return;
   }
   let html = "";
@@ -758,6 +943,7 @@ function afficherPatron(st) {
     <div class="zoom"><button class="zm" data-d="-1" aria-label="Réduire">−</button><button class="zm" data-d="1" aria-label="Agrandir">+</button>
     <button class="tourner" aria-pressed="${!!st.tourne}" aria-label="Tourner le patron" style="width:auto;padding:0 12px;font-size:15px">⟲ ${st.tourne ? "Mettre debout" : "Coucher"}</button>
     <button class="mode" data-m="video" aria-pressed="${st.mode === "video"}" style="width:auto;padding:0 12px;font-size:15px">🎬 Vidéo</button>
+    ${/^Jupe/.test(st.modele) ? `<button id="b3d" style="width:auto;padding:0 12px;font-size:15px">🧊 3D</button>` : ""}
     <button class="mode" data-m="pieces" aria-pressed="${st.mode === "pieces"}" style="width:auto;padding:0 12px;font-size:15px">✂ ${st.mode === "pieces" ? "Patron" : "Pièces"}</button>
     <span>${z === 1 ? "Tout le patron est à l'écran. + pour agrandir." : "Agrandi ×" + z + " : faites glisser l'image."}</span></div>
     ${st.mode === "video" ? `<div class="carte lecteur"><p id="phrase" aria-live="polite" style="font-size:18px;margin:0 0 8px;min-height:48px"></p>
@@ -768,7 +954,10 @@ function afficherPatron(st) {
       <p class="doux" style="margin-top:8px">Ajoutez la valeur de couture autour des pièces. La ceinture est une pièce à part.</p>
       <button class="btn" onclick="window.print()">🖨 Imprimer</button>
       <button class="btn" id="reelle">📏 Imprimer à taille réelle (pages A4)</button></div></div>`;
-  corps.innerHTML = html;
+  const sep = st.mode === "pieces" ? p.pieces.filter((pc) => pc.parties).map((pc) => `<div class="carte"><h3>✂ ${esc(pc.titre)} — ${pc.parties.length} pièces séparées</h3><p class="doux">Les surfaces hachurées sont à retirer. Ajoutez la valeur de couture autour de chaque pièce.</p><div class="separees">` + pc.parties.map((q, i) => `<div class="piece"><h4><span class="pastille" style="background:${COUL_PIECE[q.coul]}">${i + 1}</span> ${esc(q.nom)} <span class="doux" style="font-weight:400">· ${esc(pc.coupe)}</span></h4>
+      <div class="cadre">${svgPiece({ ...pc, titre: q.nom, contour: q.contour, lignes: [], traits: [], gris: [], fond: null, ref: null, pince: null, fente: null }, 1, false, { pieces: true, seule: true, coul: q.coul })}</div></div>`).join("") + "</div></div>").join("") : "";
+  corps.innerHTML = html + sep + '<div id="zone3d"></div>';
+  if ($("#b3d")) $("#b3d").onclick = () => { ouvrir3D(st); setTimeout(() => $("#zone3d").scrollIntoView({ behavior: "smooth" }), 200); };
   corps.querySelectorAll(".tourner").forEach((b) => b.onclick = () => { st.tourne = !st.tourne; afficherPatron(st); });
   corps.querySelectorAll(".mode").forEach((b) => b.onclick = () => { arreterVideo(); st.mode = st.mode === b.dataset.m ? null : b.dataset.m; afficherPatron(st); });
   $("#reelle").onclick = () => imprimerTailleReelle(p, st);
@@ -801,8 +990,18 @@ function etapesVideo(p) {
   });
   const restants = noms.filter((m) => !vus.has(m));
   if (restants.length) et.push({ txt: "Placez aussi les points " + restants.join(", ") + ".", pts: restants, traits: 0, contour: false });
-  const nt = (pc.traits || []).length;
-  if (nt) et.push({ txt: "Reliez les points : tracez les lignes et les courbes.", pts: [], traits: nt, contour: false });
+  const nt = (pc.traits || []).length, dd = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const nomPres = (q) => { let best = null, bd = 0.6; Object.entries(pc.points).forEach(([n, p]) => { const d = dd(p, q); if (d < bd) { bd = d; best = n; } }); return best; };
+  // le contour, segment par segment et courbe par courbe (coupé aux points nommés)
+  const ct = pc.contour, coupes = [];
+  if (ct.length) { ct.forEach((q, i) => { const n = nomPres(q); if (n && (!coupes.length || coupes[coupes.length - 1].n !== n)) coupes.push({ i, n }); }); }
+  const segs = [];
+  if (coupes.length >= 2) { for (let k = 0; k < coupes.length; k++) { const a = coupes[k], b = coupes[(k + 1) % coupes.length]; const l = b.i > a.i ? ct.slice(a.i, b.i + 1) : [...ct.slice(a.i), ...ct.slice(0, b.i + 1)]; if (l.length >= 2 && a.n !== b.n) segs.push({ l, txt: (l.length > 3 ? "Courbe" : "Ligne") + " de " + a.n + " à " + b.n + "." }); } }
+  else if (ct.length) segs.push({ l: [...ct, ct[0]], txt: "Tracez le contour." });
+  if (segs.length) et.push({ txt: "On trace maintenant le contour, segment par segment.", pts: [], traits: 0, segs: 0, contour: false, lst: segs });
+  segs.forEach((sg, k) => et.push({ txt: sg.txt, pts: [], traits: 0, segs: k + 1, contour: false, lst: segs, anime: { t: "c", k } }));
+  (pc.traits || []).forEach((tr, i) => { const a = nomPres(tr[0]), b = nomPres(tr[tr.length - 1]);
+    et.push({ txt: (tr.length > 3 ? "Courbe" : "Ligne") + (a && b && a !== b ? " de " + a + " à " + b : " intérieure") + ".", pts: [], traits: i + 1, segs: segs.length, contour: false, lst: segs, anime: { t: "t", i } }); });
   et.push({ txt: pc.contour.length ? "Voici le contour de la pièce. " + pc.coupe.charAt(0).toUpperCase() + pc.coupe.slice(1) + ". N'oubliez pas la valeur de couture." : "Le schéma est terminé. N'oubliez pas la valeur de couture.", pts: [], traits: nt, contour: true });
   return et;
 }
@@ -814,10 +1013,10 @@ function lancerVideo(st, p) {
   const montrer = () => {
     if (v.fini) return;
     const e = et[v.i], visibles = new Set(et.slice(0, v.i + 1).flatMap((x) => x.pts));
-    cadre.innerHTML = svgPiece(pc, st.zoom || 1, !!st.tourne, { video: { points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne } });
+    cadre.innerHTML = svgPiece(pc, st.zoom || 1, !!st.tourne, { video: { points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime } });
     $("#phrase").textContent = (v.i + 1) + "/" + et.length + " — " + e.txt;
-    const etape = v.i, duree = 1200 + e.txt.length * 65;        // durée de lecture estimée (si la voix ne répond pas)
-    const suite = () => { if (v.fini || v.pause || v.i !== etape) return; clearTimeout(v.minuteur); if (v.i < et.length - 1) { v.i++; montrer(); } };
+    const etape = v.i, duree = Math.max(1200 + e.txt.length * 65, e.anime ? 3000 : 0), debut = Date.now(), mini = e.anime ? 2900 : 0;        // le trait finit de se tracer avant l'étape suivante
+    const suite = () => { if (v.fini || v.pause || v.i !== etape) return; if (Date.now() - debut < mini) { clearTimeout(v.minuteur); v.minuteur = setTimeout(suite, mini - (Date.now() - debut)); return; } clearTimeout(v.minuteur); if (v.i < et.length - 1) { v.i++; montrer(); } };
     clearTimeout(v.minuteur);
     if (v.voix && window.speechSynthesis) {
       try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(e.txt); u.lang = "fr-FR"; u.rate = 0.95;
@@ -833,6 +1032,78 @@ function lancerVideo(st, p) {
   $("#vVoix").textContent = "🔊 Voix : " + (v.voix ? "oui" : "non");
   $("#vStop").onclick = () => { arreterVideo(); st.mode = null; afficherPatron(st); };
   montrer();
+}
+
+// ---------------- VUE 3D (jupes) : les pièces assemblées autour du corps, comme dans TAP ----------------
+// Le serveur envoie la grille des points de chaque pièce ; le site la dessine (WebGL, sans bibliothèque).
+async function ouvrir3D(st) {
+  const zone = $("#zone3d"); if (!zone) return;
+  if (!tapAbonne()) { zone.innerHTML = `<div class="carte voile"><h3>🔒 La 3D est réservée aux abonnés TAP</h3>${boutonsPayer("tap")}</div>`; brancherActualiser(() => afficherPatron(st)); return; }
+  zone.innerHTML = '<div class="carte charge">Assemblage des pièces en 3D…</div>';
+  const mes = {}; mesuresDe(st).forEach(([k]) => mes[k] = nombre(st.m[k])); mes.traine = st.traine == null ? 15 : st.traine;
+  let r; try { r = await API.calculer({ modele: st.modele, categorie: st.categorie, mesures: mes, vue3d: true }); } catch (e) { r = { erreur: "Le serveur ne répond pas." }; }
+  if (!r || r.erreur || !r.scenes3d) { zone.innerHTML = `<div class="bandeau erreur">${esc((r && r.erreur) || "Erreur")}</div>`; return; }
+  st.sc3d = Math.min(st.sc3d || 0, r.scenes3d.length - 1);
+  zone.innerHTML = `<div class="carte"><h3>🧊 Vue 3D — ${esc(r.scenes3d[st.sc3d].titre)}</h3>
+    ${r.scenes3d.length > 1 ? `<div class="onglets">${r.scenes3d.map((x, i) => `<button class="${i === st.sc3d ? "actif" : ""}" data-sc="${i}">${esc(x.titre)}</button>`).join("")}</div>` : ""}
+    <canvas id="c3d" style="width:100%;height:60vh;touch-action:none;background:linear-gradient(#f4f7fc,#dfe6f2);border-radius:12px;cursor:grab"></canvas>
+    <div class="rangee" style="flex-wrap:wrap;margin-top:6px"><button class="btn petit" data-v="0">Face</button><button class="btn petit" data-v="0.7854">3/4</button><button class="btn petit" data-v="1.5708">Profil</button><button class="btn petit" data-v="3.1416">Dos</button><button class="btn petit" id="z3m">−</button><button class="btn petit" id="z3p">+</button><button class="btn petit" id="f3d">✖ Fermer</button></div>
+    <p class="doux">Glissez pour tourner. Chaque pièce garde sa couleur ; les traits bleus sont les coutures.</p></div>`;
+  zone.querySelectorAll("[data-sc]").forEach((b) => b.onclick = () => { st.sc3d = +b.dataset.sc; ouvrir3D(st); });
+  $("#f3d").onclick = () => { zone.innerHTML = ""; };
+  dessiner3D($("#c3d"), r.scenes3d[st.sc3d].scene);
+}
+function dessiner3D(cv, scene) {
+  const gl = cv.getContext("webgl", { antialias: true }); if (!gl) { cv.replaceWith(Object.assign(document.createElement("p"), { textContent: "Ce navigateur n'affiche pas la 3D." })); return; }
+  const hexa = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+  const P = [], N = [], C = [], T = [], L = [];
+  for (const pc of scene.pieces) {
+    const base = P.length / 3, cols = pc.nU + 1, rows = pc.nV + 1, g = pc.g, col = hexa(pc.coul), nor = new Float32Array(cols * rows * 3);
+    const at = (j, r) => [g[(j * rows + r) * 3], g[(j * rows + r) * 3 + 1], g[(j * rows + r) * 3 + 2]];
+    const tris = [];
+    for (let j = 0; j < pc.nU; j++) for (let r = 0; r < pc.nV; r++) { const a = j * rows + r, b = a + 1, c = a + rows, d = c + 1; tris.push([a, c, b], [b, c, d]); }
+    for (const t of tris) {   // orientation vers l'extérieur + normales lissées
+      const p0 = at(Math.floor(t[0] / rows), t[0] % rows), p1 = at(Math.floor(t[1] / rows), t[1] % rows), p2 = at(Math.floor(t[2] / rows), t[2] % rows);
+      const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2], vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (nx * (p0[0] + p1[0] + p2[0]) + nz * (p0[2] + p1[2] + p2[2]) < 0) { const s = t[1]; t[1] = t[2]; t[2] = s; nx = -nx; ny = -ny; nz = -nz; }
+      for (const i of t) { nor[i * 3] += nx; nor[i * 3 + 1] += ny; nor[i * 3 + 2] += nz; }
+      T.push(base + t[0], base + t[1], base + t[2]);
+    }
+    for (let i = 0; i < cols * rows; i++) { const l = Math.hypot(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]) || 1; P.push(g[i * 3], g[i * 3 + 1], g[i * 3 + 2]); N.push(nor[i * 3] / l, nor[i * 3 + 1] / l, nor[i * 3 + 2] / l); C.push(...col); }
+    for (const j of pc.pli ? [pc.nU] : [0, pc.nU]) for (let r = 0; r < pc.nV; r++) L.push(base + j * rows + r, base + j * rows + r + 1);
+  }
+  const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, "attribute vec3 p,n,c;uniform mat4 m;uniform float lig;varying vec3 vc;void main(){vec4 q=m*vec4(p,1.);gl_Position=q;vec3 nn=normalize((m*vec4(n,0.)).xyz);float d=abs(dot(nn,normalize(vec3(.3,.5,-1.))));vc=lig>.5?vec3(.1,.14,.5):c*(.42+.62*d);}"));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, "precision mediump float;varying vec3 vc;void main(){gl_FragColor=vec4(vc,1.);}"));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const buf = (arr, nom) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); const l = gl.getAttribLocation(prog, nom); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0); };
+  buf(P, "p"); buf(N, "n"); buf(C, "c");
+  const ext = gl.getExtension("OES_element_index_uint"), Idx = ext ? Uint32Array : Uint16Array, typ = ext ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Idx(T), gl.STATIC_DRAW);
+  const lb = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Idx(L), gl.STATIC_DRAW);
+  const um = gl.getUniformLocation(prog, "m"), ul = gl.getUniformLocation(prog, "lig");
+  let rx = 0.25, ry = 0.6, zoom = 1; const H = scene.hauteur || 100;
+  const rendre = () => {
+    const w = cv.clientWidth * devicePixelRatio, h = cv.clientHeight * devicePixelRatio; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+    const s = 1.7 * zoom / (H * 1.15), ax = s * h / w, cy = Math.cos(ry), sy = Math.sin(ry), cx = Math.cos(rx), sx = Math.sin(rx);
+    // rotation Y puis X, échelle, z vers la profondeur (colonnes WebGL)
+    const k = 0.004, m = [ax * cy, s * sx * sy, k * cx * sy, 0, 0, s * cx, -k * sx, 0, ax * sy, -s * sx * cy, -k * cx * cy, 0, 0, 0, 0, 1];
+    gl.uniformMatrix4fv(um, false, m);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
+    gl.uniform1f(ul, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.drawElements(gl.TRIANGLES, T.length, typ, 0);
+    gl.uniform1f(ul, 1); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lb); gl.drawElements(gl.LINES, L.length, typ, 0);
+  };
+  let tirer = null;
+  cv.onpointerdown = (e) => { tirer = [e.clientX, e.clientY, ry, rx]; cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; };
+  cv.onpointermove = (e) => { if (!tirer) return; ry = tirer[2] + (e.clientX - tirer[0]) * 0.01; rx = Math.max(-1.2, Math.min(1.2, tirer[3] + (e.clientY - tirer[1]) * 0.01)); rendre(); };
+  cv.onpointerup = () => { tirer = null; cv.style.cursor = "grab"; };
+  cv.onwheel = (e) => { e.preventDefault(); zoom = Math.max(0.5, Math.min(3, zoom * (e.deltaY < 0 ? 1.1 : 0.9))); rendre(); };
+  document.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => { ry = +b.dataset.v; rx = 0.15; rendre(); });
+  $("#z3m").onclick = () => { zoom = Math.max(0.5, zoom / 1.2); rendre(); }; $("#z3p").onclick = () => { zoom = Math.min(3, zoom * 1.2); rendre(); };
+  rendre(); window.addEventListener("resize", rendre);
 }
 
 // ---------------- IMPRESSION À TAILLE RÉELLE ----------------
@@ -871,13 +1142,16 @@ function imprimerTailleReelle(p, st) {
 
 // ---------------- dessin d'une pièce (SVG) ----------------
 // [tourne] : la pièce est couchée pour remplir un écran large : V1 en bas, A à droite, G à gauche (B, D, F, H en haut).
+const COUL_PIECE = { p1: "#8fbaf5", p2: "#f7cf7a", petit: "#9fdca9", dos: "#f8b27c", manche: "#a9dd9b" };
 function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   const T = tourne ? (p) => [-p[1], p[0]] : (p) => [p[0], p[1]];
   const ct = pc.contour.map(T), tousPts = Object.entries(pc.points).map(([n, p]) => [n, T(p)]);
   const pieceSeule = !!opt.pieces, video = opt.video;           // video : { points: Set des noms montrés, traits: nombre, contour: bool, surligne: nom }
-  const pts = pieceSeule ? [] : video ? tousPts.filter(([n]) => video.points.has(n)) : tousPts;
+  const parts = pieceSeule && pc.parties && !opt.seule ? pc.parties.map((q) => ({ ...q, contour: q.contour.map(T) })) : null;
+  const surBord = (p, listes) => listes.some((l) => l.some((q, i) => { const r = l[(i + 1) % l.length], dx = r[0] - q[0], dy = r[1] - q[1], n2 = dx * dx + dy * dy, t = n2 ? Math.max(0, Math.min(1, ((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / n2)) : 0; return Math.hypot(q[0] + t * dx - p[0], q[1] + t * dy - p[1]) < 0.35; }));
+  const pts = opt.seule ? tousPts.filter(([, p]) => surBord(p, [ct])) : parts ? tousPts.filter(([, p]) => surBord(p, parts.map((q) => q.contour))) : pieceSeule ? [] : video ? tousPts.filter(([n]) => video.points.has(n)) : tousPts;
   const fond = pc.fond ? pc.fond.map(T) : [], extra = [...(pc.traits || []), ...(pc.gris || [])].flat().map(T), refs = pc.ref ? Object.entries(pc.ref).map(([n, p]) => [n, T(p)]) : [];
-  const tous = [...ct, ...tousPts.map((x) => x[1]), ...fond, ...extra, ...refs.map((x) => x[1]), T([0, 0])];
+  const tous = opt.seule ? [...ct] : [...ct, ...tousPts.map((x) => x[1]), ...fond, ...extra, ...refs.map((x) => x[1]), T([0, 0]), ...(parts ? parts.flatMap((q) => q.contour) : [])];
   let x0 = Math.min(...tous.map((p) => p[0])), x1 = Math.max(...tous.map((p) => p[0]));
   let y0 = Math.min(...tous.map((p) => p[1])), y1 = Math.max(...tous.map((p) => p[1]));
   x0 -= 13; x1 += 9; y0 -= 9; y1 += 7;
@@ -902,10 +1176,21 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   if (pieceSeule) { /* rien */ } else if (!tourne) s += `<line x1="${X(0)}" y1="0" x2="${X(0)}" y2="${H}" stroke="#1e5bd6" stroke-width="${fs(1.4)}" stroke-dasharray="8 5"/><text x="${X(0) + 4}" y="${H - 6 * f}" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
   else s += `<line x1="0" y1="${Y(0)}" x2="${W}" y2="${Y(0)}" stroke="#1e5bd6" stroke-width="${fs(1.4)}" stroke-dasharray="8 5"/><text x="${W - 4}" y="${Y(0) + 19 * f}" text-anchor="end" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
   if (fond.length && !pieceSeule && !video) s += `<polyline points="${poly(fond)}" fill="none" stroke="#9e9e9e" stroke-width="${fs(1.3)}" stroke-dasharray="6 4"/>`;
-  if (!video || video.contour) s += `<polygon points="${poly(ct)}" fill="${pieceSeule ? "#bcd5ff" : "#cfe2ff"}" fill-opacity="${pieceSeule ? ".8" : ".45"}" stroke="#16237d" stroke-width="${fs(pieceSeule ? 3 : 2.2)}" stroke-linejoin="round"/>`;
-  if (pc.pince) s += `<polyline points="${poly(pc.pince.map(T))}" fill="none" stroke="#16237d" stroke-width="${fs(1.5)}"/>`;
+  if (parts) {
+    s += `<defs><pattern id="hach" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="10" stroke="#555" stroke-width="2"/></pattern></defs>`;
+    parts.forEach((q, i) => { s += `<polygon points="${poly(q.contour)}" fill="${COUL_PIECE[q.coul] || "#bcd5ff"}" fill-opacity=".85" stroke="#16237d" stroke-width="${fs(2.6)}" stroke-linejoin="round"/>`; });
+    (pc.hachures || []).forEach((h) => { s += `<polygon points="${poly(h.map(T))}" fill="url(#hach)" stroke="#333" stroke-width="${fs(1.2)}"/>`; });
+    parts.forEach((q, i) => { const c = q.contour, cx = c.reduce((a, p) => a + p[0], 0) / c.length, cy = c.reduce((a, p) => a + p[1], 0) / c.length;
+      s += `<circle cx="${X(cx)}" cy="${Y(cy)}" r="${fs(17)}" fill="#fff" stroke="#16237d" stroke-width="${fs(2)}"/><text x="${X(cx)}" y="${Y(cy) + 7 * f}" text-anchor="middle" font-size="${fs(20)}" font-weight="800" fill="#16237d">${i + 1}</text>`; });
+  } else if (pieceSeule && pc.hachures && !opt.seule) {
+    s += `<defs><pattern id="hach" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="10" stroke="#555" stroke-width="2"/></pattern></defs>`;
+    s += `<polygon points="${poly(ct)}" fill="${COUL_PIECE[opt.coul] || "#bcd5ff"}" fill-opacity=".8" stroke="#16237d" stroke-width="${fs(3)}" stroke-linejoin="round"/>`;
+    pc.hachures.forEach((h) => { s += `<polygon points="${poly(h.map(T))}" fill="url(#hach)" stroke="#333" stroke-width="${fs(1.2)}"/>`; });
+  } else if (!video || video.contour) s += `<polygon points="${poly(ct)}" fill="${pieceSeule ? (COUL_PIECE[opt.coul] || "#bcd5ff") : "#cfe2ff"}" fill-opacity="${pieceSeule ? ".8" : ".45"}" stroke="#16237d" stroke-width="${fs(pieceSeule ? 3 : 2.2)}" stroke-linejoin="round"/>`;
+  if (pc.pince && !parts) s += `<polyline points="${poly(pc.pince.map(T))}" fill="none" stroke="#16237d" stroke-width="${fs(1.5)}"/>`;
   if (!pieceSeule && !video) (pc.gris || []).forEach((tr) => { s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#9e9e9e" stroke-width="${fs(1.4)}" stroke-dasharray="6 4"/>`; });
-  (pc.traits || []).slice(0, video ? video.traits : pieceSeule ? (ct.length ? 0 : 999) : 999).forEach((tr) => { s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#1565c0" stroke-width="${fs(1.6)}"/>`; });
+  if (video && !video.contour && video.lst) video.lst.slice(0, video.segs).forEach((sg, k) => { const an = video.anime && video.anime.t === "c" && video.anime.k === k; s += `<polyline points="${poly(sg.l.map(T))}" fill="none" stroke="#c62828" stroke-width="${fs(2.6)}" stroke-linejoin="round"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
+  (pc.traits || []).slice(0, video ? video.traits : pieceSeule ? (ct.length ? 0 : 999) : 999).forEach((tr, i) => { const an = video && video.anime && video.anime.t === "t" && video.anime.i === i; s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#1565c0" stroke-width="${fs(1.6)}"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
   if (!pieceSeule && !video) refs.forEach(([n, p]) => { s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${fs(3)}" fill="#9e9e9e"/><text x="${X(p[0]) + 5 * f}" y="${Y(p[1]) + 16 * f}" font-size="${fs(13)}" fill="#757575">${esc(n)}</text>`; });
   if (pc.fente) s += `<polyline points="${poly(pc.fente.map(T))}" fill="none" stroke="#b71c1c" stroke-width="${fs(2.4)}" stroke-dasharray="7 5"/>`;
   // Les lettres des points : chaque nom est placé autour de son point, à l'endroit libre
