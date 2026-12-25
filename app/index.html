@@ -1236,6 +1236,12 @@ function phraseValeur(nom, v) {
 }
 // Le tissu de la vidéo (comme TAP) : plié en deux ; V1 sur le pli, ou côté lisières (veste : V1 à 3 cm des lisières ;
 // pantalon et manche de veste : V1 juste après la lisière) ; jupe évasée et robe évasée : pli en biais, montré en animation.
+// tissu plié en biais : un triangle dont le grand côté (le pli) est sur V1 ; assez grand pour contenir toute la pièce
+function triangleBiais(pc) {
+  const l = [...pc.contour, ...Object.values(pc.points)], xs = l.map((q) => q[0]), gauche = xs.reduce((a, b) => a + b, 0) / Math.max(xs.length, 1) < 0, sg = gauche ? -1 : 1;
+  const y0 = Math.min(...l.map((q) => q[1] - Math.abs(q[0]))) - 4, y1 = Math.max(...l.map((q) => q[1] + Math.abs(q[0]))) + 4;
+  return [[0, y0], [0, y1], [sg * (y1 - y0) / 2, (y0 + y1) / 2]];
+}
 function regleTissu(pc) {
   const t = (pc.titre || "").toUpperCase(), pli = pc.pli || (/pli/i.test(pc.coupe || "") && !/D-C/.test(pc.coupe || ""));
   if (pc.sansV1) return { mode: "libre", txt: "Posez le tissu bien à plat. La lisière ne fait pas partie du traçage." };
@@ -1251,7 +1257,12 @@ function regleTissu(pc) {
   return lis(1, "V1 se place côté lisières.");
 }
 function etapesVideo(p) {
-  const pc = p.pieces[0], noms = Object.keys(pc.points), vus = new Set(), et = [];
+  let toutes = [];
+  p.pieces.forEach((q, k) => { const e = etapesVideoPiece(p, k); if (k > 0 && e.length) e[0].txt = "Maintenant : " + q.titre.toLowerCase() + ". " + e[0].txt; toutes = toutes.concat(e.map((x) => ({ ...x, piece: k }))); });
+  return toutes;
+}
+function etapesVideoPiece(p, kp) {
+  const pc = p.pieces[kp], noms = Object.keys(pc.points), vus = new Set(), et = [];
   const dd = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const nomPres = (q) => { let best = null, bd = 0.6; Object.entries(pc.points).forEach(([n, pp]) => { const d = dd(pp, q); if (d < bd) { bd = d; best = n; } }); return best; };
   // le contour, coupé aux points nommés : un morceau = un segment ou une courbe entre 2 points
@@ -1273,13 +1284,15 @@ function etapesVideo(p) {
     traits.forEach((tr) => { if (traitsFaits.has(tr.i) || !tr.a || !tr.b || !tr.tous.every((n) => vus.has(n))) return; traitsFaits.add(tr.i); et.push({ txt: tr.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "t", i: tr.i }, ...copie() }); });
   };
   const rt = regleTissu(pc);
-  if (rt.biais) et.push({ txt: rt.txt, pliage: true, pts: [], traits: 0, contour: false, lst: segs, ...copie() });
+  if (rt.biais && kp === 0) et.push({ txt: rt.txt, pliage: true, pts: [], traits: 0, contour: false, lst: segs, ...copie() });
   et.push({ txt: "On trace " + pc.titre.toLowerCase() + " sur le tissu. " + (rt.biais ? "" : rt.txt + " ") + (rt.mode === "libre" ? "" : "Puis on trace les lignes de construction."), pts: [], traits: 0, contour: false, lst: segs, ...copie() });
   p.valeurs.filter(([n]) => /^L[A-Z0-9]*⬇️/.test(n)).forEach(([n, v]) => et.push({ txt: "Ligne " + n.split("⬇️")[1] + ", à " + lireCm(v) + " de la ligne du haut.", pts: [], traits: 0, contour: false, lst: segs, ...copie() }));
-  const autresPts = new Set(p.pieces.slice(1).flatMap((q) => Object.keys(q.points)).filter((m) => !noms.includes(m)));
+  const autresPts = new Set(p.pieces.filter((q, j) => j !== kp).flatMap((q) => Object.keys(q.points)).filter((m) => !noms.includes(m)));
+  const aMoi = (mots) => mots.some((m) => noms.includes(m));
   p.valeurs.filter(([n]) => !/^L[A-Z0-9]*⬇️/.test(n)).forEach(([n, v]) => {
     const mots = n.split(/➡️|⬇️|⬆️|⬅️|[ ,()=]/).map((x) => x.trim()).filter(Boolean);
     if (mots.some((m) => autresPts.has(m))) return;
+    if (kp > 0 && !aMoi(mots)) return;               // les valeurs sans lettre sont dites avec la 1re pièce
     // un point sans valeur à lui (ex. le reflet B2 de B sur un col) se place en même temps que son point de base
     const sansValeur = (m) => !p.valeurs.some(([l]) => l.split(/➡️|⬇️|⬆️|⬅️|[ ,()=]/).includes(m));
     const base = mots.filter((m) => noms.includes(m) && !vus.has(m));
@@ -1298,12 +1311,14 @@ function etapesVideo(p) {
 }
 function lancerVideo(st, p) {
   arreterVideo();
-  const et = etapesVideo(p), cadre = document.querySelector(".dessins .cadre"), pc = p.pieces[0];
+  const et = etapesVideo(p), cadres = [...document.querySelectorAll(".dessins .cadre")];
   VID = { i: 0, pause: false, voix: st.voix !== false, minuteur: null, fini: false };
   const v = VID;
   const montrer = () => {
     if (v.fini) return;
-    const e = et[v.i], visibles = new Set(et.slice(0, v.i + 1).flatMap((x) => x.pts));
+    const e = et[v.i], kp = e.piece || 0, pc = p.pieces[kp], cadre = cadres[kp] || cadres[0], visibles = new Set(et.slice(0, v.i + 1).filter((x) => (x.piece || 0) === kp).flatMap((x) => x.pts));
+    p.pieces.forEach((q, j) => { if (j === kp || !cadres[j]) return; const fin = j < kp;
+      cadres[j].innerHTML = svgPiece(q, st.zoom || 1, !!st.tourne, { video: { tissu: regleTissu(q), points: fin ? new Set(Object.keys(q.points)) : new Set(), traits: fin ? (q.traits || []).length : 0, contour: fin, segs: 0, lst: [] } }); });
     if (e.pliage) { cadre.innerHTML = `<div class="pliage"><div class="tissuP"><span>tissu</span></div><div class="rabatP"></div><p>Pli en biais = V1</p></div>`; }
     else cadre.innerHTML = svgPiece(pc, st.zoom || 1, !!st.tourne, { video: { tissu: regleTissu(pc), points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime, segsFaits: e.segsFaits, traitsFaits: e.traitsFaits } });
     $("#phrase").textContent = (v.i + 1) + "/" + et.length + " — " + e.txt;
@@ -1444,7 +1459,8 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   const surBord = (p, listes) => listes.some((l) => l.some((q, i) => { const r = l[(i + 1) % l.length], dx = r[0] - q[0], dy = r[1] - q[1], n2 = dx * dx + dy * dy, t = n2 ? Math.max(0, Math.min(1, ((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / n2)) : 0; return Math.hypot(q[0] + t * dx - p[0], q[1] + t * dy - p[1]) < 0.35; }));
   const pts = opt.seule ? tousPts.filter(([, p]) => surBord(p, [ct])) : parts ? tousPts.filter(([, p]) => surBord(p, parts.map((q) => q.contour))) : pieceSeule ? [] : video ? tousPts.filter(([n]) => video.points.has(n)) : tousPts;
   const fond = pc.fond ? pc.fond.map(T) : [], extra = [...(pc.traits || []), ...(pc.gris || [])].flat().map(T), refs = pc.ref ? Object.entries(pc.ref).map(([n, p]) => [n, T(p)]) : [];
-  const tous = opt.seule ? [...ct] : [...ct, ...tousPts.map((x) => x[1]), ...fond, ...extra, ...refs.map((x) => x[1]), T([0, 0]), ...(parts ? parts.flatMap((q) => q.contour) : [])];
+  const triBiais = video && video.tissu && video.tissu.biais ? triangleBiais(pc) : null;
+  const tous = opt.seule ? [...ct] : [...ct, ...tousPts.map((x) => x[1]), ...fond, ...extra, ...refs.map((x) => x[1]), T([0, 0]), ...(parts ? parts.flatMap((q) => q.contour) : []), ...(triBiais ? triBiais.map(T) : [])];
   let x0 = Math.min(...tous.map((p) => p[0])), x1 = Math.max(...tous.map((p) => p[0]));
   let y0 = Math.min(...tous.map((p) => p[1])), y1 = Math.max(...tous.map((p) => p[1]));
   x0 -= 13; x1 += 9; y0 -= 9; y1 += 7;
@@ -1463,7 +1479,8 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
     const bord = rt.mode === "libre" ? (gauche ? maxX + 4 : minX - 4) : rt.mode === "pli" ? 0 : (gauche ? rt.ecart : -rt.ecart), loin = gauche ? minX - 5 : maxX + 5;
     const rect = (a, b) => poly([[a, minY], [b, minY], [b, maxY], [a, maxY]].map(T));
     s += `<defs><pattern id="trame" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#f1e4cc"/><path d="M0 3H6M3 0V6" stroke="#e2cfac" stroke-width="0.7"/></pattern></defs>`;
-    s += `<polygon points="${rect(loin, bord)}" fill="url(#trame)" stroke="#c9b48a" stroke-width="${fs(1)}"/>`;
+    if (triBiais) s += `<polygon points="${poly(triBiais.map(T))}" fill="url(#trame)" stroke="#a88b55" stroke-width="${fs(1.6)}"/>`;
+    else s += `<polygon points="${rect(loin, bord)}" fill="url(#trame)" stroke="#c9b48a" stroke-width="${fs(1)}"/>`;
     if (rt.mode === "lisiere") { const l2 = bord + (gauche ? 1.6 : -1.6); s += `<polygon points="${rect(bord, l2)}" fill="#d8c39a" stroke="#b49a6a" stroke-width="${fs(1)}"/>`;
       const [lx, ly] = T([(bord + l2) / 2, (minY + maxY) / 2]); s += `<text x="${X(lx)}" y="${Y(ly)}" font-size="${fs(14)}" fill="#7a6234" text-anchor="middle" transform="rotate(${tourne ? 0 : -90} ${X(lx)} ${Y(ly)})">LISIÈRES</text>`; }
     if (rt.mode === "pli") { const a = T([0, minY]), b = T([0, maxY]); s += `<line x1="${X(a[0])}" y1="${Y(a[1])}" x2="${X(b[0])}" y2="${Y(b[1])}" stroke="#8d6e3a" stroke-width="${fs(3)}" stroke-dasharray="10 6"/>`;
