@@ -58,6 +58,7 @@ ol.etapes{margin:6px 0 0;padding-left:22px;font-size:14px;color:#333}
   <div class="choix">
     <button id="bTap" class="on" type="button">✂ TAP</button>
     <button id="bCarnet" type="button">📒 Carnet IA</button>
+    <button id="bPack" type="button">🎁 Pack TAP + Carnet IA (−10 %)</button>
   </div>
 </section>
 
@@ -153,10 +154,14 @@ const MODELES = {
 const PACKS = { homme: {nom:"Pack Homme", cats:["Homme"], red:0.25}, femme: {nom:"Pack Femme", cats:["Femme"], red:0.27},
                 tout: {nom:"Pack Homme + Femme", cats:["Homme","Femme"], red:0.35} };
 const FORMULES_CARNET = [
-  {id:"mensuel", nom:"Carnet IA · 1 mois", prix:1500},
-  {id:"6mois",   nom:"Carnet IA · 6 mois", prix:7500},
-  {id:"annuel",  nom:"Carnet IA · 1 an",   prix:13500}
+  {id:"mensuel", nom:"Carnet IA · 1 mois", prix:2000},
+  {id:"6mois",   nom:"Carnet IA · 6 mois", prix:10000},
+  {id:"annuel",  nom:"Carnet IA · 1 an",   prix:18000}
 ];
+// 25 déc. 2026 : PACK TAP + CARNET IA (1 mois) : −10 % sur l'abonnement TAP (ou Premium) + Carnet IA 1 mois
+const REMISE_PACK_APPLIS = 0.10;
+const remisePack = (a) => { const t = a.includes("tap_premium") ? TAP_PREMIUM : a.includes("tap_abonnement") ? TAP_ABONNEMENT : 0;
+  return t && a.includes("carnet_mensuel") ? Math.round((t + FORMULES_CARNET[0].prix) * REMISE_PACK_APPLIS / 50) * 50 : 0; };
 const GROUPES_CARNET = [
   ["pantalon","Pantalon",2000],["chemise","Chemise",2000],["tunique","Tunique",2000],["gilet","Gilet",2000],
   ["veste","Veste",3000],["robe","Robe",2000],["jupe","Jupe",2000],["haut","Haut femme",2000]
@@ -239,6 +244,11 @@ function afficherOffres(){
           : `<label class="l" style="opacity:.55"><input type="checkbox" disabled><span><b>${esc(c.split("|")[2])}</b><small>⏳ Bientôt disponible</small></span><span class="prix">${francs(prixModele(c))}</span></label>`
         ).join("") + `</details>`;
     }));
+  } else if (app === "pack") {
+    const pA = TAP_ABONNEMENT + FORMULES_CARNET[0].prix, pP = TAP_PREMIUM + FORMULES_CARNET[0].prix;
+    h += ligne("radio","formule","pack_abo","Abonnement TAP + Carnet IA · 1 mois", `25 patrons TAP + tout Carnet IA · au lieu de ${francs(pA)}`, francs(pA - remisePack(["tap_abonnement","carnet_mensuel"])), true);
+    h += ligne("radio","formule","pack_premium","TAP Premium + Carnet IA · 1 mois", `60 patrons, vidéos et 3D + tout Carnet IA · au lieu de ${francs(pP)}`, francs(pP - remisePack(["tap_premium","carnet_mensuel"])));
+    h += `<p class="note" style="margin-top:12px">Les deux abonnements s'activent en même temps, sur le même compte.</p>`;
   } else {
     h += ligne("radio","formule","","Rien (seulement des formules vidéo)","", "", true);
     FORMULES_CARNET.forEach(f => h += ligne("radio","formule","carnet_"+f.id,f.nom,"", francs(f.prix)));
@@ -253,6 +263,7 @@ function afficherOffres(){
 function articles(){
   const a = [];
   const f = document.querySelector('input[name=formule]:checked');
+  if (app === "pack") { if (f && f.value === "pack_premium") a.push("tap_premium", "carnet_mensuel"); else a.push("tap_abonnement", "carnet_mensuel"); return a; }
   if (f && f.value) a.push(f.value);
   if (app === "tap") {
     const p = document.querySelector('input[name=pack]:checked');
@@ -283,6 +294,8 @@ function calculer(){
     const base = ms.reduce((s,c) => s + prixModele(c), 0);
     det.push(ms.length + " modèle(s) de montage" + (p < base ? ` (au lieu de ${francs(base)})` : ""));
   }
+  const rp = remisePack(a);
+  if (rp) { total -= rp; det.push("Pack −10 % (−" + francs(rp) + ")"); }
   $("total").textContent = francs(total);
   $("detail").textContent = det.join(" + ");
   return total;
@@ -368,8 +381,10 @@ function suivre(){
   }, () => { $("etatTexte").textContent = "Connexion perdue. Rechargez la page."; });
 }
 
-$("bTap").onclick = () => { app = "tap"; $("bTap").classList.add("on"); $("bCarnet").classList.remove("on"); afficherOffres(); };
-$("bCarnet").onclick = () => { app = "carnet"; $("bCarnet").classList.add("on"); $("bTap").classList.remove("on"); afficherOffres(); };
+const choisirApp = (x) => { app = x; [["tap","bTap"],["carnet","bCarnet"],["pack","bPack"]].forEach(([k,id]) => $(id).classList.toggle("on", k === x)); afficherOffres(); };
+$("bTap").onclick = () => choisirApp("tap");
+$("bCarnet").onclick = () => choisirApp("carnet");
+$("bPack").onclick = () => choisirApp("pack");
 $("envoyer").onclick = envoyer;
 let dernier = null;
 
@@ -407,7 +422,7 @@ $("nouveau").onclick = () => {
 };
 
 // le lien peut choisir l'application d'avance : …/payer/?app=carnet ou …/payer/?app=tap
-try { if (new URLSearchParams(location.search).get("app") === "carnet") { app = "carnet"; $("bCarnet").classList.add("on"); $("bTap").classList.remove("on"); } } catch(e) {}
+try { const q = new URLSearchParams(location.search).get("app"); if (q === "carnet" || q === "pack") { app = q; [["tap","bTap"],["carnet","bCarnet"],["pack","bPack"]].forEach(([k,id]) => $(id).classList.toggle("on", k === q)); } } catch(e) {}
 afficherNumeros();
 afficherOffres();
 try {
