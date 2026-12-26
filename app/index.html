@@ -1684,7 +1684,13 @@ function bandeauDurees() {
   const t = E.tap, cj = carnetJours(), j = (ms) => Math.max(0, Math.ceil((ms - Date.now()) / 86400000));
   const tap = tapAbonne() ? `✂ TAP ${t.formule === "premium" ? "Premium" : ""} : <b>${j(finMs(t.fin))} j</b> (fin le ${dateFr(finMs(t.fin))})${t.quota ? ` · patrons ${t.utilises || 0}/${t.quota}` : ""}` : `✂ TAP : essai`;
   const car = carnetAbonne() ? `📒 Carnet IA : <b>${cj.jours} j</b> (fin le ${dateFr(cj.fin)})` : `📒 Carnet IA : gratuit (clients et mesures)`;
-  return `<div class="durees" role="button" tabindex="0" id="durees">${tap}<br>${car}</div>`;
+  // 26 déc. 2026 : l'alerte 5 jours avant la fin (comme dans les applications), sauf renouvellement automatique par carte
+  const quand = (n) => n <= 0 ? "aujourd'hui" : n === 1 ? "demain" : "dans " + n + " jours";
+  const alertes = [];
+  if (tapAbonne() && j(finMs(t.fin)) <= 5 && !(t.cartePeriode && t.carteAuto)) alertes.push(`⏳ Votre abonnement TAP se termine <b>${quand(j(finMs(t.fin)))}</b>.`);
+  if (carnetAbonne() && cj.jours <= 5 && !(finMs(E.carnet.carteFin) >= cj.fin && E.carnet.renouvellement)) alertes.push(`⏳ Votre abonnement Carnet IA se termine <b>${quand(cj.jours)}</b>.`);
+  const alerte = alertes.length ? `<div class="bandeau essai" style="margin-top:6px">${alertes.join("<br>")} Touchez ici pour renouveler.</div>` : "";
+  return `<div class="durees" role="button" tabindex="0" id="durees">${tap}<br>${car}${alerte}</div>`;
 }
 function brancherDurees() { const d = $("#durees"); if (d) d.onclick = () => aller(page(ecranAbonnements, "Mes abonnements"), "Mes abonnements"); }
 
