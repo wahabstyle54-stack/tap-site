@@ -981,7 +981,7 @@ function vetementsDe(cat) {      // [nom, lot prévu] ; lot vide = disponible su
 // mesures demandées par vêtement : [clé, libellé, facultatif]
 const MESURES = {
   Jupe: [["tc", "Tour de ceinture"], ["tb", "Tour de bassin"], ["lj", "Longueur de la jupe"], ["tg", "Tour de genou", 1], ["lgJupe", "Longueur genou", 1]],
-  Pantalon: [["tc", "Tour de ceinture"], ["tb", "Tour de bassin"], ["lp", "Longueur du pantalon"], ["tcuisse", "Tour de cuisse"], ["tp", "Bas de patte (tour)"], ["tgPant", "Tour de genou", 1]]
+  Pantalon: [["tc", "Tour de ceinture"], ["tb", "Tour de bassin"], ["lp", "Longueur du pantalon"], ["tcuisse", "Tour de cuisse", 1], ["tp", "Bas de patte (tour)"], ["tgPant", "Tour de genou", 1]]
 };
 const femmeOuFille = (cat) => cat === "Femme" || cat === "Fille";
 function mesuresDe(st) {
