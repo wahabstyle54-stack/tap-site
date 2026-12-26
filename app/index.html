@@ -180,6 +180,29 @@ td.v{text-align:right;font-weight:600;white-space:nowrap}
 a{color:var(--marine)}
 footer{text-align:center;font-size:13px;color:var(--doux);padding:20px 16px 40px}
 .btn-google{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff!important;color:#3c4043!important;border:1px solid #dadce0!important;font-weight:600}.btn-google .g-ico{flex:none}
+.grille-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tuile-f{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 10px;border:0;border-radius:16px;background:linear-gradient(160deg,#2e7d32,#1b5e20);color:#fff;cursor:pointer;font:inherit}
+.tuile-f span{font-size:44px}.tuile-f b{font-size:17px}.tuile-f small{opacity:.85}
+.f-voir{padding:8px 12px!important;margin:0!important;width:auto!important}
+.f-video{width:100%;text-align:left;font:inherit;background:#fff;border:1px solid var(--ligne);display:flex;justify-content:space-between;gap:8px}
+.f-puces{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
+.f-puce{flex:0 0 auto;border:1px solid #ffb74d;background:#fff;color:#333;border-radius:20px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.f-puce.choisie{background:#ff6f00;color:#fff;border-color:#ff6f00}
+.f-lecteur{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:900px){.f-lecteur{grid-template-columns:1fr 330px}}
+.f-dessin{height:62vh;min-height:320px;background:#fff;border:1px solid var(--ligne);border-radius:12px;overflow:hidden}
+.f-dessin svg{width:100%;height:100%;display:block}
+.f-panneau{background:#f4f6fa;border-radius:12px;padding:12px}
+.f-mes{background:#e3f2fd;border-radius:8px;padding:6px 8px;font-size:12px;color:#333;margin-bottom:8px}
+.f-num{font-size:12px;color:#777;font-weight:700}
+.f-panneau h3{margin:4px 0 8px;color:#1a3a6b}
+.f-formule{border:1.5px solid #ffb74d;background:#fff3e0;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-family:ui-monospace,Consolas,monospace;font-size:15px}
+.f-formule b{color:#e65100;font-size:17px}
+.f-expl{margin:0;color:#333}
+.f-ctrl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.f-ctrl .btn{width:auto;flex:1 1 auto;margin:0}
+.f-anim{stroke-dasharray:1;stroke-dashoffset:1;animation-name:fdraw;animation-timing-function:linear;animation-fill-mode:forwards}
+.f-svg.pause .f-anim{animation-play-state:paused}
+@keyframes fdraw{to{stroke-dashoffset:0}}
 </style>
 </head>
 <body>
@@ -435,7 +458,7 @@ const AIDES = {
   "Espace employé": "Si vous travaillez dans l'atelier de quelqu'un, vous voyez ici les travaux qu'on vous a confiés et vous déclarez ce que vous avez cousu.",
   "Boutique": "La boutique sert à vendre des habits déjà cousus et des tissus. Notez vos modèles avec leur prix et leur stock, vos tissus en mètres, puis chaque vente : le stock baisse tout seul et vous voyez ce que vous avez gagné. L'onglet Argent donne le bénéfice du mois.",
   "Statistiques et dépenses": "Combien votre atelier a reçu, dépensé et gagné : ce mois-ci, cette année ou depuis le début. Notez ici chaque dépense (courant, machines, nourriture…) pour connaître votre vrai bénéfice.",
-  "Vidéos des formules": "Les vidéos des formules apprennent à tracer chaque patron pas à pas, avec la voix qui explique chaque formule.",
+  "Vidéos des formules": "Les vidéos des formules apprennent à tracer chaque patron pas à pas : la formule et son calcul s'écrivent, et la voix les explique. Chaque groupe acheté s'ouvre ici et dans l'application Carnet IA.",
   "Astuces": "Des conseils de couture publiés par Wahab Couture : textes, images, messages vocaux et vidéos. Les nouvelles astuces sont marquées « Nouveau ».",
   "Annonces": "Les nouveautés de TAP et de Carnet IA, les nouvelles versions et les offres du moment.",
   "Réglages": "Le profil de votre atelier (il s'affiche sur les reçus), les champs de mesure de vos fiches, le prix de confection de chaque modèle pour vos ouvriers, et la taille du texte.",
@@ -450,7 +473,7 @@ function aideEcran() {
   const ferme = stocker.lire("aidesFermees", []).includes(t);
   return `<details class="aide-ecran" data-aide="${esc(t)}" ${ferme ? "" : "open"}><summary>ℹ️ À quoi sert cette page ?</summary><p>${esc(txt)}</p></details>`;
 }
-const ecran = (html) => { $("#ecran").innerHTML = aideEcran() + html;
+const ecran = (html) => { arreterFormule(); $("#ecran").innerHTML = aideEcran() + html;
   const d = $("#ecran .aide-ecran"); if (d) d.addEventListener("toggle", () => { const l = stocker.lire("aidesFermees", []).filter((x) => x !== d.dataset.aide); if (!d.open) l.push(d.dataset.aide); stocker.ecrire("aidesFermees", l); }); };
 
 // ---------------- connexion ----------------
@@ -2201,11 +2224,168 @@ function ecranFormules() {
   const achetes = new Set((E.carnet && E.carnet.formules) || []), n = GROUPES_FORMULES.filter(([id]) => achetes.has(id)).length;
   ecran(`<div class="bandeau ${n ? "ok" : "essai"}">${n ? `Vous avez <b>${n}</b> groupe(s) de formules sur 8. Ils sont à vous pour toujours.` : "Chaque groupe de formules se paie une seule fois et reste à vous pour toujours."}</div>
     <div class="carte liste">${GROUPES_FORMULES.map(([id, ico, nom, contenu, prix]) => `<div class="client" style="cursor:default"><span class="rangee"><span style="font-size:30px;flex:0 0 auto">${ico}</span><span><b>${nom}</b><br><span class="doux">${contenu}</span></span></span>
-      <span style="flex:0 0 auto;text-align:right">${achetes.has(id) ? '<b style="color:#1b5e20">🔓 Acheté</b>' : `🔒 ${fcfa(prix)}`}</span></div>`).join("")}</div>
+      <span style="flex:0 0 auto;text-align:right">${achetes.has(id) ? `<button class="btn principal f-voir" data-voir="${id}">▶ Regarder</button>` : `🔒 ${fcfa(prix)}`}</span></div>`).join("")}</div>
     ${n < 8 ? `<a class="btn principal" href="${PAYER_CARNET}">💳 Acheter des formules (${MOYENS})</a><button class="btn" data-actu="1">J'ai payé : actualiser</button>` : ""}
-    <div class="carte"><h3>▶ Regarder les vidéos</h3><p class="doux">Les vidéos des formules achetées se regardent dans l'application Carnet IA (menu « Vidéos des formules »). Elles arrivent bientôt aussi sur le site, avec le même déblocage. Dans TAP, il n'y a jamais de formule.</p>
-    <a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener">▶ Ouvrir Carnet IA</a></div>`);
+    <p class="doux" style="text-align:center">Les mêmes vidéos que dans l'application Carnet IA, avec le même compte. Dans TAP, il n'y a jamais de formule.</p>`);
+  document.querySelectorAll("[data-voir]").forEach((b) => b.onclick = () => { const g = GROUPES_FORMULES.find((x) => x[0] === b.dataset.voir); aller(page(() => ecranFormulesGroupe(g[0]), "Formules — " + g[2]), "Formules — " + g[2]); });
   brancherActualiser(ecranFormules);
+}
+
+// ---------------- VIDÉOS DES FORMULES (Carnet IA) ----------------
+// Le serveur envoie les vidéos d'un groupe seulement s'il est acheté. Le patron se dessine étape par étape :
+// la formule et son calcul s'écrivent, la voix les explique (mesures d'exemple, les mêmes pour tout le monde).
+const FDONNEES = {};
+async function chargerFormules(g) {
+  if (FDONNEES[g]) return FDONNEES[g];
+  const r = await API.calculer({ formules: g });
+  if (r && r.ok && r.donnees) FDONNEES[g] = r.donnees;
+  return r && r.ok ? r.donnees : r;
+}
+async function ecranFormulesGroupe(g, choixCat) {
+  const nomG = (GROUPES_FORMULES.find((x) => x[0] === g) || [])[2] || g;
+  ecran('<div class="carte charge">Chargement des vidéos…</div>');
+  let d; try { d = await chargerFormules(g); } catch (e) { d = { erreur: "Le serveur ne répond pas. Vérifiez Internet." }; }
+  if (!d || d.erreur || d.bloque || !d.categories) {
+    ecran(d && d.bloque ? `<div class="carte voile"><h3>🔒 Groupe « ${esc(nomG)} » non acheté</h3><p class="doux">Les vidéos s'ouvrent dès que le paiement est reçu.</p><a class="btn principal" href="${PAYER_CARNET}">💳 Acheter</a><button class="btn" data-actu="1">J'ai payé : actualiser</button></div>`
+      : `<div class="bandeau erreur">${esc((d && d.erreur) || "Les vidéos n'ont pas pu être chargées.")}</div><button class="btn" id="fRe">Réessayer</button>`);
+    brancherActualiser(() => ecranFormulesGroupe(g)); if ($("#fRe")) $("#fRe").onclick = () => ecranFormulesGroupe(g); return;
+  }
+  const cats = d.categories, ic = choixCat != null ? choixCat : cats.length === 1 ? 0 : null;
+  if (ic == null) {
+    ecran(`<p class="doux">Choisissez la catégorie.</p><div class="grille-f">${cats.map((c, i) => `<button class="tuile-f" data-c="${i}"><span>${esc(c.emoji)}</span><b>${esc(c.nom)}</b><small>${c.videos.length} vidéo(s)</small></button>`).join("")}</div>`);
+    document.querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { const c = cats[+b.dataset.c]; aller(page(() => ecranFormulesGroupe(g, +b.dataset.c), nomG + " — " + c.nom), nomG + " — " + c.nom); });
+    return;
+  }
+  const c = cats[ic], blocs = c.modeles && c.modeles.length ? c.modeles.map((m) => ({ nom: m.nom, videos: m.videos })) : [{ nom: "", videos: c.videos }];
+  ecran(blocs.map((b, k) => `<div class="carte">${b.nom ? `<h3>${esc(b.nom)}</h3>` : ""}<div class="liste">${b.videos.map((iv, j) => `<button class="client f-video" data-b="${k}" data-j="${j}"><span>▶ ${esc(d.videos[iv].titre)}</span><span class="doux">${d.videos[iv].etapes.length} étapes</span></button>`).join("")}</div></div>`).join(""));
+  document.querySelectorAll(".f-video").forEach((b) => b.onclick = () => { const bl = blocs[+b.dataset.b], t = (bl.nom || c.nom); aller(page(() => ecranLecteurFormule(d, bl.videos, +b.dataset.j), t), t); });
+}
+
+let FVID = null;
+function arreterFormule() { if (FVID) { FVID.fini = true; clearTimeout(FVID.minuteur); FVID = null; try { speechSynthesis.cancel(); } catch (e) {} } }
+const F_COUL = { REPERE: ["#9E9E9E", 1.5, "6 4"], CONSTRUCTION: ["#64B5F6", 1.5, "6 4"], MESURE: ["#1565C0", 2, ""], CONTOUR: ["#111", 2.6, ""], PETIT: ["#7B1FA2", 2.6, ""] };
+const fLong = (p) => { let l = 0; for (let i = 1; i < p.length; i++) l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return l; };
+// une vidéo sans remplissage tout prêt : les morceaux du contour sont mis bout à bout, chaque boucle fermée se colorie
+function fBoucles(v) {
+  if (v._boucles) return v._boucles;
+  const segs = v.etapes.flatMap((e) => e.tr.filter((t) => (t.s === "CONTOUR" || t.s === "PETIT") && t.p.length >= 2).map((t) => t.p.slice()));
+  const pres = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.25, res = [], pris = new Set();
+  segs.forEach((s0, i0) => {
+    if (pris.has(i0)) return;
+    if (pres(s0[0], s0[s0.length - 1]) && s0.length > 3) { pris.add(i0); res.push(s0); return; }
+    const l = s0.slice(), us = new Set([i0]);
+    for (let n = 0; n < segs.length; n++) {
+      const fin = l[l.length - 1]; if (l.length > 2 && pres(fin, l[0])) break;
+      const k = segs.findIndex((s, j) => !us.has(j) && !pris.has(j) && (pres(s[0], fin) || pres(s[s.length - 1], fin)));
+      if (k < 0) break; us.add(k); const s = segs[k]; l.push(...(pres(s[0], fin) ? s : s.slice().reverse()).slice(1));
+    }
+    if (l.length > 3 && pres(l[0], l[l.length - 1])) { us.forEach((j) => pris.add(j)); res.push(l); }
+  });
+  return (v._boucles = res);
+}
+const fDureeTrait = (t) => Math.min(2600, 500 + fLong(t.p) * 35);
+
+function ecranLecteurFormule(d, liste, j0) {
+  arreterFormule();
+  $("#ecran").classList.add("large");
+  ecran(`<div class="f-puces">${liste.map((iv, j) => `<button class="f-puce${j === j0 ? " choisie" : ""}" data-j="${j}">${esc(d.videos[iv].titre)}</button>`).join("")}</div>
+    <div class="f-lecteur"><div class="f-dessin" id="fDessin"></div>
+    <div class="f-panneau"><div class="f-mes" id="fMes"></div><div class="f-num" id="fNum"></div><h3 id="fTitre"></h3><div class="f-formule" id="fFormule"></div><p id="fExpl" class="f-expl"></p></div></div>
+    <div class="f-ctrl"><button class="btn" id="fPrec">⏮</button><button class="btn principal" id="fPause">⏸ Pause</button><button class="btn" id="fSuiv">⏭</button><button class="btn" id="fRec">↺ Recommencer</button><button class="btn" id="fVoix">🔊 Voix</button><button class="btn" id="fTour">🔄 Faire tourner</button></div>`);
+  document.querySelectorAll(".f-puce").forEach((b) => b.onclick = () => ecranLecteurFormule(d, liste, +b.dataset.j));
+  const v = d.videos[liste[j0]];
+  const S = FVID = { i: 0, pause: false, voix: stocker.lire("fVoix", true) !== false, tourne: false, minuteur: null, fini: false, v };
+  // le cadre : tous les points de la vidéo
+  const tous = [...v.fond.flatMap((t) => t.p), ...v.etapes.flatMap((e) => [...e.tr.flatMap((t) => t.p), ...Object.values(e.pt), ...Object.values(e.et)])];
+  const cadre = () => {
+    const rot = (q) => S.tourne ? [q[1], -q[0]] : q, r = tous.map(rot);
+    const x0 = Math.min(...r.map((q) => q[0])) - 3, x1 = Math.max(...r.map((q) => q[0])) + 3, y0 = Math.min(...r.map((q) => q[1])) - 3, y1 = Math.max(...r.map((q) => q[1])) + 3;
+    return { rot, x0, y0, w: x1 - x0, h: y1 - y0 };
+  };
+  { const b = cadre(), z = $("#fDessin"); if (z && b.w > b.h * 1.25 && z.clientHeight > z.clientWidth) S.tourne = true; }
+  const dessiner = () => {
+    if (S.fini) return;
+    const e = v.etapes[S.i], fin = S.i >= v.etapes.length - 1 && S.finEtape, b = cadre(), zone = $("#fDessin");
+    const px = Math.max(b.w / Math.max(zone.clientWidth || 600, 200), b.h / Math.max(zone.clientHeight || 400, 200)), fs = 12 * px, rp = 2.6 * px, P = (q) => { const r = b.rot(q); return r[0].toFixed(2) + "," + r[1].toFixed(2); };
+    const chemin = (p) => p.map((q, k) => (k ? "L" : "M") + P(q)).join("");
+    const poly = (p) => chemin(p) + "Z";
+    let s = `<svg viewBox="${b.x0} ${b.y0} ${b.w} ${b.h}" preserveAspectRatio="xMidYMid meet" class="f-svg${S.pause ? " pause" : ""}">`;
+    s += `<defs><pattern id="fHach" patternUnits="userSpaceOnUse" width="${9 * px}" height="${9 * px}" patternTransform="rotate(-45)"><rect width="${9 * px}" height="${9 * px}" fill="#fff"/><line x1="0" y1="0" x2="0" y2="${9 * px}" stroke="#B71C1C" stroke-width="${1.6 * px}"/></pattern></defs>`;
+    if (fin) {
+      [...(v.remp.length > 2 ? [v.remp] : fBoucles(v)), ...v.autres].filter((z) => z.length > 2).forEach((z) => s += `<path d="${poly(z)}" fill="${v.couleur}" fill-opacity=".45"/>`);
+      v.hach.filter((z) => z.length > 2).forEach((z) => s += `<path d="${poly(z)}" fill="url(#fHach)"/>`);
+    }
+    v.fond.forEach((t) => s += `<path d="${chemin(t.p)}" fill="none" stroke="#BDBDBD" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`);
+    // les étapes faites (couleur finale), puis l'étape en cours (orange, trait après trait)
+    for (let k = 0; k < S.i; k++) v.etapes[k].tr.forEach((t) => { const [c, w, da] = F_COUL[t.s] || F_COUL.MESURE; s += `<path d="${chemin(t.p)}" fill="none" stroke="${c}" stroke-width="${w}" ${da ? `stroke-dasharray="${da}"` : ""} stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`; });
+    let t0 = 0;
+    e.tr.forEach((t) => { const du = fDureeTrait(t) / (S.vitesse || 1);
+      if (S.finEtape) { const [c, w, da] = F_COUL[t.s] || F_COUL.MESURE; s += `<path d="${chemin(t.p)}" fill="none" stroke="${c}" stroke-width="${w}" ${da ? `stroke-dasharray="${da}"` : ""} stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`; }
+      else s += `<path d="${chemin(t.p)}" pathLength="1" class="f-anim" style="animation-duration:${du}ms;animation-delay:${t0}ms" fill="none" stroke="#FF6F00" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+      t0 += du; });
+    // les points et les noms (un nom ne s'écrit jamais sur un autre)
+    const occ = [], gauche = new Set(v.gauche);
+    for (let k = 0; k <= S.i; k++) Object.values(v.etapes[k].pt).forEach((q) => { const r = b.rot(q); occ.push([r[0] - rp, r[1] - rp, r[0] + rp, r[1] + rp]); });
+    const libre = (bx) => !occ.some((o) => !(bx[2] < o[0] || bx[0] > o[2] || bx[3] < o[1] || bx[1] > o[3]));
+    for (let k = 0; k <= S.i; k++) {
+      const coul = k === S.i && !fin ? "#FF6F00" : "#1A3A6B";
+      Object.entries(v.etapes[k].pt).forEach(([nom, q]) => {
+        const r = b.rot(q), l = nom.length * fs * 0.62, ec = 4 * px;
+        const dr = [[r[0] + ec, r[1] - ec], [r[0] + ec, r[1] + fs + ec]], ga = [[r[0] - l - ec, r[1] - ec], [r[0] - l - ec, r[1] + fs + ec]];
+        const essais = [...(gauche.has(nom) ? [...ga, ...dr] : [...dr, ...ga]), [r[0] - l / 2, r[1] - fs - ec], [r[0] - l / 2, r[1] + 2 * fs + ec]];
+        const boite = ([x, y]) => [x, y - fs, x + l, y + 2 * px];
+        const ch = essais.find((a) => libre(boite(a))) || essais[0]; occ.push(boite(ch));
+        s += `<circle cx="${r[0]}" cy="${r[1]}" r="${rp}" fill="${coul}"/><text x="${ch[0]}" y="${ch[1]}" font-size="${fs}" font-weight="700" fill="${coul}">${esc(nom)}</text>`;
+      });
+      Object.entries(v.etapes[k].et).forEach(([nom, q]) => { const r = b.rot(q), l = nom.length * fs * 0.62;
+        s += `<text x="${S.tourne ? r[0] - l / 2 : (r[0] - l - 4 * px < b.x0 ? r[0] + 4 * px : r[0] - l - 4 * px)}" y="${S.tourne ? r[1] + fs * 1.3 : r[1] + fs * 0.35}" font-size="${fs}" font-weight="700" fill="#424242">${esc(nom)}</text>`; });
+    }
+    zone.innerHTML = s + "</svg>";
+    return t0;
+  };
+  const montrer = () => {
+    if (S.fini) return;
+    const e = v.etapes[S.i]; S.finEtape = false;
+    $("#fMes").textContent = v.mesures;
+    $("#fNum").textContent = (S.i + 1) + " / " + v.etapes.length;
+    $("#fTitre").textContent = e.t;
+    $("#fFormule").innerHTML = e.f ? `<b>${esc(e.f)}</b><br><span>${esc(e.c)}</span>` : "";
+    $("#fFormule").style.display = e.f ? "" : "none";
+    $("#fExpl").textContent = e.x;
+    const duree = dessiner(), debut = Date.now(), etape = S.i;
+    let voixFinie = !S.voix, traitsFinis = false;
+    const suite = () => {
+      if (S.fini || S.pause || S.i !== etape) return;
+      if (!traitsFinis) { traitsFinis = Date.now() - debut >= duree; if (!traitsFinis) { S.minuteur = setTimeout(suite, duree - (Date.now() - debut) + 30); return; } }
+      if (!voixFinie) return;
+      S.finEtape = true; dessiner();
+      if (S.i < v.etapes.length - 1) { S.minuteur = setTimeout(() => { if (!S.fini && !S.pause && S.i === etape) { S.i++; montrer(); } }, 700); }
+      else { $("#fPause").textContent = "▶ Revoir"; S.termine = true; }
+    };
+    clearTimeout(S.minuteur);
+    S.minuteur = setTimeout(suite, Math.max(duree, 0) + 30);
+    if (S.voix && window.speechSynthesis) {
+      try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(e.v || e.t); u.lang = "fr-FR"; u.rate = 0.95;
+        const fr = speechSynthesis.getVoices().find((x) => /^fr/i.test(x.lang)); if (fr) u.voice = fr;
+        const ok = () => { if (S.i === etape) { voixFinie = true; suite(); } };
+        u.onend = ok; u.onerror = ok; speechSynthesis.speak(u);
+        setTimeout(() => { if (!voixFinie && S.i === etape) { voixFinie = true; suite(); } }, 2500 + (e.v || "").length * 90); }
+      catch (x) { voixFinie = true; }
+    } else { voixFinie = false; setTimeout(() => { if (S.i === etape) { voixFinie = true; suite(); } }, 1500 + (e.t + e.f + e.c + e.x).length * 45); }
+  };
+  const aller_ = (i) => { clearTimeout(S.minuteur); try { speechSynthesis.cancel(); } catch (x) {} S.i = Math.max(0, Math.min(v.etapes.length - 1, i)); S.pause = false; S.termine = false; $("#fPause").textContent = "⏸ Pause"; montrer(); };
+  $("#fPrec").onclick = () => aller_(S.i - 1);
+  $("#fSuiv").onclick = () => aller_(S.i + 1);
+  $("#fRec").onclick = () => aller_(0);
+  $("#fPause").onclick = () => {
+    if (S.termine) return aller_(0);
+    S.pause = !S.pause; $("#fPause").textContent = S.pause ? "▶ Reprendre" : "⏸ Pause";
+    if (S.pause) { clearTimeout(S.minuteur); try { speechSynthesis.cancel(); } catch (x) {} S.finEtape = true; dessiner(); } else montrer();
+  };
+  const majVoix = () => $("#fVoix").textContent = "🔊 Voix : " + (S.voix ? "oui" : "non");
+  $("#fVoix").onclick = () => { S.voix = !S.voix; stocker.ecrire("fVoix", S.voix); majVoix(); if (!S.voix) try { speechSynthesis.cancel(); } catch (x) {} };
+  $("#fTour").onclick = () => { S.tourne = !S.tourne; const f = S.finEtape; dessiner(); S.finEtape = f; };
+  majVoix(); montrer();
 }
 
 // ---------------- démarrage ----------------
