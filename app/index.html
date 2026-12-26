@@ -1482,6 +1482,60 @@ function imprimerTailleReelle(p, st) {
 // [tourne] : la pièce est couchée pour remplir un écran large : V1 en bas, A à droite, G à gauche (B, D, F, H en haut).
 const COUL_ZONE = { fonce: "#1E88E5", b1: "#ED93B1", b2: "#D4537E", cote: "#AFA9EC", milieu: "#5DCAA5", haut: "#F0997B" };
 const COUL_PIECE = { p1: "#8fbaf5", p2: "#f7cf7a", petit: "#9fdca9", dos: "#f8b27c", manche: "#a9dd9b" };
+// pièce sans contour (corsets, robes) : les surfaces fermées par les traits sont retrouvées et coloriées
+function facesTraits(pc) {
+  if (pc._faces) return pc._faces;
+  const tol = 0.2, d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  let L = (pc.traits || []).filter((t) => t.length >= 2).map((t) => t.map((q) => [q[0], q[1]]));
+  // la pièce pliée sur V1 se ferme par V1 (le pli n'est pas un trait) : on ajoute V1 entre les points posés dessus
+  if (!pc.sansV1) {
+    const surV1 = [...L.flatMap((t) => [t[0], t[t.length - 1]]), ...Object.values(pc.points || {})].filter((q) => Math.abs(q[0]) < tol).map((q) => q[1]).sort((x, y) => x - y);
+    const ys = surV1.filter((y, i) => i === 0 || y - surV1[i - 1] > tol);
+    const dejaSurV1 = (ym) => L.some((t) => t.some((q, i) => i > 0 && Math.abs(q[0]) < tol && Math.abs(t[i - 1][0]) < tol && (ym - q[1]) * (ym - t[i - 1][1]) <= 0));
+    for (let i = 1; i < ys.length; i++) if (!dejaSurV1((ys[i - 1] + ys[i]) / 2)) L.push([[0, ys[i - 1]], [0, ys[i]]]);
+  }
+  // un bout de trait posé au milieu d'un autre trait : l'autre trait est coupé à cet endroit
+  for (let passe = 0; passe < 3; passe++) {
+    const bouts = L.flatMap((t) => [t[0], t[t.length - 1]]), nv = [];
+    L.forEach((t) => {
+      let cour = [t[0]];
+      for (let i = 1; i < t.length; i++) {
+        const a = t[i - 1], b = t[i], dx = b[0] - a[0], dy = b[1] - a[1], n2 = dx * dx + dy * dy;
+        const coupes = n2 < 1e-9 ? [] : bouts.map((e) => { const u = ((e[0] - a[0]) * dx + (e[1] - a[1]) * dy) / n2; return { u, e, d: d2(e, [a[0] + u * dx, a[1] + u * dy]) }; })
+          .filter((c) => c.u > 0.001 && c.u < 0.999 && c.d < tol && d2(c.e, t[0]) > tol && d2(c.e, t[t.length - 1]) > tol).sort((x, y) => x.u - y.u);
+        coupes.forEach((c) => { const q = [a[0] + c.u * dx, a[1] + c.u * dy]; if (d2(q, cour[cour.length - 1]) < 1e-3) return; cour.push(q); nv.push(cour); cour = [q]; });
+        cour.push(b);
+      }
+      nv.push(cour);
+    });
+    if (nv.length === L.length) break; L = nv;
+  }
+  const noeuds = [], id = (q) => { let k = noeuds.findIndex((n) => d2(n, q) < tol); if (k < 0) { noeuds.push(q); k = noeuds.length - 1; } return k; };
+  const faces = [], dem = [], cles = new Set();
+  L.forEach((t) => {
+    const a = id(t[0]), b = id(t[t.length - 1]);
+    if (a === b) { if (t.length > 3) faces.push(t); return; }
+    // deux traits l'un sur l'autre (ligne de couture sur le contour) : un seul compte
+    const m = t[Math.floor(t.length / 2)], mi = t.length === 2 ? [(t[0][0] + t[1][0]) / 2, (t[0][1] + t[1][1]) / 2] : m;
+    const cle = Math.min(a, b) + "-" + Math.max(a, b) + "-" + Math.round(mi[0] * 2) + "," + Math.round(mi[1] * 2);
+    if (cles.has(cle)) return; cles.add(cle);
+    dem.push({ u: a, v: b, p: t }, { u: b, v: a, p: t.slice().reverse() });
+  });
+  dem.forEach((h, i) => { h.tw = i ^ 1; const o = h.p.find((q) => d2(q, h.p[0]) > 0.05) || h.p[h.p.length - 1]; h.ang = Math.atan2(o[1] - h.p[0][1], o[0] - h.p[0][0]); });
+  const sortants = noeuds.map((_, n) => dem.map((h, i) => i).filter((i) => dem[i].u === n).sort((x, y) => dem[x].ang - dem[y].ang));
+  const vu = new Set(), cand = [];
+  dem.forEach((_, i0) => {
+    if (vu.has(i0)) return; const cyc = []; let i = i0, garde = 0;
+    while (!vu.has(i) && garde++ < 500) { vu.add(i); cyc.push(i); const h = dem[i], l = sortants[h.v], k = l.indexOf(h.tw); i = l[(k - 1 + l.length) % l.length]; }
+    if (i !== i0) return;
+    const pts = cyc.flatMap((j) => dem[j].p.slice(0, -1));
+    let a = 0; pts.forEach((q, k) => { const r = pts[(k + 1) % pts.length]; a += q[0] * r[1] - r[0] * q[1]; });
+    cand.push({ pts, a: a / 2 });
+  });
+  if (cand.length) { const ext = cand.reduce((m, c) => Math.abs(c.a) > Math.abs(m.a) ? c : m), sg = -Math.sign(ext.a);
+    cand.forEach((c) => { if (c !== ext && Math.sign(c.a) === sg && Math.abs(c.a) > 0.5) faces.push(c.pts); }); }
+  return (pc._faces = faces);
+}
 function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   const T = tourne ? (p) => [-p[1], p[0]] : (p) => [p[0], p[1]];
   const ct = pc.contour.map(T), tousPts = Object.entries(pc.points).map(([n, p]) => [n, T(p)]);
@@ -1519,13 +1573,15 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
       const [lx, ly] = T([gauche ? -1.2 : 1.2, minY + 8]); s += `<text x="${X(lx)}" y="${Y(ly)}" font-size="${fs(15)}" font-weight="700" fill="#7a5a26" text-anchor="middle" transform="rotate(${tourne ? 0 : -90} ${X(lx)} ${Y(ly)})">PLI DU TISSU</text>`; }
   }
   // les lignes L1, L2… (horizontales ; verticales si la pièce est couchée)
+  const rangs = [];       // noms des lignes couchées : chacun sur la première rangée libre
   if (!pieceSeule) pc.lignes.forEach(([n, y]) => {
     if (!tourne) {
       s += `<line x1="0" y1="${Y(y)}" x2="${W}" y2="${Y(y)}" stroke="#9aa5bd" stroke-width="${fs(1)}" stroke-dasharray="5 4"/>`;
       s += `<text x="3" y="${Y(y) - 4 * f}" font-size="${fs(18)}" fill="#5b6686">${esc(n)}</text>`;
     } else {
       s += `<line x1="${X(-y)}" y1="0" x2="${X(-y)}" y2="${H}" stroke="#9aa5bd" stroke-width="${fs(1)}" stroke-dasharray="5 4"/>`;
-      s += `<text x="${X(-y) + 3}" y="${16 * f}" font-size="${fs(18)}" fill="#5b6686">${esc(n)}</text>`;
+      const x = X(-y) + 3, l = n.length * 18 * f * 0.62; let rg = rangs.findIndex((r) => r.every(([a, c]) => x + l + 2 * f < a || x > c + 2 * f)); if (rg < 0) { rangs.push([]); rg = rangs.length - 1; } rangs[rg].push([x, x + l]);
+      s += `<text x="${x}" y="${16 * f + rg * 19 * f}" font-size="${fs(18)}" fill="#5b6686" paint-order="stroke" stroke="#fff" stroke-width="${fs(3)}">${esc(n)}</text>`;
     }
   });
   // V1
@@ -1546,6 +1602,7 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
     // couleur de la pièce comme dans TAP : devant bleu, dos orange, manche vert (petit côté vert foncé)
     const coulBase = /PETIT CÔTÉ/.test(pc.titre) ? "#4CAF50" : /MANCHE/.test(pc.titre) ? "#A5D6A7" : /DOS/.test(pc.titre) ? "#FFCC80" : "#90CAF9";
     if (ct.length) s += `<polygon points="${poly(ct)}" fill="${pieceSeule ? (COUL_PIECE[opt.coul] || coulBase) : coulBase}" fill-opacity="${pieceSeule ? ".8" : ".55"}" stroke="#16237d" stroke-width="${fs(pieceSeule ? 3 : 2.2)}" stroke-linejoin="round"/>`;
+    if (!ct.length && !pieceSeule) facesTraits(pc).forEach((fc) => { s += `<polygon points="${poly(fc.map(T))}" fill="${coulBase}" fill-opacity=".55" stroke="none"/>`; });
     if (!pieceSeule) {
       (pc.zones || []).forEach((zn) => { s += `<polygon points="${poly(zn.contour.map(T))}" fill="${COUL_ZONE[zn.coul] || coulBase}" fill-opacity="${zn.coul === "fonce" ? ".7" : ".75"}" stroke="none"/>`; });
       if ((pc.hachures || []).length) {
@@ -1578,7 +1635,9 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   ptsEcran.forEach(([n, px, py]) => {
     const lT = Math.max(1, n.length) * taillePolice * 0.62, d = 7 * f;
     const essais = [];
-    for (const r of [0.8, 1.3, 2, 2.8, 3.8]) for (const [dx, dy] of [[1, -1], [-1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [1, 0], [-1, 0]]) essais.push([dx, dy, r]);
+    // autour du point, de plus en plus loin, dans 16 directions (les zones chargées : bonnets, pinces)
+    const dirs = [[1, -1], [-1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [1, 0], [-1, 0], [1, -0.4], [-1, -0.4], [1, 0.4], [-1, 0.4], [0.4, -1], [-0.4, -1], [0.4, 1], [-0.4, 1]];
+    for (const r of [0.8, 1.3, 2, 2.8, 3.8, 5, 6.5, 8.5, 11]) for (const [dx, dy] of dirs) essais.push([dx, dy, r]);
     let choix = null, secours = null;
     const distBoite = (b, x, y) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3]));
     for (const [dx, dy, r] of essais) {
