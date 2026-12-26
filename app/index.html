@@ -238,6 +238,9 @@ const firebaseConfig = {
 };
 const DOMAINE_TECHNIQUE = "tel.carnet-ia.firebaseapp.com";
 const LIEN_TAP = "https://play.google.com/store/apps/details?id=com.wahabcouture.tap";
+// 26 dec. 2026 : les APK (pour les téléphones sans Play Store), sur Google Drive ; le lien reste le même à chaque version (« Gérer les versions »)
+const APK_TAP = "https://drive.google.com/file/d/1KAmOSFSexFEVmPzaKBc7mXOttBJAR913/view?usp=drive_link";
+const APK_CARNET = "https://drive.google.com/file/d/1Q6gQn-YAGjDjlGO420_V15ZfssBAzReu/view?usp=drive_link";
 const PAYER_TAP = "../payer/?app=tap", PAYER_CARNET = "../payer/?app=carnet", PAYER_PACK = "../payer/?app=pack";
 const MOYENS = "Orange Money, Moov, Wave";
 // boutons « payer » (page de paiement mobile money du site, activée par le Vérificateur) et « actualiser »
@@ -252,11 +255,10 @@ const SUR_IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.pl
 const boutonsTelecharger = () => SUR_IPHONE ? `<div class="carte"><h3>📱 Sur iPhone</h3><p>TAP et Carnet IA fonctionnent ici, dans le site, sans rien télécharger. Pour l'ouvrir comme une application : touchez le bouton <b>Partager</b> de Safari (le carré avec une flèche ↑), puis <b>« Sur l'écran d'accueil »</b>.</p></div>` : `<div class="gros-telech">
   <a class="telech tap" href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap" target="_blank" rel="noopener"><span class="ico">▶</span><span><b>Télécharger TAP</b><small>sur Google Play</small></span></a>
   <a class="telech carnet" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener"><span class="ico">▶</span><span><b>Télécharger Carnet IA</b><small>sur Google Play</small></span></a></div>
-  <p class="doux" style="text-align:center;margin:2px 0 8px">Téléphone sans Play Store : <a id="dlTap" href="../paiement/" target="_blank" rel="noopener">APK de TAP</a> · <a id="dlCarnet" href="../paiement/" target="_blank" rel="noopener">APK de Carnet IA</a></p>`;
+  <p class="doux" style="text-align:center;margin:2px 0 8px">Téléphone sans Play Store : <a id="dlTap" href="${APK_TAP}" target="_blank" rel="noopener">📦 APK de TAP</a> · <a id="dlCarnet" href="${APK_CARNET}" target="_blank" rel="noopener">📦 APK de Carnet IA</a><br><small>Après le téléchargement, ouvrez le fichier et autorisez l'installation. Si vous avez le Play Store, préférez-le : les mises à jour y sont automatiques.</small></p>`;
 function brancherTelecharger() {
   try { [["tapVersion", "Tap"], ["carnetVersion", "Carnet"]].forEach(([doc, nom]) => db.collection("config").doc(doc).get().then((d) => {
-    const lien = d.exists ? String(d.get("lien") || "") : ""; if (!lien.startsWith("https://")) return;
-    const a = document.getElementById("dl" + nom); if (a) a.href = lien;
+    if (!d.exists) return;
     const v = String(d.get("versionName") || "").trim(), t = document.getElementById("v" + nom); if (v && t) t.textContent = "Version " + v + " · Android";
   }).catch(() => {})); } catch (e) {}
 }
@@ -1981,9 +1983,9 @@ async function ecranAstuces() {
 
 // ================= ANNONCES (nouveautés + TAP dans Carnet, Carnet dans TAP) =================
 const annonceCarnet = () => `<div class="carte annonce carnet"><h3>📒 Découvrez Carnet IA</h3><p>Clients, mesures, commandes, reçus, agenda, personnel et boutique : tout votre atelier dans le téléphone. Les mesures de Carnet IA remplissent TAP toutes seules.</p>
-  <div class="rangee"><button class="btn" data-annonce="carnet">Ouvrir Carnet IA</button><a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener">▶ Google Play</a></div></div>`;
+  <div class="rangee"><button class="btn" data-annonce="carnet">Ouvrir Carnet IA</button><a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener">▶ Google Play</a><a class="btn" href="${APK_CARNET}" target="_blank" rel="noopener">📦 APK</a></div></div>`;
 const annonceTap = () => `<div class="carte annonce tap"><h3>✂ Découvrez TAP</h3><p>Le traçage automatique des patrons : jupes, pantalons, chemises, vestes, robes… Avec les mesures de vos clients Carnet IA, le patron se trace tout seul.</p>
-  <div class="rangee"><button class="btn" data-annonce="tap">Ouvrir TAP</button><a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap" target="_blank" rel="noopener">▶ Google Play</a></div></div>`;
+  <div class="rangee"><button class="btn" data-annonce="tap">Ouvrir TAP</button><a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap" target="_blank" rel="noopener">▶ Google Play</a><a class="btn" href="${APK_TAP}" target="_blank" rel="noopener">📦 APK</a></div></div>`;
 function brancherAnnonces() {
   document.querySelectorAll("[data-annonce]").forEach((b) => b.onclick = () => b.dataset.annonce === "tap" ? aller(page(ecranEspaceTap, "TAP"), "TAP") : aller(page(ecranEspaceCarnet, "Carnet IA"), "Carnet IA"));
 }
