@@ -122,6 +122,8 @@ a.btn{text-align:center;text-decoration:none;display:block}
 .pliage .rabatP{clip-path:polygon(0 0,100% 0,0 100%);background-color:#e9d7b5;transform-origin:50% 50%;animation:plierBiais 4s ease-in-out .6s forwards;border-color:#8d6e3a}
 .pliage p{position:absolute;bottom:6px;margin:0;font-weight:700;color:#7a5a26;font-size:18px}
 @keyframes plierBiais{from{transform:rotate3d(1,-1,0,0deg)}to{transform:rotate3d(1,-1,0,180deg);filter:brightness(.88)}}
+.decoupe{stroke-dasharray:1;stroke-dashoffset:1;animation:decouper 6.5s linear forwards}@keyframes decouper{to{stroke-dashoffset:0}}
+.placement{background:#fff;border-radius:10px;overflow:auto;border:1px solid var(--ligne)}
 .tuiles-esp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.tuiles-esp .btn{margin-top:0}
 .onglets{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:4px}
 .onglets button{white-space:nowrap;padding:8px 12px;border-radius:20px;border:1px solid var(--ligne);background:var(--carte);color:var(--fg);font-size:14px}
@@ -421,6 +423,7 @@ const AIDES = {
   "Tracer un patron": "Choisissez la catégorie, le vêtement et le modèle, puis remplissez les mesures. Les mesures marquées « facultatif » peuvent rester vides : la formule les calcule. Touchez « Voir le patron » pour obtenir le patron et ses valeurs.",
   "Mesures Carnet IA": "Choisissez un client de Carnet IA : ses mesures remplissent le patron toutes seules.",
   "Poches, col et poignet": "Touchez la pièce voulue : une poche (3 formes), un col (4 formes) ou le poignet. Tapez la mesure dans le petit cadre : la pièce se dessine toute seule, avec ses valeurs.",
+  "Placement sur le tissu": "Toutes les pièces du patron posées sur le tissu plié en deux, et le métrage à acheter. Choisissez la largeur de votre tissu.",
   "Patrons enregistrés": "Ici sont gardés les patrons que vous avez enregistrés. Touchez un patron pour le rouvrir tracé, sans retaper les mesures.",
   "Vidéos de montage": "Les vidéos de montage montrent comment coudre et assembler chaque modèle. Ce sont des vidéos réelles des formations du Centre Sékou Traoré. Une vidéo se paie une seule fois et reste à vous.",
   "Mes clients": "La liste de vos clients. Touchez un client pour voir ou modifier sa fiche et ses mesures, ou tracer son patron. Les clients et leurs mesures sont gratuits.",
@@ -1194,12 +1197,14 @@ function afficherPatron(st) {
     <button class="tourner" aria-pressed="${!!st.tourne}" aria-label="Faire tourner le patron" style="width:auto;height:auto;min-height:42px;padding:4px 10px;font-size:15px;line-height:1.15;white-space:nowrap">🔄 Faire tourner</button>
     ${p.apercu ? "" : `<button class="mode" data-m="video" aria-pressed="${st.mode === "video"}" style="width:auto;padding:0 12px;font-size:15px">🎬 Vidéo</button>`}
     ${p.apercu ? "" : `${/^Jupe/.test(st.modele) ? `<button id="b3d" style="width:auto;padding:0 12px;font-size:15px">🧊 3D</button>` : ""}
-    <button class="mode" data-m="pieces" aria-pressed="${st.mode === "pieces"}" style="width:auto;padding:0 12px;font-size:15px">✂ ${st.mode === "pieces" ? "Patron" : "Pièces"}</button>`}
+    <button class="mode" data-m="pieces" aria-pressed="${st.mode === "pieces"}" style="width:auto;padding:0 12px;font-size:15px">✂ ${st.mode === "pieces" ? "Patron" : "Pièces"}</button>
+    <button class="mode" data-m="tissu" aria-pressed="${st.mode === "tissu"}" style="width:auto;padding:0 12px;font-size:15px">🧵 ${st.mode === "tissu" ? "Sans tissu" : "Sur le tissu"}</button>
+    <button id="bPlacement" style="width:auto;padding:0 12px;font-size:15px">📐 Placement</button>`}
     <span>${z === 1 ? "Tout le patron est à l'écran. + pour agrandir." : "Agrandi ×" + z + " : faites glisser l'image."}</span></div>
     ${st.mode === "video" ? `<div class="carte lecteur"><p id="phrase" aria-live="polite" style="font-size:18px;margin:0 0 8px;min-height:48px"></p>
       <div class="rangee"><button class="btn petit" id="vPause">⏸ Pause</button><button class="btn petit" id="vRecul">⏮ Recommencer</button><button class="btn petit" id="vVoix">🔊 Voix : oui</button><button class="btn petit" id="vStop">✖ Fermer la vidéo</button></div></div>` : ""}
     <div class="dessins">${p.pieces.map((pc) => `<div class="piece"><h4>${esc(pc.titre)} <span class="doux" style="font-weight:400">· ${esc(pc.coupe)}</span></h4>
-      <div class="cadre z${z}">${svgPiece(pc, z, !!st.tourne, { pieces: st.mode === "pieces" })}</div></div>`).join("")}</div></div>
+      <div class="cadre z${z}">${svgPiece(pc, z, !!st.tourne, { pieces: st.mode === "pieces", surTissu: st.mode === "tissu" ? regleTissu(pc) : null })}</div></div>`).join("")}</div></div>
     <div class="carte valeurs"><h3>Les valeurs</h3><table>${p.valeurs.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="v">${cm(v)}</td></tr>`).join("")}</table>
       <p class="doux" style="margin-top:8px">Ajoutez la valeur de couture autour des pièces.${/^Jupe/.test(st.modele) ? " La ceinture est une pièce à part." : ""}</p>
       ${p.apercu ? `<div class="voile" style="margin-top:10px"><h3>🔒 La suite est réservée aux abonnés TAP</h3>${boutonsPayer("tap")}</div>` : `<button class="btn" onclick="window.print()">🖨 Imprimer</button>
@@ -1217,6 +1222,7 @@ function afficherPatron(st) {
     try { await enregistrerPatron(st); st.enregistre = true; b.textContent = "✔ Patron enregistré (menu ☰ → Patrons enregistrés)"; } catch (e) { b.disabled = false; b.textContent = "Enregistrement impossible. Réessayer"; } };
   if (p.apercu) brancherActualiser(() => ecranPatron(st));
   if (st.mode === "video") lancerVideo(st, p);
+  if ($("#bPlacement")) $("#bPlacement").onclick = () => { arreterVideo(); aller(page(() => ecranPlacement(st), "Placement sur le tissu"), "Placement sur le tissu"); };
   corps.querySelectorAll(".zm").forEach((b) => b.onclick = () => { st.zoom = Math.max(1, Math.min(4, (st.zoom || 1) + Number(b.dataset.d))); afficherPatron(st); });
   if (p.traine) {
     const changer = (d) => { st.traine = Math.max(0, Math.min(60, (st.traine == null ? 15 : st.traine) + d)); ecranPatron(st); };
@@ -1306,6 +1312,7 @@ function etapesVideoPiece(p, kp) {
   // ce qui reste (morceaux sans point nommé au bout)
   segs.forEach((sg, k) => { if (segsFaits.has(k)) return; segsFaits.add(k); et.push({ txt: sg.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "c", k }, ...copie() }); });
   traits.forEach((tr) => { if (traitsFaits.has(tr.i)) return; traitsFaits.add(tr.i); et.push({ txt: tr.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "t", i: tr.i }, ...copie() }); });
+  if (pc.contour.length) et.push({ txt: "Voici le contour de la pièce. Maintenant, on découpe aux ciseaux, en suivant le contour.", ciseaux: true, pts: [], traits: (pc.traits || []).length, contour: true, lst: segs, ...copie() });
   et.push({ txt: pc.contour.length ? "Voici le contour de la pièce. " + pc.coupe.charAt(0).toUpperCase() + pc.coupe.slice(1) + ". N'oubliez pas la valeur de couture." : "Le schéma est terminé. N'oubliez pas la valeur de couture.", pts: [], traits: (pc.traits || []).length, contour: true, lst: segs, ...copie() });
   return et;
 }
@@ -1320,9 +1327,9 @@ function lancerVideo(st, p) {
     p.pieces.forEach((q, j) => { if (j === kp || !cadres[j]) return; const fin = j < kp;
       cadres[j].innerHTML = svgPiece(q, st.zoom || 1, !!st.tourne, { video: { tissu: regleTissu(q), points: fin ? new Set(Object.keys(q.points)) : new Set(), traits: fin ? (q.traits || []).length : 0, contour: fin, segs: 0, lst: [] } }); });
     if (e.pliage) { cadre.innerHTML = `<div class="pliage"><div class="tissuP"><span>tissu</span></div><div class="rabatP"></div><p>Pli en biais = V1</p></div>`; }
-    else cadre.innerHTML = svgPiece(pc, st.zoom || 1, !!st.tourne, { video: { tissu: regleTissu(pc), points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime, segsFaits: e.segsFaits, traitsFaits: e.traitsFaits } });
+    else cadre.innerHTML = svgPiece(pc, st.zoom || 1, !!st.tourne, { video: { tissu: regleTissu(pc), points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime, segsFaits: e.segsFaits, traitsFaits: e.traitsFaits, ciseaux: e.ciseaux } });
     $("#phrase").textContent = (v.i + 1) + "/" + et.length + " — " + e.txt;
-    const etape = v.i, duree = Math.max(1200 + e.txt.length * 65, e.anime ? 3000 : 0), debut = Date.now(), mini = e.anime ? 2900 : 0;        // le trait finit de se tracer avant l'étape suivante
+    const etape = v.i, duree = Math.max(1200 + e.txt.length * 65, e.anime ? 3000 : 0), debut = Date.now(), mini = e.ciseaux ? 7200 : e.anime ? 2900 : 0;        // le trait finit de se tracer avant l'étape suivante
     const suite = () => { if (v.fini || v.pause || v.i !== etape) return; if (Date.now() - debut < mini) { clearTimeout(v.minuteur); v.minuteur = setTimeout(suite, mini - (Date.now() - debut)); return; } clearTimeout(v.minuteur); if (v.i < et.length - 1) { v.i++; montrer(); } };
     clearTimeout(v.minuteur);
     if (v.voix && window.speechSynthesis) {
@@ -1459,7 +1466,8 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   const surBord = (p, listes) => listes.some((l) => l.some((q, i) => { const r = l[(i + 1) % l.length], dx = r[0] - q[0], dy = r[1] - q[1], n2 = dx * dx + dy * dy, t = n2 ? Math.max(0, Math.min(1, ((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / n2)) : 0; return Math.hypot(q[0] + t * dx - p[0], q[1] + t * dy - p[1]) < 0.35; }));
   const pts = opt.seule ? tousPts.filter(([, p]) => surBord(p, [ct])) : parts ? tousPts.filter(([, p]) => surBord(p, parts.map((q) => q.contour))) : pieceSeule ? [] : video ? tousPts.filter(([n]) => video.points.has(n)) : tousPts;
   const fond = pc.fond ? pc.fond.map(T) : [], extra = [...(pc.traits || []), ...(pc.gris || [])].flat().map(T), refs = pc.ref ? Object.entries(pc.ref).map(([n, p]) => [n, T(p)]) : [];
-  const triBiais = video && video.tissu && video.tissu.biais ? triangleBiais(pc) : null;
+  const tissuR = (video && video.tissu) || opt.surTissu || null;
+  const triBiais = tissuR && tissuR.biais ? triangleBiais(pc) : null;
   const tous = opt.seule ? [...ct] : [...ct, ...tousPts.map((x) => x[1]), ...fond, ...extra, ...refs.map((x) => x[1]), T([0, 0]), ...(parts ? parts.flatMap((q) => q.contour) : []), ...(triBiais ? triBiais.map(T) : [])];
   let x0 = Math.min(...tous.map((p) => p[0])), x1 = Math.max(...tous.map((p) => p[0]));
   let y0 = Math.min(...tous.map((p) => p[1])), y1 = Math.max(...tous.map((p) => p[1]));
@@ -1471,9 +1479,9 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   const poly = (l) => l.map((p) => X(p[0]) + "," + Y(p[1])).join(" ");
   const taille = z > 1 ? `width="${Math.round(W * z * 0.9)}" height="${Math.round(H * z * 0.9)}"` : `width="100%" height="100%"`;
   let s = `<svg class="dessin" viewBox="0 0 ${W} ${H}" ${taille} role="img" aria-label="${esc(pc.titre)}" xmlns="http://www.w3.org/2000/svg">`;
-  if (video && video.tissu) {
+  if (tissuR) {
     // le tissu (bord du pli ou des lisières du côté de V1), avec sa trame
-    const rt = video.tissu, xs = pc.contour.length ? pc.contour.map((q) => q[0]) : Object.values(pc.points).map((q) => q[0]);
+    const rt = tissuR, xs = pc.contour.length ? pc.contour.map((q) => q[0]) : Object.values(pc.points).map((q) => q[0]);
     const gauche = xs.reduce((a, b) => a + b, 0) / Math.max(xs.length, 1) < 0, minX = Math.min(...xs), maxX = Math.max(...xs);
     const ys = [...pc.contour, ...Object.values(pc.points)].map((q) => q[1]), minY = Math.min(...ys) - 6, maxY = Math.max(...ys) + 6;
     const bord = rt.mode === "libre" ? (gauche ? maxX + 4 : minX - 4) : rt.mode === "pli" ? 0 : (gauche ? rt.ecart : -rt.ecart), loin = gauche ? minX - 5 : maxX + 5;
@@ -1527,6 +1535,11 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   if (video && !video.contour && video.lst) video.lst.forEach((sg, k) => { if (!(video.segsFaits ? video.segsFaits.has(k) : k < video.segs)) return; const an = video.anime && video.anime.t === "c" && video.anime.k === k; s += `<polyline points="${poly(sg.l.map(T))}" fill="none" stroke="#c62828" stroke-width="${fs(2.6)}" stroke-linejoin="round"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
   (pc.traits || []).forEach((tr, i) => { if (video ? !(video.traitsFaits ? video.traitsFaits.has(i) : i < video.traits) : i >= (pieceSeule ? (ct.length ? 0 : 999) : 999)) return; const an = video && video.anime && video.anime.t === "t" && video.anime.i === i; s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#1565c0" stroke-width="${fs(1.6)}"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
   if (!pieceSeule && !video) refs.forEach(([n, p]) => { s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${fs(3)}" fill="#9e9e9e"/><text x="${X(p[0]) + 5 * f}" y="${Y(p[1]) + 16 * f}" font-size="${fs(13)}" fill="#757575">${esc(n)}</text>`; });
+  if (video && video.ciseaux && ct.length) {
+    const d = "M" + ct.map((q) => X(q[0]) + " " + Y(q[1])).join(" L") + " Z";
+    s += `<path d="${d}" fill="none" stroke="#c62828" stroke-width="${fs(3)}" stroke-dasharray="${fs(10)} ${fs(6)}" pathLength="1" class="decoupe"/>`;
+    s += `<text font-size="${fs(34)}" text-anchor="middle" dominant-baseline="central">✂️<animateMotion dur="6.5s" fill="freeze" rotate="auto" path="${d}"/></text>`;
+  }
   if (pc.fente) s += `<polyline points="${poly(pc.fente.map(T))}" fill="none" stroke="#b71c1c" stroke-width="${fs(2.4)}" stroke-dasharray="7 5"/>`;
   // Les lettres des points : chaque nom est placé autour de son point, à l'endroit libre
   // (sans toucher un autre nom ni un autre point). Trait fin vers le point si le nom a dû s'éloigner.
@@ -1590,6 +1603,64 @@ function bandeauDurees() {
   return `<div class="durees" role="button" tabindex="0" id="durees">${tap}<br>${car}</div>`;
 }
 function brancherDurees() { const d = $("#durees"); if (d) d.onclick = () => aller(page(ecranAbonnements, "Mes abonnements"), "Mes abonnements"); }
+
+// ================= PLACEMENT SUR LE TISSU : toutes les pièces du patron, tissu plié en deux =================
+function ecranPlacement(st) {
+  const r = st.resultat; if (!r || !r.pages) { retour(); return; }
+  const laize = stocker.lire("laize", 150), largeur = laize / 2, ecart = 2;
+  // une seule page par sorte de pièce (le devant choisi, un seul dos…) : la page ouverte l'emporte
+  const sorte = (t) => { t = t.toLowerCase(); return /manche/.test(t) ? "manche" + (/petit/.test(t) ? "p" : /grand/.test(t) ? "g" : "") : /devant|col pointu|abacost|croisé|châle/.test(t) ? "devant" : /dos/.test(t) ? "dos" : t; };
+  const ouvertes = r.pages.filter((pg) => !pg.bloque && !pg.apercu), choisies = {};
+  const courante = r.pages[st.onglet || 0]; if (courante && ouvertes.includes(courante)) choisies[sorte(courante.titre)] = courante;
+  ouvertes.forEach((pg) => { const k = sorte(pg.titre); if (!choisies[k]) choisies[k] = pg; });
+  const pieces = [];
+  Object.values(choisies).forEach((pg) => pg.pieces.forEach((pc) => {
+    const formes = pc.contour.length ? [pc.contour] : (pc.traits || []);
+    const tous = formes.flat(); if (!tous.length) return;
+    const rt = regleTissu(pc), xs0 = tous.map((q) => q[0]);
+    const deuxCotes = Math.min(...xs0) < -1 && Math.max(...xs0) > 1;          // pièce dépliée (des 2 côtés de V1) : pas au pli
+    const pli = rt.mode === "pli" && !deuxCotes, gauche = xs0.reduce((a, x) => a + x, 0) / xs0.length < 0;
+    // au pli : V1 à gauche (contre le pli) ; côté lisières : V1 à droite (vers les lisières)
+    const sx = pli ? (gauche ? -1 : 1) : (gauche ? 1 : -1);
+    const xs = tous.map((q) => q[0] * sx), ys = tous.map((q) => q[1]), dx = pli ? 0 : -Math.min(...xs), dy = -Math.min(...ys);
+    const tr = (q) => [q[0] * sx + dx, q[1] + dy];
+    pieces.push({ titre: pc.titre, pli, biais: !!rt.biais, retrait: pli ? 0 : (rt.mode === "lisiere" ? rt.ecart : 1),
+      contour: pc.contour.length ? pc.contour.map(tr) : null, traits: pc.contour.length ? null : (pc.traits || []).map((l) => l.map(tr)),
+      l: Math.max(...xs) + dx, h: Math.max(...ys) + dy, coul: /PETIT CÔTÉ/.test(pc.titre) ? "#4CAF50" : /MANCHE/.test(pc.titre) ? "#A5D6A7" : /DOS/.test(pc.titre) ? "#FFCC80" : "#90CAF9" });
+  }));
+  // rangées : les pièces au pli contre le pli (à gauche), les autres contre les lisières (à droite), à leur distance des lisières
+  const rangs = [], tropLarges = [];
+  pieces.filter((q) => q.pli).forEach((q) => { if (q.l > largeur) tropLarges.push(q.titre); rangs.push({ h: q.h, gauche: q.l, droite: largeur, items: [{ ...q, x: 0 }] }); });
+  pieces.filter((q) => !q.pli).sort((a, b) => b.h - a.h).forEach((q) => {
+    if (q.l + q.retrait > largeur) tropLarges.push(q.titre);
+    let rg = rangs.find((x) => x.droite === largeur ? largeur - q.retrait - q.l >= x.gauche + ecart : x.droite - ecart - q.l >= x.gauche + ecart);
+    if (!rg) { rg = { h: q.h, gauche: 0, droite: largeur, items: [] }; rangs.push(rg); }
+    const xd = rg.droite === largeur ? largeur - q.retrait : rg.droite - ecart;
+    rg.items.push({ ...q, x: xd - q.l }); rg.droite = xd - q.l; rg.h = Math.max(rg.h, q.h);
+  });
+  let yc = 0; rangs.forEach((rg) => { rg.items.forEach((it) => it.y = yc); yc += rg.h + ecart; });
+  const longueur = Math.max(yc, 10), metrage = Math.ceil((longueur + 5) / 10) / 10;
+  const k = 6, W = (largeur + 6) * k, H = (longueur + 4) * k, P2 = (q, it) => `${((q[0] + it.x + 3) * k).toFixed(1)},${((q[1] + it.y + 2) * k).toFixed(1)}`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="trameP" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#f1e4cc"/><path d="M0 3H6M3 0V6" stroke="#e2cfac" stroke-width="0.7"/></pattern></defs>`;
+  svg += `<rect x="${3 * k}" y="${2 * k}" width="${largeur * k}" height="${longueur * k}" fill="url(#trameP)" stroke="#c9b48a"/>`;
+  svg += `<line x1="${3 * k}" y1="${2 * k}" x2="${3 * k}" y2="${(longueur + 2) * k}" stroke="#8d6e3a" stroke-width="4" stroke-dasharray="12 7"/><text x="${3 * k + 6}" y="${2 * k + 16}" font-size="14" font-weight="700" fill="#7a5a26">PLI</text>`;
+  svg += `<rect x="${(largeur + 1.4) * k}" y="${2 * k}" width="${1.6 * k}" height="${longueur * k}" fill="#d8c39a"/><text x="${(largeur + 2.2) * k}" y="${2 * k + 60}" font-size="12" fill="#7a6234" text-anchor="middle" transform="rotate(-90 ${(largeur + 2.2) * k} ${2 * k + 60})">LISIÈRES</text>`;
+  rangs.forEach((rg) => rg.items.forEach((it) => {
+    if (it.contour) svg += `<polygon points="${it.contour.map((q) => P2(q, it)).join(" ")}" fill="${it.coul}" fill-opacity=".8" stroke="#16237d" stroke-width="2"/>`;
+    else it.traits.forEach((l) => { svg += `<polyline points="${l.map((q) => P2(q, it)).join(" ")}" fill="none" stroke="#16237d" stroke-width="2"/>`; });
+    const cx = (it.x + it.l / 2 + 3) * k, cy = (it.y + it.h / 2 + 2) * k;
+    svg += `<text x="${cx}" y="${cy}" font-size="13" font-weight="700" text-anchor="middle" fill="#0d1b3d" paint-order="stroke" stroke="#fff" stroke-width="4">${esc(it.titre.replace(/^.*— /, ""))}</text>`;
+  }));
+  svg += "</svg>";
+  ecran(`<div class="carte"><h3>📐 Placement sur le tissu</h3>
+      <p class="doux">Toutes les pièces du patron sur le tissu plié en deux (lisières l'une sur l'autre). Les pièces « au pli » sont posées contre le pli. Les pièces « ×2 » sont coupées dans les 2 épaisseurs à la fois.</p>
+      <label for="laize">Largeur du tissu (laize)</label><select id="laize">${[90, 115, 140, 150, 160].map((l) => `<option value="${l}" ${l === laize ? "selected" : ""}>${l} cm</option>`).join("")}</select>
+      <div class="bandeau ok" style="margin-top:10px;font-size:16px">Métrage : <b>${String(metrage).replace(".", ",")} m</b> de tissu de ${laize} cm de large (avec 5 cm de marge, sans la valeur de couture).</div>
+      ${tropLarges.length ? `<div class="bandeau erreur">Trop large pour ce tissu plié : ${esc(tropLarges.join(", "))}. Choisissez un tissu plus large ou coupez cette pièce à part.</div>` : ""}
+      ${pieces.some((q) => q.biais) ? `<div class="bandeau essai">La pièce évasée se coupe en biais : regardez la vidéo pour le pliage.</div>` : ""}</div>
+    <div class="placement">${svg}</div>`);
+  $("#laize").onchange = () => { stocker.ecrire("laize", Number($("#laize").value)); ecranPlacement(st); };
+}
 
 // ================= TAP : POCHES, COL ET POIGNET (calcul sur le serveur, comme les autres patrons) =================
 const CHOIX_PIECES = [["Poches1", "👔", "Poche", "coins coupés"], ["Poches2", "👔", "Poche", "en pointe"], ["Poches3", "👔", "Poche", "arrondie"],
