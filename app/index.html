@@ -1231,11 +1231,11 @@ function afficherPatron(st) {
     <div class="dessins">${p.pieces.map((pc) => `<div class="piece"><h4>${esc(pc.titre)} <span class="doux" style="font-weight:400">· ${esc(pc.coupe)}</span></h4>
       <div class="cadre z${z}">${svgPiece(pc, z, !!st.tourne, { pieces: st.mode === "pieces", surTissu: st.mode === "tissu" ? regleTissu(pc) : null })}</div></div>`).join("")}</div></div>
     <div class="carte valeurs"><h3>Les valeurs</h3><table>${p.valeurs.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="v">${cm(v)}</td></tr>`).join("")}</table>
-      <p class="doux" style="margin-top:8px">Ajoutez la valeur de couture autour des pièces.${/^Jupe/.test(st.modele) ? " La ceinture est une pièce à part." : ""}</p>
+      ${consigneCoutureSite(st.modele) ? `<p class="doux" style="margin-top:8px;color:#b71c1c;font-weight:600">${esc(consigneCoutureSite(st.modele))}</p>` : ""}
       ${p.apercu ? `<div class="voile" style="margin-top:10px"><h3>🔒 La suite est réservée aux abonnés TAP</h3>${boutonsPayer("tap")}</div>` : `<button class="btn" onclick="window.print()">🖨 Imprimer</button>
       <button class="btn" id="reelle">📏 Imprimer à taille réelle (pages A4)</button>
       ${tapAbonne() ? `<button class="btn principal" id="sauverPatron">${st.enregistre ? "✔ Patron enregistré" : "📁 Enregistrer ce patron"}</button>` : ""}`}</div></div>`;
-  const sep = st.mode === "pieces" ? p.pieces.filter((pc) => pc.parties).map((pc) => `<div class="carte"><h3>✂ ${esc(pc.titre)} — ${pc.parties.length} pièces séparées</h3><p class="doux">Les surfaces hachurées sont à retirer. Ajoutez la valeur de couture autour de chaque pièce.</p><div class="separees">` + pc.parties.map((q, i) => `<div class="piece"><h4><span class="pastille" style="background:${COUL_PIECE[q.coul]}">${i + 1}</span> ${esc(q.nom)} <span class="doux" style="font-weight:400">· ${esc(pc.coupe)}</span></h4>
+  const sep = st.mode === "pieces" ? p.pieces.filter((pc) => pc.parties).map((pc) => `<div class="carte"><h3>✂ ${esc(pc.titre)} — ${pc.parties.length} pièces séparées</h3><p class="doux">Les surfaces hachurées sont à retirer.</p><div class="separees">` + pc.parties.map((q, i) => `<div class="piece"><h4><span class="pastille" style="background:${COUL_PIECE[q.coul]}">${i + 1}</span> ${esc(q.nom)} <span class="doux" style="font-weight:400">· ${esc(pc.coupe)}</span></h4>
       <div class="cadre">${svgPiece({ ...pc, titre: q.nom, contour: q.contour, lignes: [], traits: [], gris: [], fond: null, ref: null, pince: null, fente: null }, 1, false, { pieces: true, seule: true, coul: q.coul })}</div></div>`).join("") + "</div></div>").join("") : "";
   corps.innerHTML = html + sep + '<div id="zone3d"></div>';
   if (avecPan) brancherPanneau(st);
@@ -1338,7 +1338,7 @@ function etapesVideoPiece(p, kp) {
   segs.forEach((sg, k) => { if (segsFaits.has(k)) return; segsFaits.add(k); et.push({ txt: sg.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "c", k }, ...copie() }); });
   traits.forEach((tr) => { if (traitsFaits.has(tr.i)) return; traitsFaits.add(tr.i); et.push({ txt: tr.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "t", i: tr.i }, ...copie() }); });
   if (pc.contour.length) et.push({ txt: "Voici le contour de la pièce. Maintenant, on découpe aux ciseaux, en suivant le contour.", ciseaux: true, pts: [], traits: (pc.traits || []).length, contour: true, lst: segs, ...copie() });
-  et.push({ txt: pc.contour.length ? "Voici le contour de la pièce. " + pc.coupe.charAt(0).toUpperCase() + pc.coupe.slice(1) + ". N'oubliez pas la valeur de couture." : "Le schéma est terminé. N'oubliez pas la valeur de couture.", pts: [], traits: (pc.traits || []).length, contour: true, lst: segs, ...copie() });
+  et.push({ txt: pc.contour.length ? "Voici le contour de la pièce. " + pc.coupe.charAt(0).toUpperCase() + pc.coupe.slice(1) + "." : "Le schéma est terminé.", pts: [], traits: (pc.traits || []).length, contour: true, lst: segs, ...copie() });
   return et;
 }
 function lancerVideo(st, p) {
@@ -1537,6 +1537,49 @@ function facesTraits(pc) {
     cand.forEach((c) => { if (c !== ext && Math.sign(c.a) === sg && Math.abs(c.a) > 0.5) faces.push(c.pts); }); }
   return (pc._faces = faces);
 }
+// ===== 26 déc. 2026 : RÉSERVES (comme dans TAP) — 3 cm sur le côté des jupes, du corset, du bustier et des robes ;
+// 1 cm en haut des jupes évasée et traînante. Les autres patrons : rien à ajouter. =====
+function dansPoly(p, c) { let d = false; for (let i = 0, j = c.length - 1; i < c.length; j = i++) { const a = c[i], b = c[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / ((b[1] - a[1]) || 1e-6) + a[0]) d = !d; } return d; }
+function cheminContour(c, pa, pb) {
+  const proche = (p) => c.reduce((m, q, i) => { const d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2; return d < m[1] ? [i, d] : m; }, [0, 1e18])[0];
+  const ia = proche(pa), ib = proche(pb), n = c.length, av = [], ar = [];
+  for (let i = ia; ; i = (i + 1) % n) { av.push(c[i]); if (i === ib || av.length > n) break; }
+  for (let i = ia; ; i = (i - 1 + n) % n) { ar.push(c[i]); if (i === ib || ar.length > n) break; }
+  const lg = (l) => l.reduce((a, q, i) => i ? a + Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) : 0, 0);
+  return lg(av) <= lg(ar) ? av : ar;
+}
+function bandeExt(bord, d, contour) {
+  const b = bord.filter((q, i) => !i || Math.hypot(q[0] - bord[i - 1][0], q[1] - bord[i - 1][1]) > 0.02); if (b.length < 2) return null;
+  const nor = (i) => { const a = b[Math.max(0, i - 1)], c = b[Math.min(b.length - 1, i + 1)], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy) || 1e-6; return [dy / l, -dx / l]; };
+  const m = b.length >> 1, nm = nor(m), sens = dansPoly([b[m][0] + nm[0] * 0.5, b[m][1] + nm[1] * 0.5], contour) ? -1 : 1;
+  return [...b, ...b.map((q, i) => { const n = nor(i); return [q[0] + sens * n[0] * d, q[1] + sens * n[1] * d]; }).reverse()];
+}
+function reservesPiece(pc) {
+  const t = (pc.titre || "").toUpperCase(), P = pc.points || {}, c = pc.contour || [], R = [], R3 = "RÉSERVE 3 cm", A1 = "AISANCE 1 cm";
+  const ajoute = (z, txt) => { if (z && z.length >= 3) R.push({ zone: z, txt }); };
+  const cote = (a, b, d, txt) => { if (c.length >= 3 && P[a] && P[b]) ajoute(bandeExt(cheminContour(c, P[a], P[b]), d, c), txt); };
+  const dec = (q, dx) => [q[0] + dx, q[1]];
+  if (/JUPE/.test(t) && /ÉVASÉE/.test(t) && !/ROBE/.test(t)) { cote("V", "B2", 3, R3); cote("B2", "T", 1, A1); }
+  else if (/^(MILIEU|CÔTÉ) (DEVANT|DOS)$/.test(t.trim())) { if (P.B1) cote("B1", "G1", 3, R3 + " (côté extérieur)"); if (P.B3) cote("B3", "G3", 3, R3 + " (côté extérieur)"); }
+  else if (/JUPE/.test(t) && !/ROBE/.test(t)) { cote("B", "H", 3, R3); if (/TRAÎNANTE/.test(t) && P.A && P.B) ajoute(bandeExt([P.B, P.A], 1, c), A1); }
+  else if (/CORSET|BUSTIER|ROBE/.test(t)) {
+    if (P.A && P.B && P.C && P.A3 && P.B2 && P.C2) ajoute([P.A, P.B, P.C, P.C2, P.B2, P.A3], R3);
+    else if (P.A && P.B && P.A3 && P.B2) ajoute([P.A, P.B, P.B2, P.A3], R3);
+    const j2 = P.J2 || P.J4;
+    if (P.B && P.J1 && j2 && P.V && P.B2) ajoute([P.B, P.J1, j2, P.V, dec(P.V, -3), dec(j2, -3), dec(P.J1, -3), P.B2], R3);
+    else if (P.V && P.B2 && P.T) ajoute([P.B2, P.V, dec(P.V, 3), dec(P.B2, 3)], R3);   // robe évasée : B2 est déjà décalé de 3 cm
+  }
+  return R;
+}
+function consigneCoutureSite(modele) {
+  const m = modele || "";
+  if (m === "Jupe8Pieces") return "1 cm de couture déjà compris partout ; réserve de 3 cm (en rouge) sur le côté extérieur des pièces de côté. COUTURE : posez les 2 MILIEU DEVANT l'un sur l'autre et cousez-les sur V1 (A-C-E-I). Posez le CÔTÉ DEVANT à gauche du milieu (A1 face à B) et cousez son V1 (A1-C1-E1-I1) sur le bord B-D-F du milieu devant. Au dos, même chose : les 2 MILIEU DOS cousus sur V1, puis le CÔTÉ DOS (A3 face à B2) cousu sur le bord B2-D2-F2. Enfin, cousez le côté devant sur le côté dos par la réserve de 3 cm (B1-D1-F1-G1 sur B3-D3-F3-G3).";
+  if (m === "Jupe6Pieces") return "1 cm de couture déjà compris partout ; réserve de 3 cm (en rouge) sur le côté extérieur des pièces de côté, rien sur le pli. COUTURE : le MILIEU DEVANT est coupé d'une seule pièce, plié sur V1. Posez le CÔTÉ DEVANT à gauche du milieu (A1 face à B) et cousez son V1 (A1-C1-E1-I1) sur le bord B-D du milieu devant. Au dos, même chose : le CÔTÉ DOS (A3 face à B2) se coud sur le bord B2-D2. Enfin, cousez le côté devant sur le côté dos par la réserve de 3 cm (B1-D1-F1-G1 sur B3-D3-F3-G3).";
+  if (m === "JupeEvasee" || m === "JupeTrainante") return "Réserve de 3 cm sur le côté et aisance de 1 cm en haut (taille), dessinées en rouge. L'ourlet est déjà compris. La ceinture est une pièce à part.";
+  if (/^Jupe/.test(m)) return "Réserve de 3 cm sur le côté, dessinée en rouge. Pas d'autre aisance à ajouter. La ceinture est une pièce à part.";
+  if (/Corset|Bustier|^Robe/.test(m)) return "Réserve de 3 cm sur le côté (entre A-B-C et A3-B2-C2), déjà comprise et marquée en rouge. Bonnets et autres bords : sans ajout.";
+  return "";
+}
 function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   const T = tourne ? (p) => [-p[1], p[0]] : (p) => [p[0], p[1]];
   const ct = pc.contour.map(T), tousPts = Object.entries(pc.points).map(([n, p]) => [n, T(p)]);
@@ -1547,7 +1590,8 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   const fond = pc.fond ? pc.fond.map(T) : [], extra = [...(pc.traits || []), ...(pc.gris || [])].flat().map(T), refs = pc.ref ? Object.entries(pc.ref).map(([n, p]) => [n, T(p)]) : [];
   const tissuR = (video && video.tissu) || opt.surTissu || null;
   const triBiais = tissuR && tissuR.biais ? triangleBiais(pc) : null;
-  const tous = opt.seule ? [...ct] : [...ct, ...tousPts.map((x) => x[1]), ...fond, ...extra, ...refs.map((x) => x[1]), T([0, 0]), ...(parts ? parts.flatMap((q) => q.contour) : []), ...(triBiais ? triBiais.map(T) : [])];
+  const resv = video ? [] : reservesPiece(pc).map((r) => ({ ...r, zone: r.zone.map(T) }));
+  const tous = opt.seule ? [...ct] : [...ct, ...resv.flatMap((r) => r.zone), ...tousPts.map((x) => x[1]), ...fond, ...extra, ...refs.map((x) => x[1]), T([0, 0]), ...(parts ? parts.flatMap((q) => q.contour) : []), ...(triBiais ? triBiais.map(T) : [])];
   let x0 = Math.min(...tous.map((p) => p[0])), x1 = Math.max(...tous.map((p) => p[0]));
   let y0 = Math.min(...tous.map((p) => p[1])), y1 = Math.max(...tous.map((p) => p[1]));
   x0 -= 13; x1 += 9; y0 -= 9; y1 += 7;
@@ -1612,6 +1656,9 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
       }
     }
   }
+  resv.forEach((r) => { s += `<polygon points="${poly(r.zone)}" fill="#e53935" fill-opacity=".33" stroke="#c62828" stroke-width="${fs(1.6)}" stroke-dasharray="7 5"/>`;
+    const cx = r.zone.reduce((a, p) => a + p[0], 0) / r.zone.length, cy = r.zone.reduce((a, p) => a + p[1], 0) / r.zone.length;
+    s += `<text x="${X(cx)}" y="${Y(cy)}" font-size="${fs(13)}" font-weight="700" fill="#b71c1c" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="${fs(3)}">${r.txt}</text>`; });
   if (pc.pince && !parts) s += `<polyline points="${poly(pc.pince.map(T))}" fill="none" stroke="#16237d" stroke-width="${fs(1.5)}"/>`;
   if (!pieceSeule && !video) (pc.gris || []).forEach((tr) => { s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#9e9e9e" stroke-width="${fs(1.4)}" stroke-dasharray="6 4"/>`; });
   if (video && !video.contour && video.lst) video.lst.forEach((sg, k) => { if (!(video.segsFaits ? video.segsFaits.has(k) : k < video.segs)) return; const an = video.anime && video.anime.t === "c" && video.anime.k === k; s += `<polyline points="${poly(sg.l.map(T))}" fill="none" stroke="#c62828" stroke-width="${fs(2.6)}" stroke-linejoin="round"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
@@ -1712,9 +1759,11 @@ function ecranPlacement(st) {
     const pli = rt.mode === "pli" && !deuxCotes, gauche = xs0.reduce((a, x) => a + x, 0) / xs0.length < 0;
     // au pli : V1 à gauche (contre le pli) ; côté lisières : V1 à droite (vers les lisières)
     const sx = pli ? (gauche ? -1 : 1) : (gauche ? 1 : -1);
-    const xs = tous.map((q) => q[0] * sx), ys = tous.map((q) => q[1]), dx = pli ? 0 : -Math.min(...xs), dy = -Math.min(...ys);
+    const zonesR = reservesPiece(pc).map((r) => r.zone), tousR = [...tous, ...zonesR.flat()];     // 26 déc. : les réserves comptent dans la place
+    const xs = tousR.map((q) => q[0] * sx), ys = tousR.map((q) => q[1]), dx = pli ? 0 : -Math.min(...xs), dy = -Math.min(...ys);
     const tr = (q) => [q[0] * sx + dx, q[1] + dy];
     pieces.push({ titre: pc.titre, pli, biais: !!rt.biais, retrait: pli ? 0 : (rt.mode === "lisiere" ? rt.ecart : 1),
+      res: zonesR.map((z) => z.map(tr)),
       contour: pc.contour.length ? pc.contour.map(tr) : null, traits: pc.contour.length ? null : (pc.traits || []).map((l) => l.map(tr)),
       l: Math.max(...xs) + dx, h: Math.max(...ys) + dy, coul: /PETIT CÔTÉ/.test(pc.titre) ? "#4CAF50" : /MANCHE/.test(pc.titre) ? "#A5D6A7" : /DOS/.test(pc.titre) ? "#FFCC80" : "#90CAF9" });
   }));
@@ -1736,6 +1785,7 @@ function ecranPlacement(st) {
   svg += `<line x1="${3 * k}" y1="${2 * k}" x2="${3 * k}" y2="${(longueur + 2) * k}" stroke="#8d6e3a" stroke-width="4" stroke-dasharray="12 7"/><text x="${3 * k + 6}" y="${2 * k + 16}" font-size="14" font-weight="700" fill="#7a5a26">PLI</text>`;
   svg += `<rect x="${(largeur + 1.4) * k}" y="${2 * k}" width="${1.6 * k}" height="${longueur * k}" fill="#d8c39a"/><text x="${(largeur + 2.2) * k}" y="${2 * k + 60}" font-size="12" fill="#7a6234" text-anchor="middle" transform="rotate(-90 ${(largeur + 2.2) * k} ${2 * k + 60})">LISIÈRES</text>`;
   rangs.forEach((rg) => rg.items.forEach((it) => {
+    (it.res || []).forEach((z) => { svg += `<polygon points="${z.map((q) => P2(q, it)).join(" ")}" fill="#e53935" fill-opacity=".35" stroke="#c62828" stroke-width="1.5" stroke-dasharray="6 4"/>`; });
     if (it.contour) svg += `<polygon points="${it.contour.map((q) => P2(q, it)).join(" ")}" fill="${it.coul}" fill-opacity=".8" stroke="#16237d" stroke-width="2"/>`;
     else it.traits.forEach((l) => { svg += `<polyline points="${l.map((q) => P2(q, it)).join(" ")}" fill="none" stroke="#16237d" stroke-width="2"/>`; });
     const cx = (it.x + it.l / 2 + 3) * k, cy = (it.y + it.h / 2 + 2) * k;
@@ -1743,7 +1793,7 @@ function ecranPlacement(st) {
   }));
   svg += "</svg>";
   ecran(`<div class="carte"><h3>📐 Placement sur le tissu</h3>
-      <p class="doux">Toutes les pièces du patron sur le tissu plié en deux (lisières l'une sur l'autre). Les pièces « au pli » sont posées contre le pli. Les pièces « ×2 » sont coupées dans les 2 épaisseurs à la fois.</p>
+      <p class="doux">Toutes les pièces du patron sur le tissu plié en deux (lisières l'une sur l'autre). Les pièces « au pli » sont posées contre le pli. Les pièces « ×2 » sont coupées dans les 2 épaisseurs à la fois. En rouge : les réserves (3 cm sur le côté, 1 cm en haut des jupes évasée et traînante).</p>
       <label for="laize">Largeur du tissu (laize)</label><select id="laize">${[90, 115, 140, 150, 160].map((l) => `<option value="${l}" ${l === laize ? "selected" : ""}>${l} cm</option>`).join("")}</select>
       <div class="bandeau ok" style="margin-top:10px;font-size:16px">Métrage : <b>${String(metrage).replace(".", ",")} m</b> de tissu de ${laize} cm de large (avec 5 cm de marge, sans la valeur de couture).</div>
       ${tropLarges.length ? `<div class="bandeau erreur">Trop large pour ce tissu plié : ${esc(tropLarges.join(", "))}. Choisissez un tissu plus large ou coupez cette pièce à part.</div>` : ""}
