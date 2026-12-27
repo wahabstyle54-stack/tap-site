@@ -242,6 +242,7 @@ footer{text-align:center;font-size:13px;color:var(--doux);padding:20px 16px 40px
   <a href="../carnet-ia/confidentialite.html">Confidentialité</a>
 </footer>
 
+<script src="polygon-clipping.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -1381,7 +1382,7 @@ function etapesVideoPiece(p, kp) {
   // ce qui reste (morceaux sans point nommé au bout)
   segs.forEach((sg, k) => { if (segsFaits.has(k)) return; segsFaits.add(k); et.push({ txt: sg.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "c", k }, ...copie() }); });
   traits.forEach((tr) => { if (traitsFaits.has(tr.i)) return; traitsFaits.add(tr.i); et.push({ txt: tr.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "t", i: tr.i }, ...copie() }); });
-  if (pc.contour.length) et.push({ txt: "Voici le contour de la pièce. Maintenant, on découpe aux ciseaux, en suivant le contour.", ciseaux: true, pts: [], traits: (pc.traits || []).length, contour: true, lst: segs, ...copie() });
+  if (pc.contour.length) et.push({ txt: decoupesPiece(pc).length > 1 ? "Voici le contour de la pièce. On découpe aux ciseaux le tour, sans la partie hachurée : de F2 à M, B, O et P. Puis on repasse les ciseaux de F2 à R, D, O et B, pour séparer la pièce M-B-D-R-F2." : "Voici le contour de la pièce. Maintenant, on découpe aux ciseaux, en suivant le contour.", ciseaux: true, pts: [], traits: (pc.traits || []).length, contour: true, lst: segs, ...copie() });
   et.push({ txt: pc.contour.length ? "Voici le contour de la pièce. " + pc.coupe.charAt(0).toUpperCase() + pc.coupe.slice(1) + "." : "Le schéma est terminé.", pts: [], traits: (pc.traits || []).length, contour: true, lst: segs, ...copie() });
   return et;
 }
@@ -1433,7 +1434,7 @@ function lancerVideo(st, p) {
   const montrer = () => {
     if (v.fini) return;
     dessiner();
-    const e = et[v.i], etape = v.i, duree = Math.max(1200 + e.txt.length * 65, e.anime ? 3000 : 0) / v.vit, debut = Date.now(), mini = (e.ciseaux ? 7200 : e.anime ? 2900 : 0) / v.vit;
+    const e = et[v.i], etape = v.i, duree = Math.max(1200 + e.txt.length * 65, e.anime ? 3000 : 0) / v.vit, debut = Date.now(), mini = (e.ciseaux ? 7200 * (p.pieces[e.piece || 0] ? decoupesPiece(p.pieces[e.piece || 0]).length : 1) : e.anime ? 2900 : 0) / v.vit;
     const suite = () => { if (v.fini || v.pause || v.i !== etape) return; if (Date.now() - debut < mini) { clearTimeout(v.minuteur); v.minuteur = setTimeout(suite, mini - (Date.now() - debut)); return; } clearTimeout(v.minuteur); if (v.i < et.length - 1) { v.i++; montrer(); } else majPause(true); };
     clearTimeout(v.minuteur);
     if (v.pause) return;
@@ -1692,6 +1693,34 @@ function lisserTrace(l) {
   return q;
 }
 
+// Les coupes aux ciseaux d'une pièce. Par défaut : le contour. Pantalon devant (comme TAP) : 1) le tour
+// A … F2, M, B, O, P (la partie hachurée O-B-P n'est pas coupée) ; 2) la séparation F2, R, D, O, B.
+function decoupesPiece(pc) {
+  const ct = pc.contour, P = pc.points || {};
+  const ferme = (l) => Object.assign(l, { ferme: true });
+  if (/PANTALON — DEVANT/.test(pc.titre || "") && ["F2", "M", "B", "O", "P", "D", "A"].every((k) => P[k]) && ct.length > 4) {
+    const pres = (q) => { let bi = 0, bd = Infinity; ct.forEach((c, i) => { const d = Math.hypot(c[0] - q[0], c[1] - q[1]); if (d < bd) { bd = d; bi = i; } }); return bi; };
+    const iA = pres(P.A), iF2 = pres(P.F2), iD = pres(P.D);
+    if (iA === 0 && iF2 < iD) {
+      return [ferme([...ct.slice(0, iF2 + 1), P.M, P.B, P.O, P.P]), [...ct.slice(iF2, iD + 1), P.O, P.B]];
+    }
+  }
+  // les surfaces hachurées sont retirées : les ciseaux suivent le bord de ce qui reste (et chaque partie séparée)
+  const PCL = window.polygonClipping;
+  const morceaux = pc.parties && pc.parties.length ? pc.parties.map((q) => q.contour) : [ct];
+  if (PCL && ((pc.hachures || []).length || morceaux.length > 1)) {
+    try {
+      const coupes = [];
+      morceaux.forEach((m) => { if (m.length < 3) return;
+        let reste = [[[...m, m[0]]]];
+        (pc.hachures || []).forEach((h) => { if (h.length > 2) reste = PCL.difference(reste, [[[...h, h[0]]]]); });
+        reste.forEach((poly) => poly.forEach((anneau) => { const l = anneau.slice(0, -1); if (l.length > 2) coupes.push(ferme(l)); })); });
+      if (coupes.length) return coupes;
+    } catch (e) { /* calcul impossible : on coupe le contour */ }
+  }
+  return [ferme([...ct])];
+}
+
 function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   const T = tourne ? (p) => [-p[1], p[0]] : (p) => [p[0], p[1]];
   const ct = pc.contour.map(T), tousPts = Object.entries(pc.points).map(([n, p]) => [n, T(p)]);
@@ -1781,9 +1810,12 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   (pc.traits || []).forEach((tr, i) => { if (video ? !(video.traitsFaits ? video.traitsFaits.has(i) : i < video.traits) : i >= (pieceSeule ? (ct.length ? 0 : 999) : 999)) return; const an = video && video.anime && video.anime.t === "t" && video.anime.i === i; s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#1565c0" stroke-width="${fs(1.6)}"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
   if (!pieceSeule && !video) refs.forEach(([n, p]) => { s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${fs(3)}" fill="#9e9e9e"/><text x="${X(p[0]) + 5 * f}" y="${Y(p[1]) + 16 * f}" font-size="${fs(13)}" fill="#757575">${esc(n)}</text>`; });
   if (video && video.ciseaux && ct.length) {
-    const d = "M" + ct.map((q) => X(q[0]) + " " + Y(q[1])).join(" L") + " Z";
-    s += `<path d="${d}" fill="none" stroke="#c62828" stroke-width="${fs(3)}" stroke-dasharray="${fs(10)} ${fs(6)}" pathLength="1" class="decoupe"/>`;
-    s += `<text font-size="${fs(34)}" text-anchor="middle" dominant-baseline="central">✂️<animateMotion dur="6.5s" fill="freeze" rotate="auto" path="${d}"/></text>`;
+    // les coupes aux ciseaux, l'une après l'autre (pantalon devant : le tour sans la partie hachurée, puis la séparation de la pièce M-B-D-R-F2)
+    decoupesPiece(pc).forEach((l, k) => {
+      const d = "M" + l.map(T).map((q) => X(q[0]) + " " + Y(q[1])).join(" L") + (l.ferme ? " Z" : ""), deb = (k * 6.8).toFixed(1);
+      s += `<path d="${d}" fill="none" stroke="${k ? "#6a1b9a" : "#c62828"}" stroke-width="${fs(3)}" stroke-dasharray="${fs(10)} ${fs(6)}" pathLength="1" class="decoupe" style="animation-delay:${deb}s"/>`;
+      s += `<text font-size="${fs(34)}" text-anchor="middle" dominant-baseline="central" opacity="0">✂️<set attributeName="opacity" to="1" begin="${deb}s" fill="freeze"/><animateMotion dur="6.5s" begin="${deb}s" fill="freeze" rotate="auto" path="${d}"/></text>`;
+    });
   }
   if (pc.fente) s += `<polyline points="${poly(pc.fente.map(T))}" fill="none" stroke="#b71c1c" stroke-width="${fs(2.4)}" stroke-dasharray="7 5"/>`;
   // Les lettres des points : chaque nom est placé autour de son point, à l'endroit libre
@@ -1812,13 +1844,20 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
       if (!secours) secours = { b, r };
       // la lettre doit être nettement plus près de SON point que de tous les autres : on sait à qui elle appartient
       const dOwn = distBoite(b, px, py);
-      if (ptsEcran.every(([m, qx, qy]) => m === n || distBoite(b, qx, qy) > dOwn + 5 * f)) { choix = { b, r }; break; }
+      if (r <= 1.4) { if (ptsEcran.every(([m, qx, qy]) => m === n || distBoite(b, qx, qy) > Math.max(dOwn * 2.2, dOwn + 12 * f))) { choix = { b, r }; break; } continue; }
+      // plus loin : la lettre est reliée à son point par un trait, qui ne passe près d'aucun autre point
+      const tx = Math.min(Math.max(px, b[0]), b[2]), ty = Math.min(Math.max(py, b[1]), b[3]);
+      const dSeg = (qx, qy) => { const vx = tx - px, vy = ty - py, l2 = vx * vx + vy * vy, t = l2 ? Math.max(0, Math.min(1, ((qx - px) * vx + (qy - py) * vy) / l2)) : 0; return Math.hypot(qx - px - t * vx, qy - py - t * vy); };
+      if (ptsEcran.every(([m, qx, qy]) => m === n || (dSeg(qx, qy) > 9 * f && distBoite(b, qx, qy) > 10 * f))) { choix = { b, r: Math.max(r, 2) }; break; }
     }
     if (!choix && secours) choix = { ...secours, r: Math.max(secours.r, 2) };
     if (!choix) { const x0b = px + d, y0b = py - d - hT; choix = { b: [x0b, y0b, x0b + lT, y0b + hT], r: 1 }; }
     boites.push(choix.b);
     const [bx0, by0, bx1, by1] = choix.b;
-    if (choix.r > 1.4) { const tx = Math.min(Math.max(px, bx0), bx1), ty = Math.min(Math.max(py, by0), by1); s += `<line x1="${px}" y1="${py}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="#b57a0a" stroke-width="${fs(1)}"/>`; }
+    // un petit trait du point jusqu'à sa lettre quand d'autres points sont tout près (aucune confusion possible)
+    { const dOwn = distBoite(choix.b, px, py), serre = ptsEcran.some(([m, qx, qy]) => m !== n && distBoite(choix.b, qx, qy) < dOwn + 30 * f);
+      if ((choix.r > 1.4 || serre) && dOwn > 13 * f) { const tx = Math.min(Math.max(px, bx0), bx1), ty = Math.min(Math.max(py, by0), by1), L = Math.hypot(tx - px, ty - py) || 1, ux = (tx - px) / L, uy = (ty - py) / L, r0 = 5 * f;
+        s += `<line x1="${(px + ux * r0).toFixed(1)}" y1="${(py + uy * r0).toFixed(1)}" x2="${(tx - ux * f).toFixed(1)}" y2="${(ty - uy * f).toFixed(1)}" stroke="#b57a0a" stroke-width="${fs(1.6)}" stroke-linecap="round"/>`; } }
     s += `<text x="${(bx0 + bx1) / 2}" y="${(by1 - hT * 0.12).toFixed(1)}" font-size="${fs(17)}" font-weight="700" fill="#0d1b3d" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="${fs(3)}" stroke-linejoin="round">${esc(n)}</text>`;
   });
   return s + "</svg>";
