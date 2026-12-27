@@ -736,6 +736,24 @@ function comprendre(phrase, champs, ctx) {
   if (MOTS_VALIDER.has(p)) return { t: "Valider" };
   if (p === "annule tout" || p === "efface tout") return { t: "Annuler", tout: true };
   if (MOTS_ANNULER.has(p)) return { t: "Annuler" };
+  // « attends », « j'attends la suite » : l'assistant continue d'écouter sans rien enregistrer
+  if (/^(attends?|attendez|attends la suite|attends un peu|attends encore|j attends|continue|je continue|pas encore|la suite|wait|wait a bit|keep listening|not yet)( s il te plait| s il vous plait| please)?$/.test(p)) return { t: "Attendre" };
+  // « enregistre (la commande de Moussa) » : sur une fiche ou une commande en cours de saisie, c'est « valider l'écran »
+  const mE = p.match(/^(?:enregistre|enregistrer|enregistrez|sauvegarde|sauvegarder|valide|valider) (?:la |le |cette |ce |les |sa |son )?(commande|fiche|mesures?|client|cliente)(?: (?:de|du|d|pour|a) (.+))?$/);
+  if (mE) {
+    if (ctx.attente || ctx.ecran === "fiche" || ctx.ecran === "commande") return { t: "Valider", nom: mE[2] ? nettoyerNom(mE[2]) : null, commande: mE[1] === "commande" };
+    if (mE[1] === "commande") return mE[2] ? { t: "CommandePour", nom: nettoyerNom(mE[2]) } : { t: "Ouvrir", ecran: "NOUVELLE_COMMANDE" };
+    return { t: "Ouvrir", ecran: "NOUVEAU_CLIENT" };
+  }
+  // « nouvelle commande pour Moussa Diawara (robe, prix 25 000…) » : une nouvelle commande, déjà remplie avec le client
+  const mN = p.match(/^(?:une |la )?(?:nouvelle|nouveau|ajoute une|ajouter une|cree une|creer une|prends une|prendre une|enregistre une|enregistrer une|fais une|faire une|fait une) commande (?:pour|de|d|a|au|avec) (.+)$/);
+  if (mN) {
+    const reste = mN[1].trim();
+    if (!/\d/.test(reste) && reste.split(" ").length <= 4) return { t: "CommandePour", nom: nettoyerNom(reste) };
+    const r = comprendre("cliente " + reste, champs, { ...ctx, attente: false });
+    if (r.t === "Complete" && r.commande && r.nom) return { t: "CommandeDictee", ...r.commande, client: r.nom };
+    if (r.t === "CommandeDictee") return r;
+  }
   if (/^(merci|merci beaucoup|merci bien|grand merci|c est gentil|au revoir|a bientot)( .*)?$/.test(p) && p.split(" ").length <= 4) return { t: "Politesse", merci: true };
   if (["bonjour", "bonsoir", "salut", "allo", "bonjour assistant", "salut assistant", "ca va", "i ni ce", "i ni sogoma", "i ni wula", "bonjour papa"].includes(p)) return { t: "Politesse", merci: false };
   // choisir dans une liste affichée : « le premier », « la deuxième », « numéro 3 »
@@ -837,7 +855,7 @@ function nombresEn(p) {
   }
   return sortie.join(" ");
 }
-const EN_TAP = [["what is missing", "qu est ce qui manque"], ["shop expense", "depense boutique"], ["sold", "vendu"], ["sewn", "cousues"], ["bought", "achat"], ["purchase", "achat"], ["are left", "reste"], ["is left", "reste"], ["trace", "trace"], ["draw", "trace"], ["trousers", "pantalon"], ["trouser", "pantalon"], ["pattern", "patron"], ["skirt", "jupe"], ["boy", "garcon"], ["girl", "fille"], ["man", "homme"], ["woman", "femme"], ["men", "homme"], ["women", "femme"], ["front", "devant"], ["back piece", "dos"], ["sleeve piece", "manche"], ["on the fabric", "sur le tissu"], ["fabric", "tissu"], ["pieces", "pieces"], ["print", "imprimer"], ["zoom in", "agrandir"], ["zoom out", "reduire"], ["where am i", "ou suis je"], ["what can i do here", "qu est ce que je peux faire ici"], ["read the page", "lis la page"], ["take measurements of", "prends les mesures de"], ["next", "suivant"], ["skip", "passe"], ["finished", "termine"], ["delivered", "livree"], ["is delivered", "est livree"], ["paid", "a paye"], ["expense", "depense"], ["pay", "paie"], ["undo", "annule ce que tu viens d enregistrer"], ["remove", "enleve"]];
+const EN_TAP = [["save the order of", "enregistre la commande de"], ["save the order", "enregistre la commande"], ["new order for", "nouvelle commande pour"], ["an order for", "une commande pour"], ["what is missing", "qu est ce qui manque"], ["shop expense", "depense boutique"], ["sold", "vendu"], ["sewn", "cousues"], ["bought", "achat"], ["purchase", "achat"], ["are left", "reste"], ["is left", "reste"], ["trace", "trace"], ["draw", "trace"], ["trousers", "pantalon"], ["trouser", "pantalon"], ["pattern", "patron"], ["skirt", "jupe"], ["boy", "garcon"], ["girl", "fille"], ["man", "homme"], ["woman", "femme"], ["men", "homme"], ["women", "femme"], ["front", "devant"], ["back piece", "dos"], ["sleeve piece", "manche"], ["on the fabric", "sur le tissu"], ["fabric", "tissu"], ["pieces", "pieces"], ["print", "imprimer"], ["zoom in", "agrandir"], ["zoom out", "reduire"], ["where am i", "ou suis je"], ["what can i do here", "qu est ce que je peux faire ici"], ["read the page", "lis la page"], ["take measurements of", "prends les mesures de"], ["next", "suivant"], ["skip", "passe"], ["finished", "termine"], ["delivered", "livree"], ["is delivered", "est livree"], ["paid", "a paye"], ["expense", "depense"], ["pay", "paie"], ["undo", "annule ce que tu viens d enregistrer"], ["remove", "enleve"]];
 function versFrancais(phrase) {
   let p = String(phrase).toLowerCase().replace(/’/g, "'").replace(/[,;:!?]/g, " ").replace(/\.(?!\d)/g, " ");
   p = p.replace(/(?<![a-z])([a-z]+(?: [a-z]+)?)'s (orders?|measurements?|file|profile|appointments?)/g, (m, nom, quoi) => {

@@ -113,19 +113,69 @@ function majBoutons() {
   btn.classList.toggle("ecoute", A.ecoute);
   const b = $("#assParler"); if (b) { b.classList.toggle("on", A.ecoute); b.textContent = A.ecoute ? "⏹ " + tr("Stop", "Stop") : "🎤 " + tr("Parler", "Speak"); }
 }
+// Écoute continue : l'assistant ne coupe plus au premier petit silence.
+// Il garde ce qui est dit, et n'agit qu'après un vrai silence :
+//  - un ordre court (« ouvre l'agenda », « le premier », « valider ») : environ 1,3 s ;
+//  - une phrase pas encore claire, un paiement, un rendez-vous : environ 2,5 s ;
+//  - une dictée de mesures, de client ou de commande : environ 4 s, puis il remplit et demande
+//    « J'enregistre, ou j'attends la suite ? » (« enregistre » = valider, « attends » = il continue d'écouter).
+const DICTEES = new Set(["Mesures", "Identite", "Complete", "CommandeDictee"]);
+const PHRASES_LONGUES = new Set(["Inconnu", "Bouton", "Paiement", "Depense", "NouveauRdv", "Confier", "PaieEmploye", "Tap", "Chercher", "Question", "Boutique"]);
+function optsCourants() {
+  const ctx = contexte();
+  const actif = document.querySelector("[data-vet].actif");
+  const opts = { resultats: !!(A.resultats && A.resultats.length), uneParUne: !!A.une, attente: !!A.attente, ecran: ctx, champsTap: ctx === "tap" ? champsTap() : null, vetementTap: actif ? actif.dataset.vet : null };
+  return { ctx, opts, champs: ctx === "tap" ? opts.champsTap : champsCarnet() };
+}
+function delaiSilence(texte) {
+  const [t, finValider] = B.retirerMotDeFin(texte);
+  if (finValider || !t) return 400;
+  try {
+    const { opts, champs } = optsCourants();
+    const it = B.comprendre(enAnglais() ? B.versFrancais(t) : t, champs, opts);
+    if (DICTEES.has(it.t)) return 4000;
+    if (PHRASES_LONGUES.has(it.t)) return 2500;
+  } catch (e) {}
+  return 1300;
+}
+function envoyerTampon() {
+  clearTimeout(A.minuteur); A.minuteur = null;
+  const texte = (A.tampon || "").trim(), alts = A.alts;
+  A.tampon = ""; A.tamponAvant = ""; A.alts = null;
+  A.envoi = true; if (A.reco) { try { A.reco.abort(); } catch (e) {} }
+  A.ecoute = false; majBoutons();
+  document.querySelectorAll("#assPan .moi.provisoire").forEach((x) => x.remove());
+  if (texte) traiter(texte, false, alts && alts.length ? alts : null);
+}
 function ecouter() {
   ouvrir();
   if (!Reco) { const t = $("#assTexte"); if (t) t.focus(); return; }
   if (A.ecoute) return;
   try { speechSynthesis.cancel(); } catch (e) {}
-  const r = new Reco(); A.reco = r;
-  r.lang = enAnglais() ? "en-GB" : "fr-FR"; r.interimResults = true; r.maxAlternatives = 3; r.continuous = false;
-  let fini = false, entendu = false;
+  const r = new Reco(); A.reco = r; A.envoi = false;
+  r.lang = enAnglais() ? "en-GB" : "fr-FR"; r.interimResults = true; r.maxAlternatives = 3; r.continuous = true;
+  let entendu = false;
+  const avant = A.tamponAvant || "";
   r.onresult = (ev) => {
-    let prov = "", fin = null;
-    for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i]; if (x.isFinal) fin = Array.from(x).map((a) => a.transcript); else prov += x[0].transcript; }
-    if (prov) ajouterBulle("moi", prov, true);
-    if (fin) { entendu = true; fini = true; A.silences = 0; try { r.stop(); } catch (e) {} traiter(fin[0], false, fin); }
+    if (r !== A.reco) return;
+    let txt = "", prov = "", dernier = null, nFin = 0;
+    for (let i = 0; i < ev.results.length; i++) {
+      const x = ev.results[i], t = x[0].transcript.trim();
+      if (!x.isFinal) { prov += " " + t; continue; }
+      nFin++; dernier = Array.from(x).map((a) => a.transcript.trim());
+      // certains téléphones renvoient la phrase entière à chaque fois : on ne la répète pas
+      const st = B.simple(t), sx = B.simple(txt);
+      if (sx && st.startsWith(sx)) txt = t; else if (sx && sx.endsWith(st)) {} else txt = (txt + " " + t).trim();
+    }
+    prov = prov.trim();
+    A.tampon = (avant + " " + txt).trim();
+    A.alts = nFin === 1 && !avant && dernier ? dernier : null;
+    const vu = (A.tampon + " " + prov).trim();
+    if (vu) { entendu = true; A.silences = 0; ajouterBulle("moi", vu, true); }
+    clearTimeout(A.minuteur);
+    // tant qu'il parle encore (texte provisoire), on attend la fin ; sinon on attend le silence
+    const d = prov ? 4000 : (A.tampon ? delaiSilence(A.tampon) : 0);
+    if (d) A.minuteur = setTimeout(() => { if (prov) A.tampon = vu; envoyerTampon(); }, d);
   };
   r.onerror = (ev) => {
     if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { A.conversation = false; repondre("Le micro n'est pas autorisé. Autorisez le micro pour ce site (le cadenas à côté de l'adresse), puis réessayez.", "The microphone is not allowed. Allow the microphone for this site (the padlock next to the address), then try again."); }
@@ -133,17 +183,21 @@ function ecouter() {
     else if (ev.error === "audio-capture") repondre("Aucun micro trouvé sur cet appareil.", "No microphone found on this device.");
   };
   r.onend = () => {
+    if (r !== A.reco) return;
     A.ecoute = false; majBoutons();
-    if (!entendu && A.ouvert) {
+    if (A.envoi || !A.ouvert || A.parle) return;
+    // le navigateur a coupé tout seul alors qu'une phrase est en cours : on garde le texte et on réécoute
+    if (A.tampon || A.minuteur) { A.tamponAvant = A.tampon || ""; setTimeout(() => { if (A.ouvert && !A.parle && !A.ecoute) ecouter(); }, 150); return; }
+    if (!entendu) {
       A.silences++;
       document.querySelectorAll("#assPan .moi.provisoire").forEach((x) => x.remove());
-      if (A.silences >= 2) { A.silences = 0; ajouterBulle("lui", tr("Je n'entends plus rien : je m'arrête. Touchez « Parler » pour continuer.", "I can't hear anything: I'm stopping. Tap « Speak » to continue.")); }
-      else if (A.conversation) setTimeout(() => { if (A.ouvert && !A.parle) ecouter(); }, 300);
+      if (A.silences >= 3) { A.silences = 0; A.question = false; ajouterBulle("lui", tr("Je n'entends plus rien : je m'arrête. Touchez « Parler » pour continuer.", "I can't hear anything: I'm stopping. Tap « Speak » to continue.")); return; }
     }
+    if (A.conversation) setTimeout(() => { if (A.ouvert && !A.parle && !A.ecoute) ecouter(); }, 300);
   };
   try { r.start(); A.ecoute = true; majBoutons(); } catch (e) { A.ecoute = false; majBoutons(); }
 }
-function arreterEcoute() { A.conversation = A.conversation; if (A.reco) { try { A.reco.abort(); } catch (e) {} } A.ecoute = false; majBoutons(); }
+function arreterEcoute() { clearTimeout(A.minuteur); A.minuteur = null; A.tampon = ""; A.tamponAvant = ""; A.envoi = true; if (A.reco) { try { A.reco.abort(); } catch (e) {} } A.ecoute = false; majBoutons(); }
 
 function parler(texte, fin) {
   if (!window.speechSynthesis || !texte) { if (fin) fin(); return; }
@@ -159,6 +213,12 @@ function parler(texte, fin) {
 }
 /** La réponse : écrite dans le panneau, dite à voix haute, puis on réécoute (conversation). */
 function repondre(fr, en, ditFr, ditEn) {
+  if (A.poserQuestion && /Vérifiez, puis dites « valider »/.test(fr)) {
+    A.poserQuestion = false; A.question = true;
+    const sansFr = (t) => t && t.replace(/\s*(Vérifiez, puis d|D)ites « valider »[^.]*\./g, "").trim() + " J'enregistre, ou j'attends la suite ?";
+    const sansEn = (t) => t && t.replace(/\s*(Check, then s|S)ay « validate »[^.]*\./g, "").trim() + " Shall I save, or wait for more?";
+    fr = sansFr(fr); en = sansEn(en || fr); ditFr = ditFr && sansFr(ditFr); ditEn = ditEn && sansEn(ditEn);
+  }
   const ecrit = tr(fr, en), dit = enAnglais() ? (ditEn || ecrit) : (ditFr || ecrit);
   // sur le patron, le panneau se fait petit pour laisser voir le dessin
   const surPatron = contexte() === "patron"; if (surPatron !== !!A.petitAuto) { A.petitAuto = surPatron; pan.classList.toggle("petit", surPatron); const b = $("#assPetit"); if (b) b.textContent = surPatron ? "▴" : "▾"; }
@@ -277,21 +337,35 @@ async function traiter(phrase, touche, alternatives) {
   let [texte, finValider] = B.retirerMotDeFin(phrase);
   if (!texte && finValider) texte = "valider";
   const enFr = (t) => (enAnglais() ? B.versFrancais(t) : t);
-  const ctx = contexte();
-  const opts = { resultats: !!(A.resultats && A.resultats.length), uneParUne: !!A.une, ecran: ctx, champsTap: ctx === "tap" ? champsTap() : null, vetementTap: (document.querySelector("[data-vet].actif") || {}).dataset ? document.querySelector("[data-vet].actif").dataset.vet : null };
-  const champs = ctx === "tap" ? opts.champsTap : champsCarnet();
+  const { ctx, opts, champs } = optsCourants();
   let it = B.comprendre(enFr(texte), champs, opts);
   // une autre façon d'entendre la phrase est peut-être mieux comprise
   if ((it.t === "Inconnu" || it.t === "Bouton") && alternatives && alternatives.length > 1) {
     for (const alt of alternatives.slice(1)) { const x = B.comprendre(enFr(B.retirerMotDeFin(alt)[0]), champs, opts); if (x.t !== "Inconnu" && x.t !== "Bouton") { it = x; break; } }
   }
+  // réponse à « J'enregistre, ou j'attends la suite ? » : « non » veut dire « attends », pas « efface »
+  const enQuestion = A.question; A.question = false;
+  if (enQuestion && it.t === "Annuler" && !it.tout) it = { t: "Attendre" };
+  // après une dictée de vive voix sur une fiche ou une commande : remplir, puis demander s'il faut enregistrer
+  A.poserQuestion = !touche && !finValider && DICTEES.has(it.t);
   try { await executer(it, ctx); } catch (e) { console.error(e); repondre("Une erreur est arrivée. Réessayez, s'il vous plaît.", "Something went wrong. Please try again."); }
+  A.poserQuestion = false;
+  if (!["fiche", "commande"].includes(contexte()) && A.question && !A.attente) A.question = false;
   if (finValider && it.t !== "Valider" && (A.attente || ["fiche", "commande"].includes(contexte()))) setTimeout(() => valider(), 600);
 }
 
 async function executer(it, ctx) {
   switch (it.t) {
-    case "Valider": return valider();
+    case "Valider":
+      // « enregistre la commande de Moussa » alors que l'écran montre la commande d'un autre client : c'est une nouvelle commande pour Moussa
+      if (it.commande && it.nom && ctx === "commande" && !A.attente) {
+        const s = $("#cl"), choisi = s && s.selectedIndex >= 0 ? B.simple(s.options[s.selectedIndex].text) : "";
+        const mots = B.simple(it.nom).split(" ").filter((m) => m.length > 1);
+        if (choisi && mots.length && !mots.some((m) => choisi.includes(m))) return commandeDictee({ client: it.nom }, ctx);
+      }
+      return valider();
+    case "Attendre": A.reprendre = true; return repondre("D'accord, j'attends. Continuez, je vous écoute.", "OK, I'm waiting. Go on, I'm listening.");
+    case "CommandePour": return commandeDictee({ client: it.nom }, ctx);
     case "Annuler":
       A.attente = null; A.une = null; A.resultats = null;
       document.querySelectorAll("#assPan .attente").forEach((x) => x.remove());
