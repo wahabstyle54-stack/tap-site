@@ -116,6 +116,23 @@ a.btn{text-align:center;text-decoration:none;display:block}
 .tuiles-app.petites .tuile-app{min-height:104px;background:linear-gradient(135deg,#1F3A5F,#2E5C8A);opacity:.82}.tuiles-app.petites .tuile-app.actif{opacity:1;outline:3px solid #f5b400;outline-offset:2px}.tuiles-app.petites .rond{width:48px;height:48px;font-size:28px;flex-basis:48px}
 .btn.carte-bancaire{background:#fff;border:2px solid #1a73e8;color:#1a3a8f;font-weight:600}
 .btn.colore{color:#fff;border:0;font-weight:700}.btn.colore.vert{background:linear-gradient(135deg,#0F6B4F,#1E9A72)}.btn.colore.bleu{background:linear-gradient(135deg,#1F3A5F,#2E5C8A)}
+body.lv-ouvert{overflow:hidden}
+#lecteurV{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:#0d1230;color:#fff}
+.lv-haut{display:flex;align-items:center;gap:10px;padding:6px 12px;background:#141a3f;font-size:15px}.lv-haut b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lv-haut button{background:#ffffff22;border:0;color:#fff;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer}
+.lv-scene{flex:1;min-height:0;position:relative;background:#fff;overflow:hidden;touch-action:none;cursor:grab}
+@media(min-width:700px){.lv-scene{margin:0 12px;border-radius:10px}}
+.lv-toile{position:absolute;inset:0;transform-origin:0 0}.lv-toile svg{width:100%;height:100%;display:block}.lv-toile .pliage{height:100%}
+.lv-zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.lv-zoom button{width:40px;height:40px;border-radius:50%;border:1px solid #ccd;background:#ffffffee;color:#16237d;font-size:20px;box-shadow:0 1px 4px #0003;cursor:pointer}
+.lv-phrase{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;max-width:92%;background:#000000bb;color:#fff;padding:8px 14px;border-radius:10px;font-size:clamp(14px,1.6vw,20px);text-align:center;pointer-events:none}
+.lv-avis{position:absolute;left:10px;right:60px;top:10px;background:#fff7e0;color:#5a4000;border:1px solid #e0b040;border-radius:10px;padding:8px 12px;font-size:14px}.lv-avis button{margin-left:6px}
+.lv-bas{padding:8px 12px 10px;background:#141a3f}
+.lv-barre{position:relative;height:24px;cursor:pointer;touch-action:none}.lv-fond,.lv-plein{position:absolute;top:9px;left:0;height:6px;border-radius:3px}.lv-fond{right:0;background:#ffffff33}.lv-plein{background:#f2b632}
+.lv-barre i{position:absolute;top:9px;width:2px;height:6px;background:#ffffff55;transform:translateX(-1px)}
+.lv-rond{position:absolute;top:3px;width:18px;height:18px;border-radius:50%;background:#f2b632;transform:translateX(-9px);box-shadow:0 0 0 4px #f2b63244}
+.lv-ctrl{display:flex;align-items:center;gap:4px;margin-top:4px;font-size:14px;white-space:nowrap}@media(max-width:480px){.lv-ctrl button{font-size:19px;padding:2px 4px}.lv-ctrl{font-size:12px}}.lv-ctrl button{background:transparent;border:0;color:#fff;font-size:22px;padding:2px 7px;cursor:pointer;border-radius:6px}
+.lv-ctrl button:hover{background:#ffffff1a}.lv-esp{flex:1}.lv-ctrl .lv-vit{font-size:14px;background:#ffffff22;padding:4px 9px}
 .pliage{position:relative;height:62vh;min-height:320px;perspective:1400px;display:flex;align-items:center;justify-content:center;background:#fff}
 .pliage .tissuP,.pliage .rabatP{position:absolute;width:min(70vmin,520px);height:min(70vmin,520px);background:repeating-linear-gradient(0deg,#f1e4cc 0 5px,#e6d4b2 5px 6px),repeating-linear-gradient(90deg,transparent 0 5px,rgba(180,150,100,.25) 5px 6px);background-blend-mode:multiply;border:2px solid #c9b48a}
 .pliage .tissuP span{position:absolute;right:10px;bottom:8px;color:#7a6234;font-weight:700}
@@ -196,6 +213,9 @@ footer{text-align:center;font-size:13px;color:var(--doux);padding:20px 16px 40px
 .f-puce.choisie{background:#ff6f00;color:#fff;border-color:#ff6f00}
 .f-lecteur{display:grid;grid-template-columns:1fr;gap:10px}
 @media(min-width:900px){.f-lecteur{grid-template-columns:1fr 330px}}
+.f-gauche{position:relative;min-width:0}.f-zoom{top:10px!important}.f-barre{margin-top:6px}.f-barre .lv-fond{background:#16237d33}.f-dessin{touch-action:none;cursor:grab}
+@media(min-width:900px){.f-dessin{height:calc(100vh - 260px)!important}}
+#fLecteur:fullscreen{background:var(--bg);padding:10px;grid-template-columns:1fr 330px;align-items:stretch}#fLecteur:fullscreen .f-dessin{height:calc(100vh - 60px)!important}#fLecteur:fullscreen .f-panneau{overflow:auto;max-height:calc(100vh - 20px)}
 .f-dessin{height:62vh;min-height:320px;background:#fff;border:1px solid var(--ligne);border-radius:12px;overflow:hidden}
 .f-dessin svg{width:100%;height:100%;display:block}
 .f-panneau{background:#f4f6fa;border-radius:12px;padding:12px}
@@ -1234,8 +1254,7 @@ function afficherPatron(st) {
     <button class="mode" data-m="tissu" aria-pressed="${st.mode === "tissu"}" style="width:auto;padding:0 12px;font-size:15px">🧵 ${st.mode === "tissu" ? "Sans tissu" : "Sur le tissu"}</button>
     <button id="bPlacement" style="width:auto;padding:0 12px;font-size:15px">📐 Placement</button>`}
     <span>${z === 1 ? "Tout le patron est à l'écran. + pour agrandir." : "Agrandi ×" + z + " : faites glisser l'image."}</span></div>
-    ${st.mode === "video" ? `<div class="carte lecteur"><p id="phrase" aria-live="polite" style="font-size:18px;margin:0 0 8px;min-height:48px"></p>
-      <div class="rangee"><button class="btn petit" id="vPause">⏸ Pause</button><button class="btn petit" id="vRecul">⏮ Recommencer</button><button class="btn petit" id="vVoix">🔊 Voix : oui</button><button class="btn petit" id="vStop">✖ Fermer la vidéo</button></div></div>` : ""}
+
     <div class="dessins">${p.pieces.map((pc) => `<div class="piece"><h4>${esc(pc.titre)} <span class="doux" style="font-weight:400">· ${esc(pc.coupe)}</span></h4>
       <div class="cadre z${z}">${svgPiece(pc, z, !!st.tourne, { pieces: st.mode === "pieces", surTissu: st.mode === "tissu" ? regleTissu(pc) : null })}</div></div>`).join("")}</div></div>
     <div class="carte valeurs"><h3>Les valeurs</h3><table>${p.valeurs.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="v">${cm(v)}</td></tr>`).join("")}</table>
@@ -1248,7 +1267,7 @@ function afficherPatron(st) {
   corps.innerHTML = html + sep + '<div id="zone3d"></div>';
   if (avecPan) brancherPanneau(st);
   if ($("#b3d")) $("#b3d").onclick = () => { ouvrir3D(st); setTimeout(() => $("#zone3d").scrollIntoView({ behavior: "smooth" }), 200); };
-  corps.querySelectorAll(".tourner").forEach((b) => b.onclick = () => { st.tourne = !st.tourne; afficherPatron(st); });
+  corps.querySelectorAll(".tourner").forEach((b) => b.onclick = () => { st.tourne = !st.tourne; st.tourneChoisi = true; afficherPatron(st); });
   corps.querySelectorAll(".mode").forEach((b) => b.onclick = () => { arreterVideo(); st.mode = st.mode === b.dataset.m ? null : b.dataset.m; afficherPatron(st); });
   if ($("#reelle")) $("#reelle").onclick = () => imprimerTailleReelle(p, st);
   if ($("#sauverPatron") && !st.enregistre) $("#sauverPatron").onclick = async (ev) => { const b = ev.currentTarget; b.disabled = true; b.textContent = "Enregistrement…";
@@ -1273,18 +1292,18 @@ let VID = null;
 let VOIX_FR = null;
 function chercherVoixFr() { try { const l = speechSynthesis.getVoices(); VOIX_FR = l.find((x) => /^fr[-_]FR/i.test(x.lang) && /Google|Microsoft|Natural|Online/i.test(x.name)) || l.find((x) => /^fr/i.test(x.lang)) || null; } catch (e) {} }
 if (window.speechSynthesis) { chercherVoixFr(); try { speechSynthesis.addEventListener("voiceschanged", chercherVoixFr); } catch (e) {} }
-function parlerFr(texte, fin) {
+function parlerFr(texte, fin, vitesse) {
   if (!window.speechSynthesis) return false;
   try {
     speechSynthesis.cancel(); if (!VOIX_FR) chercherVoixFr();
-    const u = new SpeechSynthesisUtterance(texte); u.lang = "fr-FR"; u.rate = 0.95; u.volume = 1; if (VOIX_FR) u.voice = VOIX_FR;
+    const u = new SpeechSynthesisUtterance(texte); u.lang = "fr-FR"; u.rate = Math.min(2, 0.95 * (vitesse || 1)); u.volume = 1; if (VOIX_FR) u.voice = VOIX_FR;
     let fait = false, garde = null; const finir = () => { if (fait) return; fait = true; clearInterval(garde); if (fin) fin(); };
     u.onend = finir; u.onerror = finir;
     setTimeout(() => { try { speechSynthesis.resume(); speechSynthesis.speak(u); garde = setInterval(() => { try { if (!speechSynthesis.speaking) clearInterval(garde); else { speechSynthesis.pause(); speechSynthesis.resume(); } } catch (e) {} }, 10000); } catch (e) { finir(); } }, 80);
     return true;
   } catch (e) { return false; }
 }
-function arreterVideo() { if (VID) { clearTimeout(VID.minuteur); VID.fini = true; VID = null; } try { speechSynthesis.cancel(); } catch (e) {} }
+function arreterVideo() { document.querySelectorAll("#lecteurV").forEach((x) => x.remove()); document.body.classList.remove("lv-ouvert"); if (VID) { clearTimeout(VID.minuteur); VID.fini = true; VID = null; } try { speechSynthesis.cancel(); } catch (e) {} }
 const lireCm = (v) => { const r = Math.round(v * 2) / 2; return (Number.isInteger(r) ? String(r) : String(r).replace(".", " virgule ")) + " centimètres"; };
 function phraseValeur(nom, v) {
   const t = nom.replace(/⬇️/g, " jusqu'à ").replace(/➡️/g, " jusqu'à ").replace(/⬆️/g, " jusqu'à ").replace(/⬅️/g, " jusqu'à ").replace(/½/g, "moitié de ");
@@ -1367,32 +1386,89 @@ function etapesVideoPiece(p, kp) {
   return et;
 }
 function lancerVideo(st, p) {
+  // 27 déc. 2026 : LE LECTEUR EN GRAND (tout l'écran), avec barre de progression, zoom et déplacement de l'image.
   arreterVideo();
-  const et = etapesVideo(p), cadres = [...document.querySelectorAll(".dessins .cadre")];
-  VID = { i: 0, pause: false, voix: st.voix !== false, minuteur: null, fini: false };
+  const et = etapesVideo(p);
+  VID = { i: 0, pause: false, voix: true, vit: 1, minuteur: null, fini: false };
   const v = VID;
+  document.querySelectorAll("#lecteurV").forEach((x) => x.remove());
+  const L = document.createElement("div"); L.id = "lecteurV";
+  L.innerHTML = `<div class="lv-haut"><b id="lvTitre"></b><button id="lvFermer">✖ Fermer</button></div>
+    <div class="lv-scene" id="lvScene"><div class="lv-toile" id="lvToile"></div>
+      <div class="lv-zoom"><button id="lvPlus" title="Agrandir">＋</button><button id="lvMoins" title="Réduire">－</button><button id="lvTout" title="Tout voir">⤢</button></div>
+      <div class="lv-phrase" id="phrase" aria-live="polite"></div><div class="lv-avis" id="lvAvis" hidden></div></div>
+    <div class="lv-bas"><div class="lv-barre" id="lvBarre"><div class="lv-fond"></div><div class="lv-plein" id="lvPlein"></div>${et.length <= 90 ? et.map((_, k) => `<i style="left:${et.length > 1 ? k / (et.length - 1) * 100 : 0}%"></i>`).join("") : ""}<div class="lv-rond" id="lvRond"></div></div>
+      <div class="lv-ctrl"><button id="lvDebut" title="Recommencer">⏮</button><button id="lvPrec" title="Étape précédente">⏪</button><button id="vPause" title="Pause">⏸</button><button id="lvSuiv" title="Étape suivante">⏩</button><button id="lvFin" title="Fin">⏭</button>
+        <span id="lvNum"></span><span class="lv-esp"></span><button id="lvVit" class="lv-vit" title="Vitesse">1×</button><button id="vVoix" title="Voix">🔊</button><button id="lvEcran" title="Plein écran">⛶</button></div></div>`;
+  document.body.appendChild(L); document.body.classList.add("lv-ouvert");
+  const scene = $("#lvScene"), toile = $("#lvToile");
+  // ---- zoom et déplacement (souris, molette, doigts) ----
+  const Z = { z: 1, x: 0, y: 0 };
+  const appliquer = () => { toile.style.transform = `translate(${Z.x}px,${Z.y}px) scale(${Z.z})`; };
+  const zoomer = (f, cx, cy) => { const r = scene.getBoundingClientRect(); cx = cx == null ? r.width / 2 : cx; cy = cy == null ? r.height / 2 : cy;
+    const nz = Math.max(1, Math.min(8, Z.z * f)); Z.x = cx - (cx - Z.x) * nz / Z.z; Z.y = cy - (cy - Z.y) * nz / Z.z; Z.z = nz; if (nz === 1) { Z.x = 0; Z.y = 0; } appliquer(); };
+  $("#lvPlus").onclick = () => zoomer(1.5); $("#lvMoins").onclick = () => zoomer(1 / 1.5); $("#lvTout").onclick = () => { Z.z = 1; Z.x = 0; Z.y = 0; appliquer(); };
+  scene.addEventListener("wheel", (ev) => { ev.preventDefault(); const r = scene.getBoundingClientRect(); zoomer(ev.deltaY < 0 ? 1.2 : 1 / 1.2, ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
+  const doigts = new Map(); let pince = null;
+  scene.addEventListener("pointerdown", (ev) => { if (ev.target.closest("button")) return; scene.setPointerCapture(ev.pointerId); doigts.set(ev.pointerId, [ev.clientX, ev.clientY]);
+    if (doigts.size === 2) { const [a, b] = [...doigts.values()]; pince = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  scene.addEventListener("pointermove", (ev) => { if (!doigts.has(ev.pointerId)) return; const avant = doigts.get(ev.pointerId); doigts.set(ev.pointerId, [ev.clientX, ev.clientY]);
+    if (doigts.size === 2 && pince) { const [a, b] = [...doigts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = scene.getBoundingClientRect(); zoomer(d / pince, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); pince = d; }
+    else if (doigts.size === 1 && Z.z > 1) { Z.x += ev.clientX - avant[0]; Z.y += ev.clientY - avant[1]; appliquer(); } });
+  const lacher = (ev) => { doigts.delete(ev.pointerId); if (doigts.size < 2) pince = null; };
+  scene.addEventListener("pointerup", lacher); scene.addEventListener("pointercancel", lacher);
+  // ---- la pièce debout ou couchée : celle qui remplit le mieux l'écran (sauf si « Faire tourner » a été choisi) ----
+  const couchee = (pc) => { if (st.tourneChoisi) return !!st.tourne; const l = [...pc.contour, ...Object.values(pc.points)]; if (!l.length) return !!st.tourne;
+    const w = Math.max(...l.map((q) => q[0])) - Math.min(...l.map((q) => q[0])) + 22, h = Math.max(...l.map((q) => q[1])) - Math.min(...l.map((q) => q[1])) + 16, r = scene.getBoundingClientRect();
+    return Math.min(r.width / h, r.height / w) > Math.min(r.width / w, r.height / h) * 1.05; };
+  const dessiner = () => {
+    const e = et[v.i], kp = e.piece || 0, pc = p.pieces[kp], visibles = new Set(et.slice(0, v.i + 1).filter((x) => (x.piece || 0) === kp).flatMap((x) => x.pts));
+    $("#lvTitre").textContent = "🎬 " + pc.titre;
+    if (e.pliage) toile.innerHTML = `<div class="pliage"><div class="tissuP"><span>tissu</span></div><div class="rabatP"></div><p>Pli en biais = V1</p></div>`;
+    else toile.innerHTML = svgPiece(pc, 1, couchee(pc), { video: { tissu: regleTissu(pc), points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime, segsFaits: e.segsFaits, traitsFaits: e.traitsFaits, ciseaux: e.ciseaux } });
+    $("#phrase").textContent = (v.i + 1) + "/" + et.length + " — " + e.txt;
+    $("#lvNum").textContent = "Étape " + (v.i + 1) + " / " + et.length;
+    const pct = et.length > 1 ? v.i / (et.length - 1) * 100 : 100; $("#lvPlein").style.width = pct + "%"; $("#lvRond").style.left = pct + "%";
+  };
   const montrer = () => {
     if (v.fini) return;
-    const e = et[v.i], kp = e.piece || 0, pc = p.pieces[kp], cadre = cadres[kp] || cadres[0], visibles = new Set(et.slice(0, v.i + 1).filter((x) => (x.piece || 0) === kp).flatMap((x) => x.pts));
-    p.pieces.forEach((q, j) => { if (j === kp || !cadres[j]) return; const fin = j < kp;
-      cadres[j].innerHTML = svgPiece(q, st.zoom || 1, !!st.tourne, { video: { tissu: regleTissu(q), points: fin ? new Set(Object.keys(q.points)) : new Set(), traits: fin ? (q.traits || []).length : 0, contour: fin, segs: 0, lst: [] } }); });
-    if (e.pliage) { cadre.innerHTML = `<div class="pliage"><div class="tissuP"><span>tissu</span></div><div class="rabatP"></div><p>Pli en biais = V1</p></div>`; }
-    else cadre.innerHTML = svgPiece(pc, st.zoom || 1, !!st.tourne, { video: { tissu: regleTissu(pc), points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime, segsFaits: e.segsFaits, traitsFaits: e.traitsFaits, ciseaux: e.ciseaux } });
-    $("#phrase").textContent = (v.i + 1) + "/" + et.length + " — " + e.txt;
-    const etape = v.i, duree = Math.max(1200 + e.txt.length * 65, e.anime ? 3000 : 0), debut = Date.now(), mini = e.ciseaux ? 7200 : e.anime ? 2900 : 0;        // le trait finit de se tracer avant l'étape suivante
-    const suite = () => { if (v.fini || v.pause || v.i !== etape) return; if (Date.now() - debut < mini) { clearTimeout(v.minuteur); v.minuteur = setTimeout(suite, mini - (Date.now() - debut)); return; } clearTimeout(v.minuteur); if (v.i < et.length - 1) { v.i++; montrer(); } };
+    dessiner();
+    const e = et[v.i], etape = v.i, duree = Math.max(1200 + e.txt.length * 65, e.anime ? 3000 : 0) / v.vit, debut = Date.now(), mini = (e.ciseaux ? 7200 : e.anime ? 2900 : 0) / v.vit;
+    const suite = () => { if (v.fini || v.pause || v.i !== etape) return; if (Date.now() - debut < mini) { clearTimeout(v.minuteur); v.minuteur = setTimeout(suite, mini - (Date.now() - debut)); return; } clearTimeout(v.minuteur); if (v.i < et.length - 1) { v.i++; montrer(); } else majPause(true); };
     clearTimeout(v.minuteur);
-    if (v.voix && window.speechSynthesis) {
-      parlerFr(e.txt, () => setTimeout(suite, 450));
-      v.minuteur = setTimeout(suite, duree + 2500);
-    } else v.minuteur = setTimeout(suite, duree);
+    if (v.pause) return;
+    if (v.voix && window.speechSynthesis) { parlerFr(e.txt, () => setTimeout(suite, 450 / v.vit), v.vit); v.minuteur = setTimeout(suite, duree + 2500); }
+    else v.minuteur = setTimeout(suite, duree);
   };
-  $("#vPause").onclick = () => { v.pause = !v.pause; $("#vPause").textContent = v.pause ? "▶ Reprendre" : "⏸ Pause"; if (v.pause) { clearTimeout(v.minuteur); try { speechSynthesis.cancel(); } catch (x) {} } else montrer(); };
-  $("#vRecul").onclick = () => { clearTimeout(v.minuteur); v.i = 0; v.pause = false; $("#vPause").textContent = "⏸ Pause"; montrer(); };
-  $("#vVoix").onclick = () => { v.voix = !v.voix; st.voix = v.voix; $("#vVoix").textContent = "🔊 Voix : " + (v.voix ? "oui" : "non"); if (!v.voix) try { speechSynthesis.cancel(); } catch (x) {} };
-  $("#vVoix").textContent = "🔊 Voix : " + (v.voix ? "oui" : "non");
-  $("#vStop").onclick = () => { arreterVideo(); st.mode = null; afficherPatron(st); };
-  montrer();
+  const majPause = (fin) => { if (fin) v.pause = true; $("#vPause").textContent = v.pause ? "▶" : "⏸"; };
+  const aller = (i) => { clearTimeout(v.minuteur); try { speechSynthesis.cancel(); } catch (x) {} v.i = Math.max(0, Math.min(et.length - 1, i)); montrer(); };
+  $("#vPause").onclick = () => { if (v.pause && v.i === et.length - 1) v.i = 0; v.pause = !v.pause; majPause(); if (v.pause) { clearTimeout(v.minuteur); try { speechSynthesis.cancel(); } catch (x) {} } else montrer(); };
+  $("#lvDebut").onclick = () => aller(0); $("#lvFin").onclick = () => aller(et.length - 1);
+  $("#lvPrec").onclick = () => aller(v.i - 1); $("#lvSuiv").onclick = () => aller(v.i + 1);
+  const VITS = [0.5, 1, 1.5, 2];
+  $("#lvVit").onclick = () => { v.vit = VITS[(VITS.indexOf(v.vit) + 1) % VITS.length]; $("#lvVit").textContent = String(v.vit).replace(".", ",") + "×"; aller(v.i); };
+  const majVoix = () => { $("#vVoix").textContent = v.voix ? "🔊" : "🔇"; };
+  $("#vVoix").onclick = () => { v.voix = !v.voix; majVoix(); if (!v.voix) try { speechSynthesis.cancel(); } catch (x) {} else aller(v.i); };
+  $("#lvEcran").onclick = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else L.requestFullscreen(); } catch (x) {} };
+  // ---- la barre de progression : cliquer ou glisser pour aller à une étape ----
+  const barre = $("#lvBarre");
+  const versEtape = (ev) => { const r = barre.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * (et.length - 1)); };
+  let glisse = false;
+  barre.addEventListener("pointerdown", (ev) => { glisse = true; barre.setPointerCapture(ev.pointerId); clearTimeout(v.minuteur); try { speechSynthesis.cancel(); } catch (x) {} v.i = versEtape(ev); dessiner(); });
+  barre.addEventListener("pointermove", (ev) => { if (!glisse) return; const k = versEtape(ev); if (k !== v.i) { v.i = k; dessiner(); } });
+  barre.addEventListener("pointerup", () => { if (!glisse) return; glisse = false; montrer(); });
+  // ---- clavier, taille de l'écran, fermeture ----
+  const clavier = (ev) => { if (!document.getElementById("lecteurV")) return document.removeEventListener("keydown", clavier);
+    if (ev.key === "Escape" && !document.fullscreenElement) $("#lvFermer").click(); else if (ev.key === " ") { ev.preventDefault(); $("#vPause").click(); }
+    else if (ev.key === "ArrowRight") aller(v.i + 1); else if (ev.key === "ArrowLeft") aller(v.i - 1); };
+  document.addEventListener("keydown", clavier);
+  let tRes = null; const auRedim = () => { if (!document.getElementById("lecteurV")) return window.removeEventListener("resize", auRedim); clearTimeout(tRes); tRes = setTimeout(dessiner, 150); };
+  window.addEventListener("resize", auRedim);
+  $("#lvFermer").onclick = () => { try { if (document.fullscreenElement) document.exitFullscreen(); } catch (x) {} arreterVideo(); st.mode = null; afficherPatron(st); };
+  // ---- pas de voix française sur l'appareil : on le dit ----
+  setTimeout(() => { if (!document.getElementById("lecteurV")) return; chercherVoixFr();
+    if (!window.speechSynthesis || !VOIX_FR) { const a = $("#lvAvis"); a.hidden = false; a.innerHTML = `🔇 Aucune voix française sur cet appareil. Sur Windows : Paramètres → Heure et langue → Voix (Synthèse vocale) → ajouter le Français. Sur téléphone : Paramètres → Synthèse vocale. <button onclick="this.parentNode.hidden=true">OK</button>`; } }, 1500);
+  majVoix(); montrer();
 }
 
 // ---------------- VUE 3D (jupes) : les pièces assemblées autour du corps, comme dans TAP ----------------
@@ -2445,11 +2521,14 @@ function ecranLecteurFormule(d, liste, j0) {
   arreterFormule();
   $("#ecran").classList.add("large");
   ecran(`<div class="f-puces">${liste.map((iv, j) => `<button class="f-puce${j === j0 ? " choisie" : ""}" data-j="${j}">${esc(d.videos[iv].titre)}</button>`).join("")}</div>
-    <div class="f-lecteur"><div class="f-dessin" id="fDessin"></div>
+    <div class="f-lecteur" id="fLecteur"><div class="f-gauche"><div class="f-dessin" id="fDessin"></div>
+      <div class="lv-zoom f-zoom"><button id="fPlus" title="Agrandir">＋</button><button id="fMoins" title="Réduire">－</button><button id="fToutV" title="Tout voir">⤢</button><button id="fEcran" title="Plein écran">⛶</button></div>
+      <div class="lv-barre f-barre" id="fBarre"><div class="lv-fond"></div><div class="lv-plein" id="fPlein"></div><div class="lv-rond" id="fRond"></div></div></div>
     <div class="f-panneau"><div class="f-mes" id="fMes"></div><div class="f-num" id="fNum"></div><h3 id="fTitre"></h3><div class="f-formule" id="fFormule"></div><p id="fExpl" class="f-expl"></p></div></div>
     <div class="f-ctrl"><button class="btn" id="fPrec">⏮</button><button class="btn principal" id="fPause">⏸ Pause</button><button class="btn" id="fSuiv">⏭</button><button class="btn" id="fRec">↺ Recommencer</button><button class="btn" id="fVoix">🔊 Voix</button><button class="btn" id="fTour">🔄 Faire tourner</button></div>`);
   document.querySelectorAll(".f-puce").forEach((b) => b.onclick = () => ecranLecteurFormule(d, liste, +b.dataset.j));
   const v = d.videos[liste[j0]];
+  FZ.z = 1; FZ.x = 0; FZ.y = 0;
   const S = FVID = { i: 0, pause: false, voix: stocker.lire("fVoix", true) !== false, tourne: false, minuteur: null, fini: false, v };
   // le cadre : tous les points de la vidéo
   const tous = [...v.fond.flatMap((t) => t.p), ...v.etapes.flatMap((e) => [...e.tr.flatMap((t) => t.p), ...Object.values(e.pt), ...Object.values(e.et)])];
@@ -2497,6 +2576,8 @@ function ecranLecteurFormule(d, liste, j0) {
         s += `<text x="${S.tourne ? r[0] - l / 2 : (r[0] - l - 4 * px < b.x0 ? r[0] + 4 * px : r[0] - l - 4 * px)}" y="${S.tourne ? r[1] + fs * 1.3 : r[1] + fs * 0.35}" font-size="${fs}" font-weight="700" fill="#424242">${esc(nom)}</text>`; });
     }
     zone.innerHTML = s + "</svg>";
+    fAppliquer();
+    const pct = v.etapes.length > 1 ? S.i / (v.etapes.length - 1) * 100 : 100; $("#fPlein").style.width = pct + "%"; $("#fRond").style.left = pct + "%";
     return t0;
   };
   const montrer = () => {
@@ -2538,8 +2619,30 @@ function ecranLecteurFormule(d, liste, j0) {
   const majVoix = () => $("#fVoix").textContent = "🔊 Voix : " + (S.voix ? "oui" : "non");
   $("#fVoix").onclick = () => { S.voix = !S.voix; stocker.ecrire("fVoix", S.voix); majVoix(); if (!S.voix) try { speechSynthesis.cancel(); } catch (x) {} };
   $("#fTour").onclick = () => { S.tourne = !S.tourne; const f = S.finEtape; dessiner(); S.finEtape = f; };
+  // 27 déc. 2026 : zoom, déplacement, barre de progression et plein écran (comme le lecteur des patrons)
+  const zone = $("#fDessin"), barre = $("#fBarre");
+  const zoomer = (f, cx, cy) => { const r = zone.getBoundingClientRect(); cx = cx == null ? r.width / 2 : cx; cy = cy == null ? r.height / 2 : cy;
+    const nz = Math.max(1, Math.min(8, FZ.z * f)); FZ.x = cx - (cx - FZ.x) * nz / FZ.z; FZ.y = cy - (cy - FZ.y) * nz / FZ.z; FZ.z = nz; if (nz === 1) { FZ.x = 0; FZ.y = 0; } fAppliquer(); };
+  $("#fPlus").onclick = () => zoomer(1.5); $("#fMoins").onclick = () => zoomer(1 / 1.5); $("#fToutV").onclick = () => { FZ.z = 1; FZ.x = 0; FZ.y = 0; fAppliquer(); };
+  $("#fEcran").onclick = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else $("#fLecteur").requestFullscreen(); } catch (x) {} };
+  document.onfullscreenchange = () => { if (FVID && !S.fini) { const f = S.finEtape; dessiner(); S.finEtape = f; } };
+  zone.addEventListener("wheel", (ev) => { ev.preventDefault(); const r = zone.getBoundingClientRect(); zoomer(ev.deltaY < 0 ? 1.2 : 1 / 1.2, ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
+  const doigts = new Map(); let pince = null;
+  zone.addEventListener("pointerdown", (ev) => { zone.setPointerCapture(ev.pointerId); doigts.set(ev.pointerId, [ev.clientX, ev.clientY]); if (doigts.size === 2) { const [a, b] = [...doigts.values()]; pince = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  zone.addEventListener("pointermove", (ev) => { if (!doigts.has(ev.pointerId)) return; const avant = doigts.get(ev.pointerId); doigts.set(ev.pointerId, [ev.clientX, ev.clientY]);
+    if (doigts.size === 2 && pince) { const [a, b] = [...doigts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = zone.getBoundingClientRect(); zoomer(d / pince, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); pince = d; }
+    else if (doigts.size === 1 && FZ.z > 1) { FZ.x += ev.clientX - avant[0]; FZ.y += ev.clientY - avant[1]; fAppliquer(); } });
+  const lacher = (ev) => { doigts.delete(ev.pointerId); if (doigts.size < 2) pince = null; };
+  zone.addEventListener("pointerup", lacher); zone.addEventListener("pointercancel", lacher);
+  const versEtape = (ev) => { const r = barre.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * (v.etapes.length - 1)); };
+  let glisse = false;
+  barre.addEventListener("pointerdown", (ev) => { glisse = true; barre.setPointerCapture(ev.pointerId); clearTimeout(S.minuteur); try { speechSynthesis.cancel(); } catch (x) {} S.i = versEtape(ev); S.finEtape = true; dessiner(); });
+  barre.addEventListener("pointermove", (ev) => { if (!glisse) return; const k = versEtape(ev); if (k !== S.i) { S.i = k; S.finEtape = true; dessiner(); } });
+  barre.addEventListener("pointerup", (ev) => { if (!glisse) return; glisse = false; aller_(versEtape(ev)); });
   majVoix(); montrer();
 }
+const FZ = { z: 1, x: 0, y: 0 };
+function fAppliquer() { const s = document.querySelector("#fDessin svg"); if (s) { s.style.transformOrigin = "0 0"; s.style.transform = `translate(${FZ.x}px,${FZ.y}px) scale(${FZ.z})`; } }
 
 // ---------------- démarrage ----------------
 try { API.init(); }
