@@ -888,7 +888,9 @@ function ecranFiche(client) {
     <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
     <button class="btn principal" id="enreg">Enregistrer</button>
     ${client ? `<button class="btn" id="photoIAc">📸 ${fiche && fiche.photoIA ? `Remesurer par photo IA (taille ${esc(fiche.photoIA.taille)})` : "Trouver sa taille par photo IA"}</button>` : ""}
+    ${client ? '<button class="btn" id="tailleStd" style="background:#BDBDBD;color:#212121;font-weight:700">📐 Taille standard</button>' : ""}
     ${client ? '<button class="btn" id="tracer">✂ Tracer un patron pour ce client</button>' : ""}`);
+  if ($("#tailleStd")) $("#tailleStd").onclick = () => aller(page(() => PHOTO_IA.ecranTailleStandard(client), "Taille standard"), "Taille standard");
   if ($("#photoIAc")) $("#photoIAc").onclick = () => { if (!carnetAbonne()) return aller(page(reserveCarnet, "Mesures photo IA"), "Mesures photo IA"); const re = !!(fiche && fiche.photoIA); aller(page(() => PHOTO_IA.ecran(client, re), re ? "Remesurer par photo IA" : "Mesures photo IA"), re ? "Remesurer par photo IA" : "Mesures photo IA"); };
   $("#genre").value = genre; $("#cat").value = cat;
   const err = (m) => { const e = $("#err"); e.textContent = m; e.classList.toggle("cache", !m); };

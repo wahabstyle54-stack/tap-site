@@ -89,15 +89,15 @@ function mesures(genre, categorie, taille, stature, ventre, hanches) {
 }
 function tableau(genre, categorie, taille, stature, ventre, hanches) {
   const base = mesures(genre, categorie, taille, stature, ventre, hanches); if (!base) return null;
-  const li = (cle) => base[cle] != null ? { nom: LIBELLES[cle], valeur: base[cle], estime: false } : null;
+  const li = (cle) => base[cle] != null ? { nom: LIBELLES[cle], valeur: base[cle], estime: false, champ: "", cle } : null;
   const haut = [li("poitrine"), li("epaules"), li("dos"), li("manche")].filter(Boolean);
   const bas = [li("tour_taille"), li("bassin"), li("pantalon"), li("entrejambe")].filter(Boolean);
-  if (genre === "FEMME" && base.tour_taille != null) bas.unshift({ nom: "Tour de taille", valeur: base.tour_taille, estime: false });
+  if (genre === "FEMME" && base.tour_taille != null) bas.unshift({ nom: "Tour de taille", valeur: base.tour_taille, estime: false, champ: "c_tour_taille_nat", cle: "" });
   if (categorie === "ADULTE" && stature > 0) {
-    const p = base.poitrine || 0, b = base.bassin || 0, h = genre === "HOMME", es = (nom, v) => ({ nom, valeur: arrondir(v), estime: true });
-    haut.push(es("Longueur haut", stature * 0.43), es("Tour de cou", p * (h ? 0.39 : 0.36)), es("Tour de bras", p * 0.31), es("Poignet", p * 0.17));
-    if (!h) bas.push(es("Longueur jupe (au genou)", stature * 0.36), es("Longueur jupe longue", stature * 0.58));
-    bas.push(es("Tour de cuisse", b * 0.58));
+    const p = base.poitrine || 0, b = base.bassin || 0, h = genre === "HOMME", es = (nom, v, champ) => ({ nom, valeur: arrondir(v), estime: true, champ, cle: "" });
+    haut.push(es("Longueur haut", stature * 0.43, "c_longueur_haut"), es("Tour de cou", p * (h ? 0.39 : 0.36), "c_tour_cou"), es("Tour de bras", p * 0.31, "c_tour_bras"), es("Poignet", p * 0.17, "c_poignet"));
+    if (!h) bas.push(es("Longueur jupe (au genou)", stature * 0.36, "c_longueur_jupe"), es("Longueur jupe longue", stature * 0.58, ""));
+    bas.push(es("Tour de cuisse", b * 0.58, "c_tour_cuisse"));
   }
   const reference = categorie === "ENFANT" ? `Taille enfant ${taille || (stature ? Math.trunc(stature) : "")}`
     : stature > 0 ? `Stature ${String(arrondir(stature)).replace(".", ",")} cm` : `Longueurs calculées pour une stature standard de ${statureStandard(genre)} cm`;
@@ -581,5 +581,66 @@ function ecranPhotoIA(clientDepart, remesurer) {
   dessiner();
 }
 
-window.PHOTO_IA = { ecran: ecranPhotoIA, mesures, tableau, taillesPossibles, ajuster, lireReponse, consigne, empreinte, memePhoto, comparer, enregistrer };
+// ---------------- TAILLE STANDARD dans la fiche du client (DialogueTailleStandard.kt, DialogueTableauTaille.kt) ----------------
+function tailleSelonCorps(genre, categorie, corps, ventre, hanches, aisance) {
+  const p = taillesPossibles(genre, categorie), d = p.indexOf(corps); if (d < 0) return [corps, corps];
+  let i = d;
+  if (categorie === "ADULTE") { if (ventre === "FORT") i = d + 1; if (genre === "FEMME" && hanches === "FORT") i = d + 1; }
+  i = Math.min(Math.max(i, 0), p.length - 1); const c = p[i];
+  if (aisance === "AMPLE") i = Math.min(i + 1, p.length - 1);
+  return [c, p[i]];
+}
+async function enregistrerTailleStandard(id, genre, categorie, taille, stature, lignesT, ventre, hanches, aisance, tailleCorps) {
+  const anc = E.fiches[id], valeurs = { ...((anc && anc.valeurs) || {}) }, ch = champsComplets();
+  lignesT.forEach((l) => { const c = ch.find((x) => (l.cle && cleDe(x) === l.cle) || (l.champ && x.id === l.champ)); if (c && !(c.id in valeurs)) valeurs[c.id] = l.valeur; });
+  const f = { ...(anc || {}), id, genre, categorie, taille, valeurs, modifieLe: Date.now(), valeursIA: (anc && anc.valeursIA) || [], ventre, hanches, aisance, tailleCorps: tailleCorps || "" };
+  if (anc && anc.photoIA) f.photoIA = anc.photoIA; else delete f.photoIA;
+  const st = stature != null ? stature : anc && anc.stature; if (st != null) f.stature = st; else delete f.stature;
+  await API.ecrire("fiches", id, f); E.fiches[id] = f;
+}
+function ecranTailleStandard(client) {
+  const fiche = E.fiches[client.id] || {};
+  const S = { genre: fiche.genre || "FEMME", categorie: fiche.categorie || "ADULTE", stature: fiche.stature != null ? enTexte(fiche.stature) : "", ventre: fiche.ventre || "NORMAL", hanches: fiche.hanches || "NORMAL",
+    aisance: fiche.aisance || "PRES_DU_CORPS", choisie: null, systeme: (E.atelier && E.atelier.systemeTailles) || "EUROPEEN", message: "" };
+  const lireStat = () => { const i = $("#tsStat"); if (i) S.stature = i.value.trim(); };
+  const statureNb = () => { const n = parseFloat(String(S.stature).replace(",", ".")); return isFinite(n) && n > 0 ? n : null; };
+  function dessiner() {
+    const adulte = S.categorie === "ADULTE", ventre = adulte ? S.ventre : "NORMAL", hanches = adulte && S.genre === "FEMME" ? S.hanches : "NORMAL";
+    if (S.choisie) {
+      const [, finale] = tailleSelonCorps(S.genre, S.categorie, S.choisie, ventre, hanches, S.aisance), t = tableau(S.genre, S.categorie, finale, statureNb(), ventre, hanches);
+      const lignesT = (l) => l.map((x) => `<tr><td>${esc(x.nom)}${x.estime ? ' <span class="doux">(estimé)</span>' : ""}</td><td>${enTexte(x.valeur)}</td></tr>`).join("");
+      const chiffres = enChiffres(S.genre, S.categorie, finale, S.systeme);
+      ecran(`<div class="carte"><h3>${esc(S.categorie === "ENFANT" ? `Taille enfant ${finale} cm` : `Taille ${finale}`)}${S.choisie !== finale ? ` <span class="doux">(corps ${esc(S.choisie)})</span>` : ""}</h3>
+        ${puces("sy", SYSTEMES, S.systeme)}
+        ${chiffres ? `<div class="carte"><p class="doux" style="margin:0">En chiffres, système ${esc(lib(SYSTEMES, S.systeme).toLowerCase())}</p><b style="font-size:22px">${esc(chiffres)}</b></div>` : ""}
+        ${t ? `<p class="doux">${esc(t.reference)}</p><p class="doux">Mesures du haut (cm)</p><table class="petitTableau">${lignesT(t.haut)}</table><p class="doux" style="margin-top:8px">Mesures du bas (cm)</p><table class="petitTableau">${lignesT(t.bas)}</table>
+        ${[...t.haut, ...t.bas].some((x) => x.estime) ? '<p class="doux">« estimé » : calculé avec les proportions moyennes du corps. À vérifier au mètre ruban.</p>' : ""}` : "<p>Taille standard inconnue.</p>"}
+        <div class="rangee"><button class="btn" id="tsRetour">← Autre taille</button><button class="btn principal" id="tsEnreg">Enregistrer cette taille</button></div></div>`);
+      document.querySelectorAll("[data-sy]").forEach((b) => b.onclick = () => { S.systeme = b.dataset.sy; dessiner(); });
+      $("#tsRetour").onclick = () => { S.choisie = null; dessiner(); };
+      $("#tsEnreg").onclick = async () => {
+        $("#tsEnreg").disabled = true; $("#tsEnreg").textContent = "Enregistrement…";
+        try { await enregistrerTailleStandard(client.id, S.genre, S.categorie, finale, statureNb(), [...t.haut, ...t.bas], ventre, hanches, S.aisance, S.choisie !== finale ? S.choisie : ""); retour(); setTimeout(() => { const m = $("#err"); if (m) { m.textContent = "Taille enregistrée dans la fiche du client."; m.classList.remove("cache"); m.classList.remove("erreur"); } }, 50); }
+        catch (e) { $("#tsEnreg").disabled = false; $("#tsEnreg").textContent = "Enregistrer cette taille"; alert("Impossible. Vérifiez Internet."); }
+      };
+      return;
+    }
+    const tailles = S.categorie === "ENFANT" ? ENFANTS.map((l) => [String(l.stature), `${l.stature} cm · ${enChiffres(S.genre, "ENFANT", String(l.stature), S.systeme === "EUROPEEN" ? "FRANCAIS" : S.systeme)}`])
+      : lignes(S.genre).map((l) => [l.lettre, `${l.lettre}  ·  ${enChiffres(S.genre, "ADULTE", l.lettre, S.systeme)}`]);
+    ecran(`<div class="carte"><h3>Taille standard — ${esc(client.nom)}</h3>
+      ${puces("tg", [["HOMME", "Homme"], ["FEMME", "Femme"]], S.genre)}${puces("tc", [["ADULTE", "Adulte"], ["ENFANT", "Enfant"]], S.categorie)}
+      <label for="tsStat">Stature (cm), facultatif</label><input id="tsStat" inputmode="decimal" value="${esc(S.stature)}">
+      ${adulte ? `<p style="margin:10px 0 2px"><b>Volume du corps</b></p><p class="doux">Ventre (ce que vous voyez)</p>${puces("tv", VENTRES, S.ventre)}<p class="doux">Moyen : plus d'aisance à la poitrine et à la ceinture. Fort : une taille au-dessus.</p>
+        ${S.genre === "FEMME" ? `<p class="doux">Bassin (femme)</p>${puces("th", HANCHES, S.hanches)}<p class="doux">Fort : hanches larges, une taille au-dessus et plus de bassin.</p>` : ""}` : ""}
+      <p style="margin:10px 0 2px"><b>Aisance</b></p>${puces("ta", AISANCES, S.aisance)}<p class="doux">« Près du corps » donne la taille du corps. « Ample » ajoute une taille, pour le client qui aime le large.</p>
+      <p><b>Touchez la taille du client :</b></p>
+      ${tailles.map(([k, n]) => `<button class="btn" style="background:#BDBDBD;color:#212121;font-weight:700" data-tt="${esc(k)}">${esc(n)}</button>`).join("")}</div>`);
+    const regl = { tg: "genre", tc: "categorie", tv: "ventre", th: "hanches", ta: "aisance" };
+    Object.keys(regl).forEach((n) => document.querySelectorAll(`[data-${n}]`).forEach((b) => b.onclick = () => { lireStat(); S[regl[n]] = b.dataset[n]; dessiner(); }));
+    document.querySelectorAll("[data-tt]").forEach((b) => b.onclick = () => { lireStat(); S.choisie = b.dataset.tt; dessiner(); });
+  }
+  dessiner();
+}
+
+window.PHOTO_IA = { ecranTailleStandard, tailleSelonCorps, ecran: ecranPhotoIA, mesures, tableau, taillesPossibles, ajuster, lireReponse, consigne, empreinte, memePhoto, comparer, enregistrer };
 })();
