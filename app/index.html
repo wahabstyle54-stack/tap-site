@@ -889,7 +889,8 @@ function ecranFiche(client) {
     <button class="btn principal" id="enreg">Enregistrer</button>
     ${client ? `<button class="btn" id="photoIAc">📸 ${fiche && fiche.photoIA ? `Remesurer par photo IA (taille ${esc(fiche.photoIA.taille)})` : "Trouver sa taille par photo IA"}</button>` : ""}
     ${client ? '<button class="btn" id="tailleStd" style="background:#BDBDBD;color:#212121;font-weight:700">📐 Taille standard</button>' : ""}
-    ${client ? '<button class="btn" id="tracer">✂ Tracer un patron pour ce client</button>' : ""}`);
+    ${client ? '<button class="btn" id="tracer">✂ Tracer un patron pour ce client</button><div id="ficheExtras"></div>' : ""}`);
+  if (client) CARNET_PLUS.ficheClient(client, $("#ficheExtras"));
   if ($("#tailleStd")) $("#tailleStd").onclick = () => aller(page(() => PHOTO_IA.ecranTailleStandard(client), "Taille standard"), "Taille standard");
   if ($("#photoIAc")) $("#photoIAc").onclick = () => { if (!carnetAbonne()) return aller(page(reserveCarnet, "Mesures photo IA"), "Mesures photo IA"); const re = !!(fiche && fiche.photoIA); aller(page(() => PHOTO_IA.ecran(client, re), re ? "Remesurer par photo IA" : "Mesures photo IA"), re ? "Remesurer par photo IA" : "Mesures photo IA"); };
   $("#genre").value = genre; $("#cat").value = cat;
@@ -1057,7 +1058,7 @@ function ecranCommande(cmd, clientPre) {
       retour(); if (!cmd) aller(page(() => ecranCommande(n), "Commande N° " + n.numero), "Commande N° " + n.numero);
     } catch (e) { champsMessage("L'enregistrement a échoué. Vérifiez Internet."); $("#ok").disabled = false; $("#ok").textContent = "Enregistrer"; }
   };
-  brancherModele(c, cmd);
+  brancherModele(c, cmd); CARNET_PLUS.commandePlus();
   if (!cmd) return;
   const recharger = () => { E.pile.pop(); aller(page(() => ecranCommande(c), "Commande N° " + c.numero), "Commande N° " + c.numero); };
   $("#addv").onclick = async () => { const mt = entier($("#mv").value); if (!mt) return; const v = { id: uuid(), commandeId: c.id, montant: mt, jour: aujourdHui() }; try { await API.ecrire("versements", v.id, v); C.versements.push(v); recharger(); } catch (e) { alert("Enregistrement impossible."); } };
@@ -2861,6 +2862,7 @@ function ecranBoutique() {
         const d = { id: uuid(), categorie: $("#bdCat").value, montant, jour: aujourdHui(), description: valeurDe("bdDesc"), archive: false, auteur: (E.atelier && E.atelier.nom) || "", auteurUid: E.uid, tissuId: "" };
         await API.ecrire("boutique_depenses", d.id, d); B.depenses.unshift(d); ecranBoutique();
       });
+      z.insertAdjacentHTML("afterbegin", '<div id="argentPlus"></div>'); CARNET_PLUS.argentPlus($("#argentPlus"));
     }
   });
 }
@@ -2878,6 +2880,7 @@ function ecranArticle(art) {
     ${champ("aTailles", "Tailles (séparées par des virgules)", (a.tailles || []).join(", "))}${champ("aCouleurs", "Couleurs (séparées par des virgules)", (a.couleurs || []).join(", "))}
     <div id="err" class="bandeau erreur cache"></div><button class="btn principal" id="aOk">Enregistrer</button>${art ? '<button class="btn" id="aProp">📤 Proposer aux clients (WhatsApp)</button><button class="btn" id="aSup">🗑 Retirer de la boutique</button>' : ""}</div>`);
   BOUTIQUE_PLUS.galerie(a, $("#galBout"));
+  $("#ecran").insertAdjacentHTML("beforeend", '<div id="stockArt"></div>'); CARNET_PLUS.ficheArticle(a, art, $("#stockArt"));
   if ($("#aProp")) $("#aProp").onclick = () => aller(page(() => BOUTIQUE_PLUS.ecranProposer([a.id]), "Proposer aux clients"), "Proposer aux clients");
   const liste = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
   bouton($("#aOk"), "Enregistrement…", async () => {
@@ -2902,6 +2905,7 @@ function ecranTissu(tis) {
     <label for="tDesc">Description</label><textarea id="tDesc" rows="2">${esc(t.description)}</textarea>
     <div id="err" class="bandeau erreur cache"></div><button class="btn principal" id="tOk">Enregistrer</button>${tis ? '<button class="btn" id="tProp">📤 Proposer aux clients (WhatsApp)</button><button class="btn" id="tSupT">🗑 Retirer de la boutique</button>' : ""}</div>`);
   BOUTIQUE_PLUS.galerie(t, $("#galBout"));
+  if (tis) { $("#ecran").insertAdjacentHTML("beforeend", '<div id="stockTis"></div>'); CARNET_PLUS.ficheTissu(tis, $("#stockTis")); }
   if ($("#tProp")) $("#tProp").onclick = () => aller(page(() => BOUTIQUE_PLUS.ecranProposer(["t:" + t.id]), "Proposer aux clients"), "Proposer aux clients");
   bouton($("#tOk"), "Enregistrement…", async () => {
     const n = { ...t, photos: [...t.photos], nom: valeurDe("tNomT"), type: valeurDe("tType"), couleur: valeurDe("tCoul"), fournisseur: valeurDe("tFour"), prixMetre: entier(valeurDe("tPm")), coutMetre: entier(valeurDe("tCm")),
@@ -2988,6 +2992,7 @@ function ecranStatistiques() {
         <div class="carte"><h3>Les dépenses</h3><div class="liste">${depP.sort((a, b) => (b.jour || 0) - (a.jour || 0)).map((d) => `<div class="client" style="cursor:default"><span>${esc(d.libelle || d.categorie)}<br><span class="doux">${d.jour ? jourFr(d.jour) : ""} · ${esc(d.categorie || "")}</span></span>
           <span class="rangee"><b>${fcfa(d.montant)}</b><button class="btn petit" data-dsup="${esc(d.id)}" style="width:auto;margin:0" aria-label="Supprimer">🗑</button></span></div>`).join("") || '<p class="doux">Aucune dépense.</p>'}</div></div>`);
       document.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { periode = b.dataset.per; stocker.ecrire("periodeStats", periode); dessiner(); });
+      CARNET_PLUS.statsPlus(dans); setTimeout(() => CARNET_PLUS.depensesPlus(dep, cats, dessiner), 0);
       bouton($("#dOk"), "Ajout…", async () => {
         const montant = entier(valeurDe("dMont")), libelle = valeurDe("dLib");
         if (!libelle || !montant) { champsMessage("Indiquez le libellé et le montant."); $("#dOk").disabled = false; $("#dOk").textContent = "Ajouter la dépense"; return; }
@@ -3205,6 +3210,7 @@ catch (e) { ecran('<div class="bandeau erreur">Le site n\'a pas pu démarrer. Re
 </script>
 <script src="photoia.js"></script>
 <script src="boutique-plus.js"></script>
+<script src="carnet-plus.js"></script>
 <script src="assistant-tables.js"></script>
 <script src="cerveau.js"></script>
 <script src="assistant.js"></script>
