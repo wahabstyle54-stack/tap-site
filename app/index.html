@@ -1582,6 +1582,20 @@ function consigneCoutureSite(modele) {
   if (/Corset|Bustier|^Robe/.test(m)) return "Réserve de 3 cm sur le côté (entre A-B-C et A3-B2-C2), déjà comprise et marquée en rouge. Bonnets et autres bords : sans ajout.";
   return "";
 }
+// Courbes lisses : les courbes du serveur sont faites de nombreux petits segments ; on adoucit
+// les petits angles entre ces petits segments (moins de 1,5 cm). Les vrais coins (angle fort)
+// et les longs segments droits ne bougent pas.
+function lisserTrace(l) {
+  if (!l || l.length < 4) return l;
+  const court = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5;
+  const coin = (a, b, c) => { const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]], nu = Math.hypot(...u), nv = Math.hypot(...v);
+    if (nu < 1e-6 || nv < 1e-6) return false; return (u[0] * v[0] + u[1] * v[1]) / (nu * nv) < Math.cos(Math.PI * 40 / 180); };
+  const n = l.length, fixe = l.map((p, i) => i === 0 || i === n - 1 || !court(l[i - 1], p) || !court(p, l[i + 1]) || coin(l[i - 1], p, l[i + 1]));
+  let q = l.map((p) => [p[0], p[1]]);
+  for (let it = 0; it < 10; it++) q = q.map((p, i) => fixe[i] ? p : [(q[i - 1][0] + 2 * p[0] + q[i + 1][0]) / 4, (q[i - 1][1] + 2 * p[1] + q[i + 1][1]) / 4]);
+  return q;
+}
+
 function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   const T = tourne ? (p) => [-p[1], p[0]] : (p) => [p[0], p[1]];
   const ct = pc.contour.map(T), tousPts = Object.entries(pc.points).map(([n, p]) => [n, T(p)]);
@@ -1601,7 +1615,7 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   const X = (x) => +((x - x0) * k).toFixed(1), Y = (y) => +((y - y0) * k).toFixed(1);
   const f = Math.max(1, H / 650);                 // pièce haute : lettres et traits agrandis pour rester lisibles
   const fs = (v) => (v * f).toFixed(1);
-  const poly = (l) => l.map((p) => X(p[0]) + "," + Y(p[1])).join(" ");
+  const poly = (l) => lisserTrace(l).map((p) => X(p[0]) + "," + Y(p[1])).join(" ");
   const taille = z > 1 ? `width="${Math.round(W * z * 0.9)}" height="${Math.round(H * z * 0.9)}"` : `width="100%" height="100%"`;
   let s = `<svg class="dessin" viewBox="0 0 ${W} ${H}" ${taille} role="img" aria-label="${esc(pc.titre)}" xmlns="http://www.w3.org/2000/svg">`;
   if (tissuR) {
@@ -1674,20 +1688,20 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   if (pc.fente) s += `<polyline points="${poly(pc.fente.map(T))}" fill="none" stroke="#b71c1c" stroke-width="${fs(2.4)}" stroke-dasharray="7 5"/>`;
   // Les lettres des points : chaque nom est placé autour de son point, à l'endroit libre
   // (sans toucher un autre nom ni un autre point). Trait fin vers le point si le nom a dû s'éloigner.
-  const taillePolice = 21 * f, hT = taillePolice * 0.9, boites = [];
+  const taillePolice = 17 * f, hT = taillePolice * 0.85, boites = [];
   const ptsEcran = pts.map(([n, p]) => [n, X(p[0]), Y(p[1])]);
-  ptsEcran.forEach(([, px, py]) => boites.push([px - 6 * f, py - 6 * f, px + 6 * f, py + 6 * f]));
+  ptsEcran.forEach(([, px, py]) => boites.push([px - 4.5 * f, py - 4.5 * f, px + 4.5 * f, py + 4.5 * f]));
   const chevauche = (b) => boites.some((c) => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]) || b[0] < 0 || b[2] > W || b[1] < 0 || b[3] > H;
   ptsEcran.forEach(([n, px, py]) => {
     if (video && video.surligne === n) s += `<circle cx="${px}" cy="${py}" r="${fs(14)}" fill="#f2b632" fill-opacity=".45"/>`;
-    s += `<circle cx="${px}" cy="${py}" r="${fs(5)}" fill="#b57a0a"/>`;
+    s += `<circle cx="${px}" cy="${py}" r="${fs(4)}" fill="#b57a0a"/>`;
   });
   ptsEcran.forEach(([n, px, py]) => {
-    const lT = Math.max(1, n.length) * taillePolice * 0.62, d = 7 * f;
+    const lT = Math.max(1, n.length) * taillePolice * 0.62, d = 5 * f;
     const essais = [];
     // autour du point, de plus en plus loin, dans 16 directions (les zones chargées : bonnets, pinces)
     const dirs = [[1, -1], [-1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [1, 0], [-1, 0], [1, -0.4], [-1, -0.4], [1, 0.4], [-1, 0.4], [0.4, -1], [-0.4, -1], [0.4, 1], [-0.4, 1]];
-    for (const r of [0.8, 1.3, 2, 2.8, 3.8, 5, 6.5, 8.5, 11]) for (const [dx, dy] of dirs) essais.push([dx, dy, r]);
+    for (const r of [0.5, 0.9, 1.4, 2, 2.8, 3.8, 5, 6.5, 8.5, 11, 14]) for (const [dx, dy] of dirs) essais.push([dx, dy, r]);
     let choix = null, secours = null;
     const distBoite = (b, x, y) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3]));
     for (const [dx, dy, r] of essais) {
@@ -1698,14 +1712,14 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
       if (!secours) secours = { b, r };
       // la lettre doit être nettement plus près de SON point que de tous les autres : on sait à qui elle appartient
       const dOwn = distBoite(b, px, py);
-      if (ptsEcran.every(([m, qx, qy]) => m === n || distBoite(b, qx, qy) > dOwn + 4 * f)) { choix = { b, r }; break; }
+      if (ptsEcran.every(([m, qx, qy]) => m === n || distBoite(b, qx, qy) > dOwn + 5 * f)) { choix = { b, r }; break; }
     }
     if (!choix && secours) choix = { ...secours, r: Math.max(secours.r, 2) };
     if (!choix) { const x0b = px + d, y0b = py - d - hT; choix = { b: [x0b, y0b, x0b + lT, y0b + hT], r: 1 }; }
     boites.push(choix.b);
     const [bx0, by0, bx1, by1] = choix.b;
-    if (choix.r > 1.3) { const tx = Math.min(Math.max(px, bx0), bx1), ty = Math.min(Math.max(py, by0), by1); s += `<line x1="${px}" y1="${py}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="#b57a0a" stroke-width="${fs(1)}"/>`; }
-    s += `<text x="${(bx0 + bx1) / 2}" y="${(by1 - hT * 0.12).toFixed(1)}" font-size="${fs(21)}" font-weight="700" fill="#0d1b3d" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="${fs(4)}" stroke-linejoin="round">${esc(n)}</text>`;
+    if (choix.r > 1.4) { const tx = Math.min(Math.max(px, bx0), bx1), ty = Math.min(Math.max(py, by0), by1); s += `<line x1="${px}" y1="${py}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="#b57a0a" stroke-width="${fs(1)}"/>`; }
+    s += `<text x="${(bx0 + bx1) / 2}" y="${(by1 - hT * 0.12).toFixed(1)}" font-size="${fs(17)}" font-weight="700" fill="#0d1b3d" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="${fs(3)}" stroke-linejoin="round">${esc(n)}</text>`;
   });
   return s + "</svg>";
 }
