@@ -147,6 +147,12 @@ a.btn{text-align:center;text-decoration:none;display:block}
  .dessins .piece{display:flex;flex-direction:column;min-height:0}
  .piece .cadre{flex:1;height:auto;min-height:0}
  .patron>.valeurs{overflow:auto;margin:0}
+ .patron.grandDessin{height:auto}
+ .patron.grandDessin .dessins{flex-wrap:wrap}
+ .patron.grandDessin .dessins .piece{flex:1 1 100%}
+ .patron.grandDessin .piece .cadre{flex:none;height:calc(100vh - 170px);min-height:420px}
+ .patron.grandDessin>.valeurs{max-height:calc(100vh - 150px);position:sticky;top:70px}
+ .lecteur #phrase{min-height:0!important}
  .patron.avecPanneau{grid-template-rows:auto minmax(0,1fr)}
  .patron.avecPanneau>.gauche{grid-row:1/3;grid-column:1}
  .patron.avecPanneau>.panneauPiece{grid-column:2;grid-row:1;margin:0}
@@ -983,7 +989,7 @@ function vetementsDe(cat) {      // [nom, lot prévu] ; lot vide = disponible su
 // mesures demandées par vêtement : [clé, libellé, facultatif]
 const MESURES = {
   Jupe: [["tc", "Tour de ceinture"], ["tb", "Tour de bassin"], ["lj", "Longueur de la jupe"], ["tg", "Tour de genou", 1], ["lgJupe", "Longueur genou", 1]],
-  Pantalon: [["tc", "Tour de ceinture"], ["tb", "Tour de bassin"], ["lp", "Longueur du pantalon"], ["tcuisse", "Tour de cuisse", 1], ["tp", "Bas de patte (tour)"], ["tgPant", "Tour de genou", 1]]
+  Pantalon: [["tc", "Tour de ceinture"], ["tb", "Tour de bassin"], ["lp", "Longueur du pantalon"], ["tcuisse", "Tour de cuisse", 1], ["tp", "Bas de patte (tour)", 1], ["tgPant", "Tour de genou", 1]]
 };
 const femmeOuFille = (cat) => cat === "Femme" || cat === "Fille";
 function mesuresDe(st) {
@@ -1219,7 +1225,7 @@ function afficherPatron(st) {
     st.mode = null;
   }
   const avecPan = st.vetement === "PiecesTap";
-  html += `<div class="patron${avecPan ? " avecPanneau" : ""}">${avecPan ? panneauPiece(st) : ""}<div class="gauche">
+  html += `<div class="patron${avecPan ? " avecPanneau" : ""}${st.mode === "video" || st.mode === "tissu" ? " grandDessin" : ""}">${avecPan ? panneauPiece(st) : ""}<div class="gauche">
     <div class="zoom"><button class="zm" data-d="-1" aria-label="Réduire">−</button><button class="zm" data-d="1" aria-label="Agrandir">+</button>
     <button class="tourner" aria-pressed="${!!st.tourne}" aria-label="Faire tourner le patron" style="width:auto;height:auto;min-height:42px;padding:4px 10px;font-size:15px;line-height:1.15;white-space:nowrap">🔄 Faire tourner</button>
     ${p.apercu ? "" : `<button class="mode" data-m="video" aria-pressed="${st.mode === "video"}" style="width:auto;padding:0 12px;font-size:15px">🎬 Vidéo</button>`}
@@ -1261,6 +1267,23 @@ function afficherPatron(st) {
 // Le patron se trace pas à pas : les lignes, puis chaque point dans l'ordre du tableau (la voix lit sa valeur),
 // puis les courbes et le contour. La voix est celle du téléphone ou de l'ordinateur (français).
 let VID = null;
+// LA VOIX (27 déc. 2026) : Chrome et Edge sur ordinateur perdent la phrase si on parle juste après cancel(),
+// et la liste des voix arrive en retard. On attend les voix, on parle un peu après cancel(), et on relance
+// régulièrement la synthèse (sinon Chrome se tait après ~15 s).
+let VOIX_FR = null;
+function chercherVoixFr() { try { const l = speechSynthesis.getVoices(); VOIX_FR = l.find((x) => /^fr[-_]FR/i.test(x.lang) && /Google|Microsoft|Natural|Online/i.test(x.name)) || l.find((x) => /^fr/i.test(x.lang)) || null; } catch (e) {} }
+if (window.speechSynthesis) { chercherVoixFr(); try { speechSynthesis.addEventListener("voiceschanged", chercherVoixFr); } catch (e) {} }
+function parlerFr(texte, fin) {
+  if (!window.speechSynthesis) return false;
+  try {
+    speechSynthesis.cancel(); if (!VOIX_FR) chercherVoixFr();
+    const u = new SpeechSynthesisUtterance(texte); u.lang = "fr-FR"; u.rate = 0.95; u.volume = 1; if (VOIX_FR) u.voice = VOIX_FR;
+    let fait = false, garde = null; const finir = () => { if (fait) return; fait = true; clearInterval(garde); if (fin) fin(); };
+    u.onend = finir; u.onerror = finir;
+    setTimeout(() => { try { speechSynthesis.resume(); speechSynthesis.speak(u); garde = setInterval(() => { try { if (!speechSynthesis.speaking) clearInterval(garde); else { speechSynthesis.pause(); speechSynthesis.resume(); } } catch (e) {} }, 10000); } catch (e) { finir(); } }, 80);
+    return true;
+  } catch (e) { return false; }
+}
 function arreterVideo() { if (VID) { clearTimeout(VID.minuteur); VID.fini = true; VID = null; } try { speechSynthesis.cancel(); } catch (e) {} }
 const lireCm = (v) => { const r = Math.round(v * 2) / 2; return (Number.isInteger(r) ? String(r) : String(r).replace(".", " virgule ")) + " centimètres"; };
 function phraseValeur(nom, v) {
@@ -1360,10 +1383,7 @@ function lancerVideo(st, p) {
     const suite = () => { if (v.fini || v.pause || v.i !== etape) return; if (Date.now() - debut < mini) { clearTimeout(v.minuteur); v.minuteur = setTimeout(suite, mini - (Date.now() - debut)); return; } clearTimeout(v.minuteur); if (v.i < et.length - 1) { v.i++; montrer(); } };
     clearTimeout(v.minuteur);
     if (v.voix && window.speechSynthesis) {
-      try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(e.txt); u.lang = "fr-FR"; u.rate = 0.95;
-        const fr = speechSynthesis.getVoices().find((x) => /^fr/i.test(x.lang)); if (fr) u.voice = fr;
-        u.onend = () => setTimeout(suite, 450); u.onerror = () => setTimeout(suite, 450); speechSynthesis.speak(u); }
-      catch (x) { /* pas de voix : le minuteur avance */ }
+      parlerFr(e.txt, () => setTimeout(suite, 450));
       v.minuteur = setTimeout(suite, duree + 2500);
     } else v.minuteur = setTimeout(suite, duree);
   };
@@ -1620,10 +1640,14 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   let s = `<svg class="dessin" viewBox="0 0 ${W} ${H}" ${taille} role="img" aria-label="${esc(pc.titre)}" xmlns="http://www.w3.org/2000/svg">`;
   if (tissuR) {
     // le tissu (bord du pli ou des lisières du côté de V1), avec sa trame
-    const rt = tissuR, xs = pc.contour.length ? pc.contour.map((q) => q[0]) : Object.values(pc.points).map((q) => q[0]);
+    let rt = tissuR; const xs = [...pc.contour, ...Object.values(pc.points)].map((q) => q[0]);
     const gauche = xs.reduce((a, b) => a + b, 0) / Math.max(xs.length, 1) < 0, minX = Math.min(...xs), maxX = Math.max(...xs);
     const ys = [...pc.contour, ...Object.values(pc.points)].map((q) => q[1]), minY = Math.min(...ys) - 6, maxY = Math.max(...ys) + 6;
-    const bord = rt.mode === "libre" ? (gauche ? maxX + 4 : minX - 4) : rt.mode === "pli" ? 0 : (gauche ? rt.ecart : -rt.ecart), loin = gauche ? minX - 5 : maxX + 5;
+    // comme TAP (bordTissuAutoTAP) : si la pièce passe de l'autre côté de V1 de plus de 2 cm (pantalon dos…),
+    // le bord (lisière) se met après le bout de la pièce, et tout le patron est dans le tissu
+    const auDela = rt.mode !== "libre" && (gauche ? maxX > 2 : minX < -2);
+    if (auDela && rt.mode === "pli") rt = { ...rt, mode: "lisiere", ecart: 0.5 };
+    const bord = rt.mode === "libre" ? (gauche ? maxX + 4 : minX - 4) : rt.mode === "pli" ? 0 : auDela ? (gauche ? maxX + rt.ecart : minX - rt.ecart) : (gauche ? rt.ecart : -rt.ecart), loin = gauche ? minX - 5 : maxX + 5;
     const rect = (a, b) => poly([[a, minY], [b, minY], [b, maxY], [a, maxY]].map(T));
     s += `<defs><pattern id="trame" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#f1e4cc"/><path d="M0 3H6M3 0V6" stroke="#e2cfac" stroke-width="0.7"/></pattern></defs>`;
     if (triBiais) s += `<polygon points="${poly(triBiais.map(T))}" fill="url(#trame)" stroke="#a88b55" stroke-width="${fs(1.6)}"/>`;
@@ -2497,12 +2521,9 @@ function ecranLecteurFormule(d, liste, j0) {
     clearTimeout(S.minuteur);
     S.minuteur = setTimeout(suite, Math.max(duree, 0) + 30);
     if (S.voix && window.speechSynthesis) {
-      try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(e.v || e.t); u.lang = "fr-FR"; u.rate = 0.95;
-        const fr = speechSynthesis.getVoices().find((x) => /^fr/i.test(x.lang)); if (fr) u.voice = fr;
-        const ok = () => { if (S.i === etape) { voixFinie = true; suite(); } };
-        u.onend = ok; u.onerror = ok; speechSynthesis.speak(u);
-        setTimeout(() => { if (!voixFinie && S.i === etape) { voixFinie = true; suite(); } }, 2500 + (e.v || "").length * 90); }
-      catch (x) { voixFinie = true; }
+      const ok = () => { if (S.i === etape) { voixFinie = true; suite(); } };
+      if (parlerFr(e.v || e.t, ok)) setTimeout(() => { if (!voixFinie && S.i === etape) { voixFinie = true; suite(); } }, 2500 + (e.v || e.t || "").length * 90);
+      else voixFinie = true;
     } else { voixFinie = false; setTimeout(() => { if (S.i === etape) { voixFinie = true; suite(); } }, 1500 + (e.t + e.f + e.c + e.x).length * 45); }
   };
   const aller_ = (i) => { clearTimeout(S.minuteur); try { speechSynthesis.cancel(); } catch (x) {} S.i = Math.max(0, Math.min(v.etapes.length - 1, i)); S.pause = false; S.termine = false; $("#fPause").textContent = "⏸ Pause"; montrer(); };
