@@ -263,7 +263,11 @@ window.DICO_EN = {
   "Vous avez toutes les vidéos.": "You have all the videos.", "Pas encore de vidéo dans cette catégorie. Elles arrivent bientôt.": "No video yet in this category. They are coming soon.",
   "Choisissez la catégorie.": "Choose the category.", "🔄 Faire tourner (formule)": "🔄 Turn",
   // the help notes
-  "Accueil": "Home", "🔊 Voix des vidéos": "🔊 Video voice", "Automatique": "Automatic", "▶ Écouter": "▶ Listen",
+  "Accueil": "Home", "🖼 Logo de l'atelier": "🖼 Workshop logo", "Pas encore de logo.": "No logo yet.", "Changer le logo": "Change the logo", "Choisir le logo": "Choose the logo", "Retirer le logo": "Remove the logo", "Logo enregistré.": "Logo saved.",
+  "Le même logo que dans l'application Carnet IA : si vous le changez ici, il change aussi sur le téléphone, et l'inverse.": "The same logo as in the Carnet IA app: if you change it here, it also changes on the phone, and the other way round.",
+  "Le nom, le téléphone, l'adresse et le logo s'affichent sur les reçus, comme dans Carnet IA.": "The name, phone, address and logo appear on receipts, like in Carnet IA.",
+  "📤 Partager l'image (WhatsApp…)": "📤 Share the picture (WhatsApp…)", "⬇ Télécharger l'image": "⬇ Download the picture", "SMS (texte)": "SMS (text)", "WhatsApp (texte)": "WhatsApp (text)",
+  "Un SMS ne peut pas porter d'image : il part en texte. Pour envoyer le reçu avec le logo, partagez l'image.": "An SMS cannot carry a picture: it goes as text. To send the receipt with the logo, share the picture.", "🔊 Voix des vidéos": "🔊 Video voice", "Automatique": "Automatic", "▶ Écouter": "▶ Listen",
   "Télécharger et payer": "Download and pay", "Vidéo : l'APK pour chaque téléphone, le mobile money et la carte": "Video: the APK for each phone, mobile money and card", "▶ Regarder la vidéo": "▶ Watch the video",
   "🎬 Guide vidéo TAP": "🎬 TAP video guide", "🎬 Guide vidéo Carnet IA": "🎬 Carnet IA video guide", "🎬 Télécharger et payer (vidéo)": "🎬 Download and pay (video)",
   "🎬 Guide vidéo TAP (la voix explique tout)": "🎬 TAP video guide (the voice explains everything)", "🎬 Guide vidéo Carnet IA (la voix explique tout)": "🎬 Carnet IA video guide (the voice explains everything)",

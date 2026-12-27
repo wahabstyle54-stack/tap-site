@@ -117,6 +117,7 @@ a.btn{text-align:center;text-decoration:none;display:block}
 .btn.carte-bancaire{background:#fff;border:2px solid #1a73e8;color:#1a3a8f;font-weight:600}
 .btn.colore{color:#fff;border:0;font-weight:700}.btn.colore.vert{background:linear-gradient(135deg,#0F6B4F,#1E9A72)}.btn.colore.bleu{background:linear-gradient(135deg,#1F3A5F,#2E5C8A)}
 body.lv-ouvert{overflow:hidden}
+.recu-image img{display:block;width:100%;max-width:480px;margin:0 auto 10px;border-radius:10px;box-shadow:0 2px 10px #0002}.logo-cadre{display:flex;align-items:center;justify-content:center;min-height:120px;background:#f4f6fb;border-radius:12px;margin-bottom:10px}.logo-cadre img{max-width:160px;max-height:160px;object-fit:contain}
 .gros.video{background:linear-gradient(135deg,#6a1b9a,#c2185b)}.rangee-guides{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.rangee-guides .btn{flex:1 1 200px;margin:0}
 .btn.guide{background:#fff3e0;border-color:#ef6c00;color:#8a3d00;font-weight:700}
 #guideV{position:fixed;inset:0;z-index:61;display:flex;flex-direction:column;background:#0d1230;color:#fff}
@@ -952,9 +953,11 @@ function ecranCommande(cmd, clientPre) {
       ${vers.map((v) => `<div class="ligne"><span>${jourFr(v.jour)}</span><span>${fcfa(v.montant)} <button class="btn petit" data-sv="${esc(v.id)}" aria-label="Supprimer ce paiement">✕</button></span></div>`).join("") || '<p class="doux">Aucun paiement.</p>'}
       <div class="rangee"><input id="mv" inputmode="numeric" placeholder="Montant reçu (F)" aria-label="Montant reçu"><button class="btn" id="addv">+ Ajouter le paiement</button></div>
     </div>
-    <div class="carte"><h3>🧾 Reçu</h3><pre id="recu" style="white-space:pre-wrap;font-family:inherit;margin:0 0 8px">${esc(texteRecu(c, false))}</pre>
-      <div class="rangee"><a class="btn" id="sms" href="#">SMS</a><a class="btn" id="wa" target="_blank" rel="noopener" href="#">WhatsApp</a></div>
-      <div class="rangee"><button class="btn" id="copier">Copier</button><button class="btn" id="imp">Imprimer</button></div></div>
+    <div class="carte"><h3>🧾 Reçu</h3><div class="recu-image"><img id="recuImg" alt="Reçu de la commande"></div>
+      <div class="rangee"><button class="btn principal" id="partagerRecu">📤 Partager l'image (WhatsApp…)</button><button class="btn" id="telechRecu">⬇ Télécharger l'image</button></div>
+      <div class="rangee"><a class="btn" id="sms" href="#">SMS (texte)</a><a class="btn" id="wa" target="_blank" rel="noopener" href="#">WhatsApp (texte)</a></div>
+      <div class="rangee"><button class="btn" id="copier">Copier</button><button class="btn" id="imp">Imprimer</button></div>
+      <p class="doux">Un SMS ne peut pas porter d'image : il part en texte. Pour envoyer le reçu avec le logo, partagez l'image.</p></div>
     <div class="carte">${c.statut !== "LIVREE" ? `<button class="btn" id="livree">✔ Marquer comme livrée</button>` : ""}
       ${E.fiches[c.clientId] ? `<button class="btn" id="patron">✂ Tracer un patron pour ce client</button>` : ""}
       <button class="btn" id="suppr" style="color:#b71c1c">Supprimer la commande</button></div>` : ""}`);
@@ -982,7 +985,21 @@ function ecranCommande(cmd, clientPre) {
   $("#sms").href = "sms:" + tel + "?body=" + encodeURIComponent(texteRecu(c, true));
   $("#wa").href = "https://wa.me/" + telephone(tel) + "?text=" + encodeURIComponent(texteRecu(c, false));
   $("#copier").onclick = async () => { try { await navigator.clipboard.writeText(texteRecu(c, false)); $("#copier").textContent = "Copié ✔"; } catch (e) { alert(texteRecu(c, false)); } };
-  $("#imp").onclick = () => { const w = window.open("", "_blank"); if (!w) return; w.document.write(`<pre style="font:16px system-ui;white-space:pre-wrap">${esc(texteRecu(c, false))}</pre>`); w.document.close(); w.print(); };
+  // le reçu en IMAGE, comme RecuImage de Carnet IA (bande bleue, logo, nom et coordonnées de l'atelier)
+  let recuToile = null;
+  dessinerRecu(c).then((t) => { recuToile = t; const im = $("#recuImg"); if (im) im.src = t.toDataURL("image/png"); }).catch(() => {});
+  const blobRecu = () => new Promise((ok) => recuToile.toBlob(ok, "image/png"));
+  $("#partagerRecu").onclick = async () => {
+    if (!recuToile) return;
+    const fichier = new File([await blobRecu()], "recu_" + c.numero + ".png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [fichier] })) { try { await navigator.share({ files: [fichier], title: "Reçu N° " + c.numero, text: texteRecu(c, false) }); } catch (e) {} }
+    else { $("#telechRecu").click(); alert("Sur cet appareil, le partage d'image n'est pas possible : l'image est téléchargée, envoyez-la ensuite par WhatsApp."); }
+  };
+  $("#telechRecu").onclick = () => { if (!recuToile) return; const a = document.createElement("a"); a.href = recuToile.toDataURL("image/png"); a.download = "recu_" + c.numero + ".png"; document.body.appendChild(a); a.click(); a.remove(); };
+  $("#imp").onclick = () => { const w = window.open("", "_blank"); if (!w) return;
+    if (recuToile) w.document.write(`<img src="${recuToile.toDataURL("image/png")}" style="width:100%;max-width:560px" onload="setTimeout(()=>print(),200)">`);
+    else { w.document.write(`<pre style="font:16px system-ui;white-space:pre-wrap">${esc(texteRecu(c, false))}</pre>`); w.print(); }
+    w.document.close(); };
   if ($("#livree")) $("#livree").onclick = async () => { const n = { ...c, statut: "LIVREE" }; await API.ecrire("commandes", n.id, n); Object.assign(c, n); const i = C.commandes.findIndex((x) => x.id === n.id); if (i >= 0) C.commandes[i] = n; recharger(); };
   if ($("#patron")) $("#patron").onclick = () => { const cl = E.clients.find((x) => x.id === c.clientId); aller(page(() => ecranTap({ client: cl }), "Tracer un patron"), "Tracer un patron"); };
   $("#suppr").onclick = async () => {
@@ -991,6 +1008,60 @@ function ecranCommande(cmd, clientPre) {
     await supprimerCarnet("commandes", c);
     C.versements = C.versements.filter((x) => x.commandeId !== c.id); C.commandes = C.commandes.filter((x) => x.id !== c.id); retour();
   };
+}
+// ---------- LE LOGO ET LE REÇU EN IMAGE (27 déc. 2026), comme dans Carnet IA ----------
+const nomPhoto = (chemin) => String(chemin || "").split("/").pop();
+async function lireLogo() {     // le logo du compte, en data: URL (ou "" s'il n'y en a pas)
+  const nom = nomPhoto((E.atelier || {}).logo); if (!nom) return "";
+  if (!photoCache[nom]) { try { const d = await API.racine().collection("photos").doc(nom).get(); const o = d.exists && d.get("o"); photoCache[nom] = o ? "data:image/png;base64," + o.toBase64() : "x"; } catch (e) { return ""; } }
+  return photoCache[nom] === "x" ? "" : photoCache[nom];
+}
+async function afficherLogo(img, vide) { const u = await lireLogo(); if (!img) return; if (u) { img.src = u; img.classList.remove("cache"); if (vide) vide.classList.add("cache"); } }
+function chargerImage(src) { return new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; }); }
+async function enregistrerLogo(fichier) {
+  // l'image garde sa forme (pas de recadrage), au plus 512 pixels de côté, en PNG
+  const url = URL.createObjectURL(fichier), im = await chargerImage(url); URL.revokeObjectURL(url);
+  const k = Math.min(1, 512 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+  const t = document.createElement("canvas"); t.width = w; t.height = h; t.getContext("2d").drawImage(im, 0, 0, w, h);
+  const blob = await new Promise((ok) => t.toBlob(ok, "image/png")), octets = new Uint8Array(await blob.arrayBuffer());
+  if (octets.length > 900000) throw new Error("trop grand");
+  const nom = "logo_" + uuid() + ".png";
+  await API.racine().collection("photos").doc(nom).set({ o: firebase.firestore.Blob.fromUint8Array(octets) });
+  photoCache[nom] = t.toDataURL("image/png");
+  const n = { ...(E.atelier || {}), logo: nom };
+  await API.ecrire("reglages", "atelier", n); E.atelier = n;
+}
+async function dessinerRecu(c) {
+  const at = E.atelier || {}, L = 720, M = 40, HE = 180, HL = 66;
+  const lignes = [[tt("Client", "Client"), nomClient(c.clientId)], [tt("Commande", "Order"), c.nom], [tt("Livraison", "Delivery"), jourFr(c.jourLivraison)], [tt("Prix", "Price"), fcfa(c.prix)], [tt("Payé", "Paid"), fcfa(paye(c.id))]];
+  const r = reste(c), H = HE + 96 + (lignes.length + 1) * HL + 150;
+  const t = document.createElement("canvas"); t.width = L; t.height = H; const g = t.getContext("2d");
+  const police = (px, gras) => (gras ? "bold " : "") + px + "px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+  const couper = (txt, larg) => { txt = String(txt || ""); if (g.measureText(txt).width <= larg) return txt; while (txt.length > 1 && g.measureText(txt + "…").width > larg) txt = txt.slice(0, -1); return txt + "…"; };
+  g.fillStyle = "#fff"; g.fillRect(0, 0, L, H);
+  g.fillStyle = "#1F3A5F"; g.fillRect(0, 0, L, HE);
+  let gx = M; const src = await lireLogo();
+  if (src) { try { const im = await chargerImage(src), cote = 116, haut = (HE - cote) / 2;
+    g.fillStyle = "#fff"; g.beginPath(); if (g.roundRect) g.roundRect(M, haut, cote, cote, 18); else g.rect(M, haut, cote, cote); g.fill();
+    const place = cote - 16, e = Math.min(place / im.width, place / im.height), lw = im.width * e, lh = im.height * e;
+    g.drawImage(im, M + (cote - lw) / 2, haut + (cote - lh) / 2, lw, lh); gx = M + cote + 24; } catch (e) {} }
+  const nomAt = (at.nom || at.nomAtelier || "").trim() || tt("Atelier de couture", "Tailoring workshop"), coord = [String(at.telephone || "").trim(), String(at.adresse || "").trim()].filter(Boolean).join(" · ");
+  const lt = L - M - gx;
+  g.fillStyle = "#fff"; g.font = police(40, true); g.fillText(couper(nomAt, lt), gx, coord ? HE / 2 - 4 : HE / 2 + 14);
+  if (coord) { g.fillStyle = "#D9E5F5"; g.font = police(24); g.fillText(couper(coord, lt), gx, HE / 2 + 34); }
+  let y = HE + 62;
+  g.fillStyle = "#1F3A5F"; g.font = police(34, true); g.fillText(tt("Reçu N° ", "Receipt No. ") + c.numero, M, y);
+  g.fillStyle = "#5B6470"; g.font = police(24); g.textAlign = "right"; g.fillText(jourFr(aujourdHui()), L - M, y); g.textAlign = "left";
+  y += 34;
+  lignes.forEach(([n, v]) => { g.strokeStyle = "#E6EAF0"; g.lineWidth = 2; g.beginPath(); g.moveTo(M, y); g.lineTo(L - M, y); g.stroke();
+    g.fillStyle = "#5B6470"; g.font = police(26); g.fillText(n, M, y + 43);
+    g.fillStyle = "#1A1C1E"; g.font = police(28, true); g.textAlign = "right"; g.fillText(couper(v, L - 2 * M - 190), L - M, y + 43); g.textAlign = "left"; y += HL; });
+  g.fillStyle = r > 0 ? "#B7791F" : "#1F3A5F"; g.beginPath(); if (g.roundRect) g.roundRect(M, y + 6, L - 2 * M, HL - 6, 14); else g.rect(M, y + 6, L - 2 * M, HL - 6); g.fill();
+  g.fillStyle = "#fff"; g.font = police(26, true); g.fillText(r > 0 ? tt("Reste à payer", "Left to pay") : tt("Entièrement payé", "Fully paid"), M + 20, y + 47);
+  g.font = police(30, true); g.textAlign = "right"; g.fillText(fcfa(r), L - M - 20, y + 48); g.textAlign = "center"; y += HL;
+  g.fillStyle = "#1F3A5F"; g.font = police(26, true); g.fillText(tt("Merci de votre confiance.", "Thank you for your trust."), L / 2, y + 70);
+  g.fillStyle = "#5B6470"; g.font = police(20); g.fillText(tt("Reçu créé avec Carnet IA", "Receipt made with Carnet IA"), L / 2, y + 110); g.textAlign = "left";
+  return t;
 }
 function texteRecu(c, pourSms) {                               // Recus.texte de Carnet IA
   const at = E.atelier || {}, nomAt = (at.nomAtelier || at.nom || "").trim(), telAt = (at.telephone || "").trim();
@@ -2231,8 +2302,13 @@ function ecranReglages() {
   ecran(`<div class="carte"><h3>🏪 Profil de l'atelier</h3>
       ${champ("rNom", "Nom de l'atelier", a.nom)}${champ("rTel", "Téléphone de l'atelier", a.telephone, "tel")}${champ("rAdr", "Adresse", a.adresse)}
       ${champ("rAlerte", "Alerte avant la livraison (jours)", a.joursAlerte ?? 2, "", 'inputmode="numeric"')}
-      <p class="doux">Le nom, le téléphone et l'adresse s'affichent sur les reçus, comme dans Carnet IA. Le logo se change dans l'application.</p>
+      <p class="doux">Le nom, le téléphone, l'adresse et le logo s'affichent sur les reçus, comme dans Carnet IA.</p>
       <button class="btn principal" id="rSauver">Enregistrer le profil</button></div>
+    <div class="carte"><h3>🖼 Logo de l'atelier</h3>
+      <div class="logo-cadre"><img id="rLogoImg" alt="Logo de l'atelier" class="cache"><span id="rLogoVide" class="doux">Pas encore de logo.</span></div>
+      <input type="file" id="rLogoFichier" accept="image/*" class="cache">
+      <div class="rangee"><button class="btn principal" id="rLogoChoisir">${a.logo ? "Changer le logo" : "Choisir le logo"}</button>${a.logo ? `<button class="btn" id="rLogoRetirer">Retirer le logo</button>` : ""}</div>
+      <p class="doux">Le même logo que dans l'application Carnet IA : si vous le changez ici, il change aussi sur le téléphone, et l'inverse.</p></div>
     <div class="carte"><h3>📏 Champs de mesure</h3><p class="doux">Les champs de la fiche de mesures de vos clients (les mêmes que dans Carnet IA).</p>
       <div id="rChamps"></div>
       <div class="rangee" style="margin-top:8px"><input id="rNouveau" placeholder="Nouveau champ (ex. Tour de hanche)" aria-label="Nouveau champ"><select id="rGroupe" aria-label="Haut ou bas" style="width:auto"><option value="HAUT">Haut</option><option value="BAS">Bas</option></select></div>
@@ -2248,6 +2324,16 @@ function ecranReglages() {
       <label for="rTaille">Taille du texte</label><select id="rTaille"><option value="normal">Normale</option><option value="grand">Grande</option><option value="tresgrand">Très grande</option></select></div>
     <div id="err" class="bandeau erreur cache" aria-live="polite"></div>`);
   $("#rTaille").value = taille;
+  // le logo (comme ProfilAtelierScreen de Carnet IA) : la photo est rangée avec les photos du compte (photos/{nom} = { o : octets })
+  afficherLogo($("#rLogoImg"), $("#rLogoVide"));
+  $("#rLogoChoisir").onclick = () => $("#rLogoFichier").click();
+  $("#rLogoFichier").onchange = async () => {
+    const f = $("#rLogoFichier").files[0]; if (!f) return;
+    const b = $("#rLogoChoisir"); b.disabled = true; b.textContent = "Enregistrement…";
+    try { await enregistrerLogo(f); ecranReglages(); $("#ecran").insertAdjacentHTML("afterbegin", msgOk("Logo enregistré.")); }
+    catch (e) { b.disabled = false; b.textContent = "Choisir le logo"; champsMessage("Le logo n'a pas pu être enregistré. Vérifiez Internet, ou choisissez une autre image."); }
+  };
+  if ($("#rLogoRetirer")) $("#rLogoRetirer").onclick = async () => { if (!confirm("Retirer le logo de l'atelier ?")) return; const n = { ...(E.atelier || {}), logo: "" }; await API.ecrire("reglages", "atelier", n); E.atelier = n; ecranReglages(); };
   $("#rLangue").value = LANGUE; $("#rUnite").value = UNITE;
   // la voix des vidéos (comme « Voix des vidéos » dans les applications) : les voix de l'appareil, dans la langue du site
   const remplirVoix = () => { try { const l = speechSynthesis.getVoices().filter((x) => x.lang.slice(0, 2) === (EN() ? "en" : "fr")); const sel = $("#rVoix"); if (!sel) return;
