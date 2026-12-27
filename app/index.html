@@ -243,6 +243,7 @@ footer{text-align:center;font-size:13px;color:var(--doux);padding:20px 16px 40px
 </footer>
 
 <script src="polygon-clipping.min.js"></script>
+<script src="en.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -312,7 +313,81 @@ const E = { uid: null, compte: "", atelier: null, clients: [], fiches: {}, champ
 // ---------------- outils ----------------
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const cm = (v) => { const r = Math.round(v * 100) / 100; return String(r).replace(".", ",") + " cm"; };
+// ---------------- LANGUE (français / anglais simple) et UNITÉ (cm / pouces) — 27 déc. 2026 ----------------
+// Deux réglages séparés, comme dans les applications (☰ → Réglages). Les calculs restent toujours en cm.
+const lireReglage = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+let LANGUE = lireReglage("langue", "fr"), UNITE = lireReglage("unite", "cm");
+const EN = () => LANGUE === "en" && !!window.DICO_EN, POUCES = () => UNITE === "in";
+const tt = (fr, en) => EN() ? en : fr;
+const arrondiCm = (v) => Math.ceil(v * 2 - 0.001) / 2;
+// pouces au 1/8 le plus proche, comme TAP : 9.5 -> « 9 1/2 »
+function fmtPouces(p) { const h = Math.round(p * 8), e = Math.floor(h / 8), r = h % 8, f = ({ 0: "", 4: "1/2", 2: "1/4", 6: "3/4" })[r] ?? r + "/8"; return r === 0 ? String(e) : e === 0 ? f : e + " " + f; }
+const cm = (v) => { if (POUCES()) return fmtPouces(arrondiCm(v) / 2.54) + " in"; const r = Math.round(v * 100) / 100; return (EN() ? String(r) : String(r).replace(".", ",")) + " cm"; };
+// champ de saisie d'une mesure : la valeur (gardée en cm) affichée dans l'unité choisie, et l'inverse
+const versSaisie = (vcm) => { const n = parseFloat(String(vcm ?? "").replace(",", ".")); if (!isFinite(n) || n <= 0) return vcm == null ? "" : String(vcm); return POUCES() ? String(Math.round(n / 2.54 * 100) / 100) : String(n).replace(".", EN() ? "." : ","); };
+const depuisSaisie = (t) => { const n = parseFloat(String(t ?? "").replace(",", ".")); if (!isFinite(n) || n <= 0) return String(t ?? "").trim(); return POUCES() ? String(Math.round(n * 2.54 * 100) / 100) : String(t).trim(); };
+const uniteTxt = () => POUCES() ? "in" : "cm";
+// la traduction : le dictionnaire (en.js), les phrases qui changent (règles), puis les mots des titres et des valeurs
+const REGLES_EN = [
+  [/^(\d+)\/(\d+) — ([\s\S]*)$/, (m, a, b, r) => a + "/" + b + " — " + traduireEN(r)],
+  [/^Étape (\d+) \/ (\d+)$/, "Step $1 / $2"],
+  [/^Segment de (.+) à (.+)\.$/, "Straight line from $1 to $2."],
+  [/^Courbe de (.+) à (.+)\.$/, "Curve from $1 to $2."],
+  [/^Ligne de (.+) à (.+)\.$/, "Line from $1 to $2."],
+  [/^Courbe intérieure\.$/, "Inner curve."], [/^Ligne intérieure\.$/, "Inner line."],
+  [/^Placez aussi les points (.+)\.$/, "Also place the points $1."],
+  [/^Ligne (\S+), à (.+) de la ligne du haut\.$/, "Line $1, $2 from the top line."],
+  [/^Ligne (\S+) : la ligne du haut\.$/, "Line $1: the top line."],
+  [/^On trace (.+?) sur le tissu\.\s*([\s\S]*)$/, (m, a, r) => "We draw " + motsEN(a) + " on the fabric." + (r ? " " + traduireEN(r) : "")],
+  [/^Maintenant : (.+?)\. ([\s\S]*)$/, (m, a, r) => "Now: " + motsEN(a) + ". " + traduireEN(r)],
+  [/^Pliez le tissu en deux, les deux lisières l'une sur l'autre\. La lisière ne fait pas partie du traçage\. ([\s\S]*)$/, (m, r) => "Fold the fabric in two, selvedge on selvedge. The selvedge is not part of the drawing. " + traduireEN(r)],
+  [/^(.+?) jusqu'à (.+?) : (.+)\.$/, (m, a, b, v) => motsEN(a.replace(/moitié de /g, "half of ")) + " to " + motsEN(b) + ": " + v + "."],
+  [/^(.+?) : (\d[\d.,/ ]* (?:centimeters|inches))\.$/, (m, a, v) => motsEN(a) + ": " + v + "."],
+  [/^En retard de (\d+) jours$/, "Late by $1 days"], [/^Dans (\d+) jours$/, "In $1 days"], [/^(\d+) vidéo\(s\)$/, "$1 video(s)"], [/^(\d+) étapes$/, "$1 steps"],
+  [/^à couper ×(\d)$/, "cut ×$1"], [/^à couper ×(\d), pliée? sur V1$/, "cut ×$1, folded on V1"], [/^à couper ×(\d), pliée sur V1 \(en biais\)$/, "cut ×$1, folded on V1 (on the bias)"],
+  [/^à couper ×(\d) \(le devant en gris\)$/, "cut ×$1 (the front in grey)"], [/^à couper ×(\d), plié sur le milieu dos$/, "cut ×$1, folded on the back middle"],
+  [/^à couper ×(\d) · DEVANT à droite, DOS à gauche$/, "cut ×$1 · FRONT on the right, BACK on the left"], [/^à couper ×(\d) \(couture au milieu dos\)$/, "cut ×$1 (seam at the back middle)"],
+  [/^milieu du dos sur (V\d)( \(le devant en gris\))?$/, (m, v, g) => "back middle on " + v + (g ? " (the front in grey)" : "")], [/^plié sur V1$/, "folded on V1"], [/^plié sur le milieu dos$/, "folded on the back middle"],
+  [/^le haut et la jupe se cousent sur LT$/, "the top and the skirt are sewn on LT"], [/^milieu dos : fente L-M$/, "back middle: slit L-M"],
+  [/^RÉSERVE (\d+) cm$/, "ALLOWANCE $1 cm"]
+];
+function motsEN(t) { const M = window.MOTS_EN || {}; (window.PHRASES_EN || []).forEach(([re, r]) => { t = String(t).replace(re, r); }); return String(t).replace(/[A-Za-zÀ-ÿ'’-]+/g, (w) => M[w] != null ? M[w] : (w === w.toLowerCase() && M[w.toUpperCase()] != null) ? M[w.toUpperCase()].toLowerCase() : w).replace(/\s{2,}/g, " "); }
+let CLES_PREFIXE = null;
+function traduireEN(t, el) {
+  if (!EN() || t == null) return t;
+  const D = window.DICO_EN, brut = String(t), s = brut.trim(); if (!s || !/[A-Za-zÀ-ÿ]/.test(s)) return brut;
+  const garde = (x) => brut.replace(s, () => x);
+  if (D[s] != null) return garde(D[s]);
+  for (const [re, r] of REGLES_EN) if (re.test(s)) return garde(s.replace(re, r));
+  // plusieurs phrases : chacune à son tour
+  if (/[.!?] \S/.test(s)) { const ph = s.split(/(?<=[.!?]) (?=\S)/); if (ph.length > 1) { const tr = ph.map((x) => traduireEN(x)); if (tr.some((x, i) => x !== ph[i])) return garde(tr.join(" ")); } }
+  // un texte qui commence par une phrase connue (« Abonnement TAP terminé le 12/01 »)
+  if (!CLES_PREFIXE) CLES_PREFIXE = Object.keys(D).filter((k) => k.length >= 6).sort((a, b) => b.length - a.length);
+  for (const k of CLES_PREFIXE) if (s.startsWith(k) && /[\s:0-9«(]/.test(s.charAt(k.length) || " ")) return garde(D[k] + s.slice(k.length));
+  // titres de pièces, noms des valeurs, onglets : mot à mot
+  if (el && el.closest && el.closest("h3,h4,.valeurs,#lvTitre,.onglets,#titre,.f-puces,svg,.choix,.cat,.piece")) return garde(motsEN(s));
+  return brut;
+}
+function traduireArbre(racine) {
+  if (!EN() || !racine) return;
+  if (racine.nodeType === 3) { const p = racine.parentNode; if (p && !/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) { const x = traduireEN(racine.data, p); if (x !== racine.data) racine.data = x; } return; }
+  if (racine.nodeType !== 1) return;
+  const w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n = racine; n; n = w.nextNode()) {
+    if (n.nodeType === 3) { const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName) || p.isContentEditable) continue; const x = traduireEN(n.data, p); if (x !== n.data) n.data = x; }
+    else if (n.nodeType === 1) {
+      for (const a of ["placeholder", "title", "aria-label"]) { const v = n.getAttribute(a); if (v) { const x = traduireEN(v, n); if (x !== v) n.setAttribute(a, x); } }
+      if (n.nodeName === "OPTION" && n.firstChild == null && n.label) { /* rien */ }
+    }
+  }
+}
+if (EN()) {
+  document.documentElement.lang = "en";
+  const obs = new MutationObserver((ms) => { obs.disconnect(); ms.forEach((m) => { if (m.type === "characterData") traduireArbre(m.target); else m.addedNodes.forEach((x) => traduireArbre(x)); });
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true }); });
+  const lancer = () => { traduireArbre(document.body); obs.observe(document.body, { childList: true, subtree: true, characterData: true }); };
+  if (document.body) lancer(); else document.addEventListener("DOMContentLoaded", lancer);
+}
 const nombre = (s) => { const n = parseFloat(String(s ?? "").replace(",", ".")); return isFinite(n) && n > 0 ? n : 0; };
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); }));
 function telephone(saisie) {   // comme Carnet IA : chiffres seulement, indicatif 223 pour un numéro malien à 8 chiffres
@@ -423,6 +498,7 @@ function ouvrirMenu() {
     <h3>Compte</h3>
     <button data-m="abos">⭐ Mes abonnements</button>
     <button data-m="reglages">⚙ Réglages</button>
+    <button data-m="langue">🌍 ${LANGUE === "en" ? "Français" : "English"} · ${UNITE === "in" ? "in" : "cm"}</button>
     <button data-m="telech">⬇ Télécharger les applications</button>
     <button data-m="sortir">🚪 Se déconnecter</button>`;
   $("#menu").classList.remove("cache"); $("#btnMenu").setAttribute("aria-expanded", "true");
@@ -437,6 +513,7 @@ function ouvrirMenu() {
     perso: () => aller(page(ecranPersonnel, "Personnel"), "Personnel"),
     emp: () => aller(page(ecranEspaceEmploye, "Espace employé"), "Espace employé"),
     abos: () => aller(page(ecranAbonnements, "Mes abonnements"), "Mes abonnements"),
+    langue: () => { stocker.ecrire("langue", LANGUE === "en" ? "fr" : "en"); location.reload(); },
     poches: () => aller(page(ecranPiecesTap, "Poches, col et poignet"), "Poches, col et poignet"),
     patrons: () => aller(page(ecranPatronsEnregistres, "Patrons enregistrés"), "Patrons enregistrés"),
     montages: () => aller(page(ecranMontages, "Vidéos de montage"), "Vidéos de montage"),
@@ -684,7 +761,7 @@ function ecranFiche(client) {
   const fiche = client ? (E.fiches[client.id] || null) : null;
   const v = (fiche && fiche.valeurs) || {};
   const genre = (fiche && fiche.genre) || "FEMME", cat = (fiche && fiche.categorie) || "ADULTE";
-  const ligne = (c) => `<div class="ligne"><span>${esc(c.nom)}</span><input placeholder="cm" inputmode="decimal" data-champ="${esc(c.id)}" value="${v[c.id] != null ? String(v[c.id]).replace(".", ",") : ""}" aria-label="${esc(c.nom)} en cm"></div>`;
+  const ligne = (c) => `<div class="ligne"><span>${esc(c.nom)}</span><input placeholder="${uniteTxt()}" inputmode="decimal" data-champ="${esc(c.id)}" value="${v[c.id] != null ? versSaisie(v[c.id]) : ""}" aria-label="${esc(c.nom)} en cm"></div>`;
   ecran(`<div class="carte">
       <label for="nom">Nom du client</label><input id="nom" value="${esc(client ? client.nom : "")}">
       <label for="tel">Téléphone</label><input id="tel" inputmode="tel" value="${esc(client ? client.telephone : "")}">
@@ -692,7 +769,7 @@ function ecranFiche(client) {
       <div class="rangee"><div><label for="genre">Genre</label><select id="genre"><option value="FEMME">Femme</option><option value="HOMME">Homme</option></select></div>
       <div><label for="cat">Âge</label><select id="cat"><option value="ADULTE">Adulte</option><option value="ENFANT">Enfant</option></select></div></div>
     </div>
-    <div class="carte mesures"><h3>Mesures (cm)</h3>
+    <div class="carte mesures"><h3>Mesures (${uniteTxt()})</h3>
       <p class="doux">Haut</p>${E.champs.filter((c) => c.groupe !== "BAS").map(ligne).join("")}
       <p class="doux" style="margin-top:12px">Bas</p>${E.champs.filter((c) => c.groupe === "BAS").map(ligne).join("")}
     </div>
@@ -709,7 +786,7 @@ function ecranFiche(client) {
     let mauvais = "";
     document.querySelectorAll("[data-champ]").forEach((i) => {
       const t = i.value.trim(); if (!t) return;
-      const n = nombre(t); if (!n || n > 300) mauvais = mauvais || i.getAttribute("aria-label"); else valeurs[i.dataset.champ] = n;
+      const n = nombre(depuisSaisie(t)); if (!n || n > 300) mauvais = mauvais || i.getAttribute("aria-label"); else valeurs[i.dataset.champ] = n;
     });
     if (mauvais) return err("Mesure incorrecte : " + mauvais.replace(" en cm", "") + ".");
     $("#enreg").disabled = true; $("#enreg").textContent = "Enregistrement…";
@@ -1140,7 +1217,7 @@ function ecranTap(st) {
   const listeMod = st.vetement === "Jupe" ? MODELES_JUPE : MODELES_HAUT[st.vetement];
   st.modele = !listeMod ? st.vetement : (st.modele && listeMod.some(([id]) => id === st.modele) ? st.modele : listeMod[0][0]);
   st.m = st.m || (st.client ? mesuresDuClient(st.client) : {});
-  const val = (k) => st.m[k] != null && st.m[k] !== "" ? String(st.m[k]).replace(".", ",") : "";
+  const val = (k) => st.m[k] != null && st.m[k] !== "" ? versSaisie(st.m[k]) : "";
   ecran(`<div class="carte">
       <h3>Client</h3>
       <p>${st.client ? "<b>" + esc(st.client.nom) + "</b>" : '<span class="doux">Aucun client choisi : tapez les mesures.</span>'}</p>
@@ -1158,15 +1235,15 @@ function ecranTap(st) {
       <div class="grille">${listeMod.map(([id, n]) => `<button class="choix ${st.modele === id ? "actif" : ""}" data-mod="${id}" aria-pressed="${st.modele === id}">${n}</button>`).join("")}${MODELES_HAUT[st.vetement] ? `<button class="choix bientot" disabled>Classique<small>pas encore dans TAP</small></button>` : ""}</div>
     </div>` : ""}
     ${st.montrerStd ? panneauStandard(st) : ""}
-    <div class="carte mesures"><h3>Mesures (cm)</h3>${st.origine ? `<p class="doux">Origine : ${esc(st.origine)} (modifiable)</p>` : ""}
-      ${mesuresDe(st).map(([k, n, fac]) => `<div class="ligne"><span>${n}${fac ? " (facultatif)" : ""}</span><input placeholder="cm" inputmode="decimal" id="m_${k}" value="${val(k)}"></div>`).join("")}
+    <div class="carte mesures"><h3>Mesures (${uniteTxt()})</h3>${st.origine ? `<p class="doux">Origine : ${esc(st.origine)} (modifiable)</p>` : ""}
+      ${mesuresDe(st).map(([k, n, fac]) => `<div class="ligne"><span>${n}${fac ? " (facultatif)" : ""}</span><input placeholder="${uniteTxt()}" inputmode="decimal" id="m_${k}" value="${val(k)}"></div>`).join("")}
     </div>
     ${st.montrerStd ? "" : `<button class="btn colore bleu" id="ouvrirStd">📐 Mesure standard (client absent)</button>`}
     <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
     <button class="btn principal" id="calc">Voir le patron</button>`);
   if ($("#ouvrirStd")) $("#ouvrirStd").onclick = () => { lireMesures(); st.montrerStd = true; ecranTap(st); setTimeout(() => $("#panStd") && $("#panStd").scrollIntoView({ behavior: "smooth" }), 50); };
   if ($("#stdOk")) $("#stdOk").onclick = () => { lireMesures(); const t = GRILLE.tailles(st.categorie)[+$("#stdTaille").value]; remplirStandard(st, t, nombre($("#stdStature").value)); st.client = null; st.montrerStd = false; ecranTap(st); };
-  const lireMesures = () => { mesuresDe(st).forEach(([k]) => st.m[k] = $("#m_" + k).value.trim()); };
+  const lireMesures = () => { mesuresDe(st).forEach(([k]) => st.m[k] = depuisSaisie($("#m_" + k).value)); };
   document.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => { lireMesures(); st.categorie = b.dataset.cat; ecranTap(st); });
   document.querySelectorAll("[data-vet]").forEach((b) => b.onclick = () => { lireMesures(); st.vetement = b.dataset.vet; st.modele = null; ecranTap(st); });
   document.querySelectorAll("[data-mod]").forEach((b) => b.onclick = () => { lireMesures(); st.modele = b.dataset.mod; ecranTap(st); });
@@ -1291,13 +1368,15 @@ let VID = null;
 // et la liste des voix arrive en retard. On attend les voix, on parle un peu après cancel(), et on relance
 // régulièrement la synthèse (sinon Chrome se tait après ~15 s).
 let VOIX_FR = null;
-function chercherVoixFr() { try { const l = speechSynthesis.getVoices(); VOIX_FR = l.find((x) => /^fr[-_]FR/i.test(x.lang) && /Google|Microsoft|Natural|Online/i.test(x.name)) || l.find((x) => /^fr/i.test(x.lang)) || null; } catch (e) {} }
+function chercherVoixFr() { try { const l = speechSynthesis.getVoices();
+  if (EN()) VOIX_FR = l.find((x) => /^en[-_](NG|GH|GB|US)/i.test(x.lang) && /Google|Microsoft|Natural|Online/i.test(x.name)) || l.find((x) => /^en/i.test(x.lang)) || null;
+  else VOIX_FR = l.find((x) => /^fr[-_]FR/i.test(x.lang) && /Google|Microsoft|Natural|Online/i.test(x.name)) || l.find((x) => /^fr/i.test(x.lang)) || null; } catch (e) {} }
 if (window.speechSynthesis) { chercherVoixFr(); try { speechSynthesis.addEventListener("voiceschanged", chercherVoixFr); } catch (e) {} }
 function parlerFr(texte, fin, vitesse) {
   if (!window.speechSynthesis) return false;
   try {
     speechSynthesis.cancel(); if (!VOIX_FR) chercherVoixFr();
-    const u = new SpeechSynthesisUtterance(texte); u.lang = "fr-FR"; u.rate = Math.min(2, 0.95 * (vitesse || 1)); u.volume = 1; if (VOIX_FR) u.voice = VOIX_FR;
+    const u = new SpeechSynthesisUtterance(EN() ? traduireEN(texte) : texte); u.lang = EN() ? "en-GB" : "fr-FR"; u.rate = Math.min(2, 0.95 * (vitesse || 1)); u.volume = 1; if (VOIX_FR) u.voice = VOIX_FR;
     let fait = false, garde = null; const finir = () => { if (fait) return; fait = true; clearInterval(garde); if (fin) fin(); };
     u.onend = finir; u.onerror = finir;
     setTimeout(() => { try { speechSynthesis.resume(); speechSynthesis.speak(u); garde = setInterval(() => { try { if (!speechSynthesis.speaking) clearInterval(garde); else { speechSynthesis.pause(); speechSynthesis.resume(); } } catch (e) {} }, 10000); } catch (e) { finir(); } }, 80);
@@ -1305,7 +1384,9 @@ function parlerFr(texte, fin, vitesse) {
   } catch (e) { return false; }
 }
 function arreterVideo() { document.querySelectorAll("#lecteurV").forEach((x) => x.remove()); document.body.classList.remove("lv-ouvert"); if (VID) { clearTimeout(VID.minuteur); VID.fini = true; VID = null; } try { speechSynthesis.cancel(); } catch (e) {} }
-const lireCm = (v) => { const r = Math.round(v * 2) / 2; return (Number.isInteger(r) ? String(r) : String(r).replace(".", " virgule ")) + " centimètres"; };
+const lireCm = (v) => {
+  if (POUCES()) { const p = Math.round(arrondiCm(v) / 2.54 * 8) / 8, txt = String(p); return (EN() ? txt : txt.replace(".", " virgule ")) + (EN() ? " inches" : " pouces"); }
+  const r = Math.round(v * 2) / 2; return EN() ? String(r) + " centimeters" : (Number.isInteger(r) ? String(r) : String(r).replace(".", " virgule ")) + " centimètres"; };
 function phraseValeur(nom, v) {
   const t = nom.replace(/⬇️/g, " jusqu'à ").replace(/➡️/g, " jusqu'à ").replace(/⬆️/g, " jusqu'à ").replace(/⬅️/g, " jusqu'à ").replace(/½/g, "moitié de ");
   return t + " : " + lireCm(v) + ".";
@@ -1348,11 +1429,13 @@ function etapesVideoPiece(p, kp) {
     for (let k = 0; k < coupes.length; k++) {
       const a = coupes[k], b = coupes[(k + 1) % coupes.length];
       const l = b.i > a.i ? ct.slice(a.i, b.i + 1) : [...ct.slice(a.i), ...ct.slice(0, b.i + 1)];
-      if (l.length >= 2 && a.n !== b.n) segs.push({ l, a: a.n, b: b.n, txt: (l.length > 3 ? "Courbe de " : "Segment de ") + a.n + " à " + b.n + "." });
+      if (l.length >= 2 && a.n !== b.n) segs.push({ l, a: a.n, b: b.n, txt: prefixeRegle(typeRegle(l)) + (l.length > 3 ? "Courbe de " : "Segment de ") + a.n + " à " + b.n + "." });
     }
   } else if (ct.length) segs.push({ l: [...ct, ct[0]], a: null, b: null, txt: "Tracez le contour." });
-  const traits = (pc.traits || []).map((tr, i) => { const a = nomPres(tr[0]), b = nomPres(tr[tr.length - 1]), tous = [...new Set(tr.map(nomPres).filter(Boolean))]; return { i, a, b, tous, txt: (tr.length > 3 ? "Courbe" : "Ligne") + (a && b && a !== b ? " de " + a + " à " + b : " intérieure") + "." }; });
-  const segsFaits = new Set(), traitsFaits = new Set(), copie = () => ({ segsFaits: new Set(segsFaits), traitsFaits: new Set(traitsFaits) });
+  const traits = (pc.traits || []).map((tr, i) => { const a = nomPres(tr[0]), b = nomPres(tr[tr.length - 1]), tous = [...new Set(tr.map(nomPres).filter(Boolean))]; return { i, a, b, tous, txt: prefixeRegle(typeRegle(tr)) + (tr.length > 3 ? "Courbe" : "Ligne") + (a && b && a !== b ? " de " + a + " à " + b : " intérieure") + "." }; });
+  const lignesVues = new Set(); let v1Vu = false, ligneNouvelle = null;
+  const segsFaits = new Set(), traitsFaits = new Set(), copie = () => { const c = { segsFaits: new Set(segsFaits), traitsFaits: new Set(traitsFaits), lignesVues: new Set(lignesVues), v1Vu, ligneNouvelle }; ligneNouvelle = null; return c; };
+  const toutesLignes = () => { (pc.lignes || []).forEach(([n]) => lignesVues.add(n)); if (!pc.sansV1) v1Vu = true; };
   const pret = (x) => (!x.a || vus.has(x.a)) && (!x.b || vus.has(x.b));
   // dès que les 2 points d'un morceau sont placés, on le trace (le contour d'abord, puis les lignes intérieures)
   const tracerPrets = () => {
@@ -1361,8 +1444,15 @@ function etapesVideoPiece(p, kp) {
   };
   const rt = regleTissu(pc);
   if (rt.biais && kp === 0) et.push({ txt: rt.txt, pliage: true, pts: [], traits: 0, contour: false, lst: segs, ...copie() });
+  // le tissu et V1 (V1 se trace), puis la ligne du haut, puis chaque ligne L (chacune se trace à son tour)
+  if (!pc.sansV1) { v1Vu = true; ligneNouvelle = "V1"; }
   et.push({ txt: "On trace " + pc.titre.toLowerCase() + " sur le tissu. " + (rt.biais ? "" : rt.txt + " ") + (rt.mode === "libre" ? "" : "Puis on trace les lignes de construction."), pts: [], traits: 0, contour: false, lst: segs, ...copie() });
-  p.valeurs.filter(([n]) => /^L[A-Z0-9]*⬇️/.test(n)).forEach(([n, v]) => et.push({ txt: "Ligne " + n.split("⬇️")[1] + ", à " + lireCm(v) + " de la ligne du haut.", pts: [], traits: 0, contour: false, lst: segs, ...copie() }));
+  const lignesL = p.valeurs.filter(([n]) => /^L[A-Z0-9]*⬇️/.test(n)), nomsLignes = new Set((pc.lignes || []).map(([n]) => n));
+  const haut = lignesL.length ? lignesL[0][0].split("⬇️")[0] : (pc.lignes && pc.lignes[0] ? pc.lignes[0][0] : null);
+  if (haut && nomsLignes.has(haut)) { lignesVues.add(haut); ligneNouvelle = haut; et.push({ txt: "Ligne " + haut + " : la ligne du haut.", pts: [], traits: 0, contour: false, lst: segs, ...copie() }); }
+  lignesL.forEach(([n, v]) => { const nom = n.split("⬇️")[1].split(" ")[0]; if (nomsLignes.has(nom)) { lignesVues.add(nom); ligneNouvelle = nom; }
+    et.push({ txt: "Ligne " + n.split("⬇️")[1] + ", à " + lireCm(v) + " de la ligne du haut.", pts: [], traits: 0, contour: false, lst: segs, ...copie() }); });
+  toutesLignes();   // les autres lignes (sans valeur à elles) sont là pour la suite
   const autresPts = new Set(p.pieces.filter((q, j) => j !== kp).flatMap((q) => Object.keys(q.points)).filter((m) => !noms.includes(m)));
   const aMoi = (mots) => mots.some((m) => noms.includes(m));
   p.valeurs.filter(([n]) => !/^L[A-Z0-9]*⬇️/.test(n)).forEach(([n, v]) => {
@@ -1426,7 +1516,7 @@ function lancerVideo(st, p) {
     const e = et[v.i], kp = e.piece || 0, pc = p.pieces[kp], visibles = new Set(et.slice(0, v.i + 1).filter((x) => (x.piece || 0) === kp).flatMap((x) => x.pts));
     $("#lvTitre").textContent = "🎬 " + pc.titre;
     if (e.pliage) toile.innerHTML = `<div class="pliage"><div class="tissuP"><span>tissu</span></div><div class="rabatP"></div><p>Pli en biais = V1</p></div>`;
-    else toile.innerHTML = svgPiece(pc, 1, couchee(pc), { video: { tissu: regleTissu(pc), points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime, segsFaits: e.segsFaits, traitsFaits: e.traitsFaits, ciseaux: e.ciseaux } });
+    else toile.innerHTML = svgPiece(pc, 1, couchee(pc), { video: { tissu: regleTissu(pc), points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime, segsFaits: e.segsFaits, traitsFaits: e.traitsFaits, ciseaux: e.ciseaux, lignesVues: e.lignesVues, v1Vu: e.v1Vu, ligneNouvelle: e.ligneNouvelle } });
     $("#phrase").textContent = (v.i + 1) + "/" + et.length + " — " + e.txt;
     $("#lvNum").textContent = "Étape " + (v.i + 1) + " / " + et.length;
     const pct = et.length > 1 ? v.i / (et.length - 1) * 100 : 100; $("#lvPlein").style.width = pct + "%"; $("#lvRond").style.left = pct + "%";
@@ -1468,7 +1558,7 @@ function lancerVideo(st, p) {
   $("#lvFermer").onclick = () => { try { if (document.fullscreenElement) document.exitFullscreen(); } catch (x) {} arreterVideo(); st.mode = null; afficherPatron(st); };
   // ---- pas de voix française sur l'appareil : on le dit ----
   setTimeout(() => { if (!document.getElementById("lecteurV")) return; chercherVoixFr();
-    if (!window.speechSynthesis || !VOIX_FR) { const a = $("#lvAvis"); a.hidden = false; a.innerHTML = `🔇 Aucune voix française sur cet appareil. Sur Windows : Paramètres → Heure et langue → Voix (Synthèse vocale) → ajouter le Français. Sur téléphone : Paramètres → Synthèse vocale. <button onclick="this.parentNode.hidden=true">OK</button>`; } }, 1500);
+    if (!window.speechSynthesis || !VOIX_FR) { const a = $("#lvAvis"); a.hidden = false; a.innerHTML = EN() ? `🔇 No English voice on this device. On Windows: Settings → Time and language → Speech → add English. On a phone: Settings → Text-to-speech. <button onclick="this.parentNode.hidden=true">OK</button>` : `🔇 Aucune voix française sur cet appareil. Sur Windows : Paramètres → Heure et langue → Voix (Synthèse vocale) → ajouter le Français. Sur téléphone : Paramètres → Synthèse vocale. <button onclick="this.parentNode.hidden=true">OK</button>`; } }, 1500);
   majVoix(); montrer();
 }
 
@@ -1721,6 +1811,44 @@ function decoupesPiece(pc) {
   return [ferme([...ct])];
 }
 
+// ---------------- LES RÈGLES (comme TAP) : règle plate, pistolet, règle courbe ----------------
+// Choix automatique (points en cm) : presque droite = règle plate ; courte et serrée = pistolet ; sinon règle courbe.
+function typeRegle(l) {
+  if (l.length < 3) return "PLATE";
+  let long = 0, virage = 0, prec = null;
+  for (let i = 1; i < l.length; i++) { const dx = l[i][0] - l[i - 1][0], dy = l[i][1] - l[i - 1][1], d = Math.hypot(dx, dy); long += d; if (d < 1e-4) continue;
+    const a = Math.atan2(dy, dx); if (prec != null) { let da = a - prec; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; virage += Math.abs(da); } prec = a; }
+  if (virage < 0.12) return "PLATE";
+  return long < 24 && virage > 0.8 ? "PISTOLET" : "COURBE";
+}
+const prefixeRegle = (t) => t === "PLATE" ? "Avec la règle plate. " : t === "PISTOLET" ? "Avec le pistolet. " : "Avec la règle courbe. ";
+function regleSVG(type, pts, px) {
+  const norm = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; }, P = (q) => q[0].toFixed(1) + "," + q[1].toFixed(1);
+  let s = "";
+  if (type === "PLATE") {
+    const a = pts[0], b = pts[pts.length - 1], [ux, uy] = norm(b[0] - a[0], b[1] - a[1]); let nx = -uy, ny = ux;
+    if (ny > 0.01 || (Math.abs(ny) <= 0.01 && nx > 0)) { nx = -nx; ny = -ny; }       // du côté haut / gauche du trait
+    const larg = 3.5 * px, d = [a[0] - ux * 2 * px, a[1] - uy * 2 * px], f = [b[0] + ux * 2 * px, b[1] + uy * 2 * px];
+    s += `<polygon points="${P(d)} ${P(f)} ${P([f[0] + nx * larg, f[1] + ny * larg])} ${P([d[0] + nx * larg, d[1] + ny * larg])}" fill="#F5DEB3" fill-opacity=".75" stroke="#8D6E63" stroke-width="2"/>`;
+    const lg = Math.hypot(f[0] - d[0], f[1] - d[1]) / px;
+    for (let k = 0; k <= lg; k++) { const c = [d[0] + ux * k * px, d[1] + uy * k * px], h = k % 5 === 0 ? 1 : 0.5;
+      s += `<line x1="${c[0].toFixed(1)}" y1="${c[1].toFixed(1)}" x2="${(c[0] + nx * h * px).toFixed(1)}" y2="${(c[1] + ny * h * px).toFixed(1)}" stroke="#4E342E" stroke-width="1.2"/>`;
+      if (k % 10 === 0 && k > 0) s += `<text x="${(c[0] + nx * 2 * px).toFixed(1)}" y="${(c[1] + ny * 2 * px + 4).toFixed(1)}" font-size="${Math.max(10, 0.9 * px).toFixed(1)}" fill="#4E342E" text-anchor="middle">${k}</text>`; }
+    return `<g class="regle">${s}</g>`;
+  }
+  // règle courbe ou pistolet : une bande qui épouse la courbe, posée du côté du bombé
+  const larg = (type === "PISTOLET" ? 2.5 : 3.5) * px, fond = type === "PISTOLET" ? "#E1BEE7" : "#FFE0B2", bord = type === "PISTOLET" ? "#6A1B9A" : "#E65100";
+  const p0 = pts, kk = Math.max(1, Math.min(p0.length - 1, Math.floor(p0.length * (type === "PISTOLET" ? 0.25 : 0.12))));
+  const q = [[2 * p0[0][0] - p0[kk][0], 2 * p0[0][1] - p0[kk][1]], ...p0, [2 * p0[p0.length - 1][0] - p0[p0.length - 1 - kk][0], 2 * p0[p0.length - 1][1] - p0[p0.length - 1 - kk][1]]];
+  const mc = [(p0[0][0] + p0[p0.length - 1][0]) / 2, (p0[0][1] + p0[p0.length - 1][1]) / 2], cx = p0.reduce((t, z) => t + z[0], 0) / p0.length, cy = p0.reduce((t, z) => t + z[1], 0) / p0.length;
+  const [ux, uy] = norm(p0[p0.length - 1][0] - p0[0][0], p0[p0.length - 1][1] - p0[0][1]); let ncx = -uy, ncy = ux;
+  if (Math.hypot(cx - mc[0], cy - mc[1]) > 0.3 * px) { if (ncx * (cx - mc[0]) + ncy * (cy - mc[1]) < 0) { ncx = -ncx; ncy = -ncy; } } else if (ncy > 0.01 || (Math.abs(ncy) <= 0.01 && ncx > 0)) { ncx = -ncx; ncy = -ncy; }
+  const nrm = q.map((z, i) => { const a = q[Math.max(i - 1, 0)], b = q[Math.min(i + 1, q.length - 1)]; let [tx, ty] = norm(b[0] - a[0], b[1] - a[1]), nx = -ty, ny = tx; if (nx * ncx + ny * ncy < 0) { nx = -nx; ny = -ny; } return [nx, ny]; });
+  s += `<polygon points="${q.map(P).join(" ")} ${q.map((z, i) => [z[0] + nrm[i][0] * larg, z[1] + nrm[i][1] * larg]).reverse().map(P).join(" ")}" fill="${fond}" fill-opacity=".7" stroke="${bord}" stroke-width="2"/>`;
+  let acc = 0; for (let i = 1; i < q.length; i++) { acc += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); if (acc >= px) { acc = 0; s += `<line x1="${q[i][0].toFixed(1)}" y1="${q[i][1].toFixed(1)}" x2="${(q[i][0] + nrm[i][0] * 0.6 * px).toFixed(1)}" y2="${(q[i][1] + nrm[i][1] * 0.6 * px).toFixed(1)}" stroke="#4E342E" stroke-width="1.1"/>`; } }
+  return `<g class="regle">${s}</g>`;
+}
+
 function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   const T = tourne ? (p) => [-p[1], p[0]] : (p) => [p[0], p[1]];
   const ct = pc.contour.map(T), tousPts = Object.entries(pc.points).map(([n, p]) => [n, T(p)]);
@@ -1764,19 +1892,22 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   }
   // les lignes L1, L2… (horizontales ; verticales si la pièce est couchée)
   const rangs = [];       // noms des lignes couchées : chacun sur la première rangée libre
+  // VIDÉO (27 déc. 2026) : V1 et les lignes L n'apparaissent que quand la vidéo les trace (le trait avance)
+  const anim = (n, a, b) => video && video.ligneNouvelle === n ? `<animate attributeName="${a}" from="${b}" dur="1.6s" fill="freeze"/>` : "";
   if (!pieceSeule) pc.lignes.forEach(([n, y]) => {
+    if (video && video.lignesVues && !video.lignesVues.has(n)) return;
     if (!tourne) {
-      s += `<line x1="0" y1="${Y(y)}" x2="${W}" y2="${Y(y)}" stroke="#9aa5bd" stroke-width="${fs(1)}" stroke-dasharray="5 4"/>`;
+      s += `<line x1="0" y1="${Y(y)}" x2="${W}" y2="${Y(y)}" stroke="#9aa5bd" stroke-width="${fs(video && video.ligneNouvelle === n ? 2.4 : 1)}" stroke-dasharray="5 4">${anim(n, "x2", 0)}</line>`;
       s += `<text x="3" y="${Y(y) - 4 * f}" font-size="${fs(18)}" fill="#5b6686">${esc(n)}</text>`;
     } else {
-      s += `<line x1="${X(-y)}" y1="0" x2="${X(-y)}" y2="${H}" stroke="#9aa5bd" stroke-width="${fs(1)}" stroke-dasharray="5 4"/>`;
+      s += `<line x1="${X(-y)}" y1="0" x2="${X(-y)}" y2="${H}" stroke="#9aa5bd" stroke-width="${fs(video && video.ligneNouvelle === n ? 2.4 : 1)}" stroke-dasharray="5 4">${anim(n, "y2", 0)}</line>`;
       const x = X(-y) + 3, l = n.length * 18 * f * 0.62; let rg = rangs.findIndex((r) => r.every(([a, c]) => x + l + 2 * f < a || x > c + 2 * f)); if (rg < 0) { rangs.push([]); rg = rangs.length - 1; } rangs[rg].push([x, x + l]);
       s += `<text x="${x}" y="${16 * f + rg * 19 * f}" font-size="${fs(18)}" fill="#5b6686" paint-order="stroke" stroke="#fff" stroke-width="${fs(3)}">${esc(n)}</text>`;
     }
   });
   // V1
-  if (pieceSeule || pc.sansV1) { /* rien */ } else if (!tourne) s += `<line x1="${X(0)}" y1="0" x2="${X(0)}" y2="${H}" stroke="#1e5bd6" stroke-width="${fs(1.4)}" stroke-dasharray="8 5"/><text x="${X(0) + 4}" y="${H - 6 * f}" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
-  else s += `<line x1="0" y1="${Y(0)}" x2="${W}" y2="${Y(0)}" stroke="#1e5bd6" stroke-width="${fs(1.4)}" stroke-dasharray="8 5"/><text x="${W - 4}" y="${Y(0) + 19 * f}" text-anchor="end" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
+  if (pieceSeule || pc.sansV1 || (video && video.v1Vu === false)) { /* rien */ } else if (!tourne) s += `<line x1="${X(0)}" y1="0" x2="${X(0)}" y2="${H}" stroke="#1e5bd6" stroke-width="${fs(video && video.ligneNouvelle === "V1" ? 2.6 : 1.4)}" stroke-dasharray="8 5">${anim("V1", "y2", 0)}</line><text x="${X(0) + 4}" y="${H - 6 * f}" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
+  else s += `<line x1="0" y1="${Y(0)}" x2="${W}" y2="${Y(0)}" stroke="#1e5bd6" stroke-width="${fs(video && video.ligneNouvelle === "V1" ? 2.6 : 1.4)}" stroke-dasharray="8 5">${anim("V1", "x2", 0)}</line><text x="${W - 4}" y="${Y(0) + 19 * f}" text-anchor="end" font-size="${fs(17)}" fill="#1e5bd6">${pc.pli ? "V1 = pli" : "V1"}</text>`;
   if (fond.length && !pieceSeule && !video) s += `<polyline points="${poly(fond)}" fill="none" stroke="#9e9e9e" stroke-width="${fs(1.3)}" stroke-dasharray="6 4"/>`;
   if (parts) {
     s += `<defs><pattern id="hach" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="10" stroke="#555" stroke-width="2"/></pattern></defs>`;
@@ -1808,6 +1939,8 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   if (!pieceSeule && !video) (pc.gris || []).forEach((tr) => { s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#9e9e9e" stroke-width="${fs(1.4)}" stroke-dasharray="6 4"/>`; });
   if (video && !video.contour && video.lst) video.lst.forEach((sg, k) => { if (!(video.segsFaits ? video.segsFaits.has(k) : k < video.segs)) return; const an = video.anime && video.anime.t === "c" && video.anime.k === k; s += `<polyline points="${poly(sg.l.map(T))}" fill="none" stroke="#c62828" stroke-width="${fs(2.6)}" stroke-linejoin="round"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
   (pc.traits || []).forEach((tr, i) => { if (video ? !(video.traitsFaits ? video.traitsFaits.has(i) : i < video.traits) : i >= (pieceSeule ? (ct.length ? 0 : 999) : 999)) return; const an = video && video.anime && video.anime.t === "t" && video.anime.i === i; s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#1565c0" stroke-width="${fs(1.6)}"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
+  // LA RÈGLE posée sur le trait en cours, comme dans TAP : règle plate (droites), pistolet ou règle courbe (courbes, emmanchures…)
+  if (video && video.anime) { const l = video.anime.t === "c" ? (video.lst[video.anime.k] || {}).l : (pc.traits || [])[video.anime.i]; if (l && l.length >= 2) s += regleSVG(typeRegle(l), l.map(T).map((q) => [X(q[0]), Y(q[1])]), k); }
   if (!pieceSeule && !video) refs.forEach(([n, p]) => { s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${fs(3)}" fill="#9e9e9e"/><text x="${X(p[0]) + 5 * f}" y="${Y(p[1]) + 16 * f}" font-size="${fs(13)}" fill="#757575">${esc(n)}</text>`; });
   if (video && video.ciseaux && ct.length) {
     // les coupes aux ciseaux, l'une après l'autre (pantalon devant : le tour sans la partie hachurée, puis la séparation de la pièce M-B-D-R-F2)
@@ -1970,23 +2103,23 @@ function ecranPiecesTap() {
 }
 const mesuresPieceOk = (st) => /^Col/.test(st.modele) ? (nombre(st.m.mcol) || (nombre(st.m.edev) && nombre(st.m.edos))) : nombre(st.m.d);
 function panneauPiece(st) {
-  const val = (k) => st.m[k] != null && st.m[k] !== "" ? String(st.m[k]).replace(".", ",") : "";
+  const val = (k) => st.m[k] != null && st.m[k] !== "" ? versSaisie(st.m[k]) : "";
   const col = /^Col/.test(st.modele);
-  return `<div class="panneauPiece"><h4>📏 Mesures (cm)${col ? " — la mesure du col, ou l'encolure devant + dos" : ""}</h4>
-    <div class="champsPiece">${mesuresDe(st).map(([k, n, fac]) => `<div><label for="m_${k}">${n}${fac && !["mcol", "edev", "edos"].includes(k) ? " (facult.)" : ""}</label><input id="m_${k}" inputmode="decimal" placeholder="cm" value="${val(k)}"></div>`).join("")}</div>
+  return `<div class="panneauPiece"><h4>📏 Mesures (${uniteTxt()})${col ? " — la mesure du col, ou l'encolure devant + dos" : ""}</h4>
+    <div class="champsPiece">${mesuresDe(st).map(([k, n, fac]) => `<div><label for="m_${k}">${n}${fac && !["mcol", "edev", "edos"].includes(k) ? " (facult.)" : ""}</label><input id="m_${k}" inputmode="decimal" placeholder="${uniteTxt()}" value="${val(k)}"></div>`).join("")}</div>
     ${!col && E.clients.length ? '<button class="lienClient" id="ptClient">Prendre le dos d\'un client de Carnet IA</button>' : ""}
     <div class="msg" id="msgPiece" aria-live="polite"></div></div>`;
 }
 function brancherPanneau(st) {
   let minuterie = null;
-  const lire = () => mesuresDe(st).forEach(([k]) => { const i = $("#m_" + k); if (i) st.m[k] = i.value.trim(); });
+  const lire = () => mesuresDe(st).forEach(([k]) => { const i = $("#m_" + k); if (i) st.m[k] = depuisSaisie(i.value); });
   mesuresDe(st).forEach(([k]) => { const i = $("#m_" + k); if (!i) return;
     i.oninput = () => { clearTimeout(minuterie); minuterie = setTimeout(() => recalculPiece(st, k, i.selectionStart), 700); };
     i.onkeydown = (ev) => { if (ev.key === "Enter") { clearTimeout(minuterie); recalculPiece(st, k, i.selectionStart); } }; });
   if ($("#ptClient")) $("#ptClient").onclick = () => { lire(); st.choix = { vetement: "Chemise", categorie: "Homme" }; aller(page(() => ecranChoixClient(st.choix), "Mesures Carnet IA"), "Mesures Carnet IA"); };
 }
 async function recalculPiece(st, focus, curseur) {
-  mesuresDe(st).forEach(([k]) => { const i = $("#m_" + k); if (i) st.m[k] = i.value.trim(); });
+  mesuresDe(st).forEach(([k]) => { const i = $("#m_" + k); if (i) st.m[k] = depuisSaisie(i.value); });
   const msg = $("#msgPiece");
   if (!mesuresPieceOk(st)) { if (msg) msg.textContent = /^Col/.test(st.modele) ? "Donnez la mesure du col, ou l'encolure du devant et celle du dos." : "Indiquez la largeur du dos."; return; }
   if (msg) msg.textContent = "Calcul…";
@@ -2041,11 +2174,15 @@ function ecranReglages() {
       <div class="rangee" style="margin-top:8px"><input id="tNom" placeholder="Modèle (ex. Boubou brodé)" aria-label="Modèle"><input id="tPrix" placeholder="Prix ouvrier (F)" inputmode="numeric" aria-label="Prix payé à l'ouvrier" style="max-width:140px"></div>
       <button class="btn" id="tAjout">+ Ajouter le tarif</button></div>
     <div class="carte"><h3>🌍 Langue et affichage</h3>
-      <label for="rLangue">Langue</label><select id="rLangue"><option>Français</option></select>
-      <p class="doux">Le site est en français. L'anglais et le bambara sont dans les applications TAP et Carnet IA.</p>
+      <label for="rLangue">Langue / Language</label><select id="rLangue"><option value="fr">Français</option><option value="en">English</option></select>
+      <label for="rUnite">Unité / Unit</label><select id="rUnite"><option value="cm">Centimètres (cm)</option><option value="in">Pouces / Inches (in)</option></select>
+      <p class="doux">Choisissez la langue et l'unité (centimètres ou pouces) du site. Les calculs ne changent pas.</p>
       <label for="rTaille">Taille du texte</label><select id="rTaille"><option value="normal">Normale</option><option value="grand">Grande</option><option value="tresgrand">Très grande</option></select></div>
     <div id="err" class="bandeau erreur cache" aria-live="polite"></div>`);
   $("#rTaille").value = taille;
+  $("#rLangue").value = LANGUE; $("#rUnite").value = UNITE;
+  $("#rLangue").onchange = () => { stocker.ecrire("langue", $("#rLangue").value); location.reload(); };
+  $("#rUnite").onchange = () => { stocker.ecrire("unite", $("#rUnite").value); location.reload(); };
   $("#rTaille").onchange = () => { stocker.ecrire("tailleTexte", $("#rTaille").value); appliquerTailleTexte(); };
   bouton($("#rSauver"), "Enregistrement…", async () => {
     const n = { ...a, nom: valeurDe("rNom"), telephone: valeurDe("rTel"), adresse: valeurDe("rAdr"), joursAlerte: Math.max(0, Math.round(Number(valeurDe("rAlerte")) || 0)) };
@@ -2507,9 +2644,10 @@ function ecranFormules() {
 // la formule et son calcul s'écrivent, la voix les explique (mesures d'exemple, les mêmes pour tout le monde).
 const FDONNEES = {};
 async function chargerFormules(g) {
-  if (FDONNEES[g]) return FDONNEES[g];
-  const r = await API.calculer({ formules: g });
-  if (r && r.ok && r.donnees) FDONNEES[g] = r.donnees;
+  const cleF = (EN() ? "en:" : "") + g;
+  if (FDONNEES[cleF]) return FDONNEES[cleF];
+  const r = await API.calculer({ formules: g, en: EN() });
+  if (r && r.ok && r.donnees) FDONNEES[cleF] = r.donnees;
   return r && r.ok ? r.donnees : r;
 }
 async function ecranFormulesGroupe(g, choixCat) {
