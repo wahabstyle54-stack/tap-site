@@ -167,7 +167,7 @@ window.DICO_EN = {
   "V1 se place juste après la lisière.": "V1 is just after the selvedge.", "V1 se place côté lisières.": "V1 is on the selvedge side.",
   "V1 se place côté lisières, juste après elles.": "V1 is on the selvedge side, just after it.",
   "V1 se place à 3 centimètres des lisières, pour que le bombé du devant reste dans le tissu.": "V1 is 3 centimeters from the selvedge, so that the curve of the front stays in the fabric.",
-  "LISIÈRES": "SELVEDGE", "PLI DU TISSU": "FOLD OF THE FABRIC", "tissu": "fabric", "Pli en biais = V1": "Bias fold = V1",
+  "LISIÈRES": "SELVEDGE", "LISIÈRE • 100% COTON": "SELVEDGE • 100% COTTON", "PLI": "FOLD", "PLI DU TISSU": "FOLD OF THE FABRIC", "tissu": "fabric", "Pli en biais = V1": "Bias fold = V1",
   "Chargement des vidéos…": "Loading the videos…",
   // ---------- Carnet IA ----------
   "Carnet IA": "Carnet IA", "📒 Carnet IA": "📒 Carnet IA", "Clients": "Clients", "Clients et mesures": "Clients and measurements",

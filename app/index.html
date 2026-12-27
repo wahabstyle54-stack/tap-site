@@ -1453,6 +1453,21 @@ function etapesVideoPiece(p, kp) {
   lignesL.forEach(([n, v]) => { const nom = n.split("⬇️")[1].split(" ")[0]; if (nomsLignes.has(nom)) { lignesVues.add(nom); ligneNouvelle = nom; }
     et.push({ txt: "Ligne " + n.split("⬇️")[1] + ", à " + lireCm(v) + " de la ligne du haut.", pts: [], traits: 0, contour: false, lst: segs, ...copie() }); });
   toutesLignes();   // les autres lignes (sans valeur à elles) sont là pour la suite
+  // LA FLÈCHE d'une valeur (comme TAP) : « A➡️B » de A à B ; « L4⬇️K » de la ligne L4 au point K ; « T➡️V1 » de V1 à T
+  const ligneY = (nm) => { const l = (pc.lignes || []).find(([x]) => x === nm); return l ? l[1] : null; };
+  const flecheDe = (n, v) => {
+    const m = n.match(/^([A-Z][A-Z0-9]*)\s*(➡️|⬇️|⬆️|⬅️)\s*([A-Z][A-Z0-9]*)/); if (!m) return null;
+    const [, x, dir, y] = m, P = pc.points, horiz = dir === "➡️" || dir === "⬅️";
+    let de = null, a = null;
+    if (P[x] && P[y]) { a = P[y]; de = horiz ? [P[x][0], a[1]] : [a[0], P[x][1]]; }      // la distance se mesure dans le sens de la flèche
+    else if (P[y] && (x === "V1" || y === "V1")) { a = P[y === "V1" ? x : y]; de = [0, a[1]]; if (!a) return null; }
+    else if (P[x] && y === "V1") { de = P[x]; a = [0, de[1]]; }
+    else if (P[y] && ligneY(x) != null) { a = P[y]; de = horiz ? [0, a[1]] : [a[0], ligneY(x)]; }
+    else if (P[x] && ligneY(y) != null) { de = P[x]; a = horiz ? [0, de[1]] : [de[0], ligneY(y)]; }
+    else return null;
+    if (!de || !a || Math.hypot(a[0] - de[0], a[1] - de[1]) < 0.3) return null;
+    return { de, a, v };
+  };
   const autresPts = new Set(p.pieces.filter((q, j) => j !== kp).flatMap((q) => Object.keys(q.points)).filter((m) => !noms.includes(m)));
   const aMoi = (mots) => mots.some((m) => noms.includes(m));
   p.valeurs.filter(([n]) => !/^L[A-Z0-9]*⬇️/.test(n)).forEach(([n, v]) => {
@@ -1464,7 +1479,7 @@ function etapesVideoPiece(p, kp) {
     const base = mots.filter((m) => noms.includes(m) && !vus.has(m));
     const nouveaux = [...new Set([...base, ...base.map((m) => m + "2").filter((m2) => noms.includes(m2) && !vus.has(m2) && sansValeur(m2))])];
     nouveaux.forEach((m) => vus.add(m));
-    et.push({ txt: phraseValeur(n, v), pts: nouveaux, traits: 0, contour: false, lst: segs, surligne: nouveaux[nouveaux.length - 1] || mots.find((m) => noms.includes(m)), ...copie() });
+    et.push({ txt: phraseValeur(n, v), pts: nouveaux, traits: 0, contour: false, lst: segs, surligne: nouveaux[nouveaux.length - 1] || mots.find((m) => noms.includes(m)), fleche: flecheDe(n, v), ...copie() });
     if (nouveaux.length) tracerPrets();
   });
   const restants = noms.filter((m) => !vus.has(m));
@@ -1516,7 +1531,7 @@ function lancerVideo(st, p) {
     const e = et[v.i], kp = e.piece || 0, pc = p.pieces[kp], visibles = new Set(et.slice(0, v.i + 1).filter((x) => (x.piece || 0) === kp).flatMap((x) => x.pts));
     $("#lvTitre").textContent = "🎬 " + pc.titre;
     if (e.pliage) toile.innerHTML = `<div class="pliage"><div class="tissuP"><span>tissu</span></div><div class="rabatP"></div><p>Pli en biais = V1</p></div>`;
-    else toile.innerHTML = svgPiece(pc, 1, couchee(pc), { video: { tissu: regleTissu(pc), points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime, segsFaits: e.segsFaits, traitsFaits: e.traitsFaits, ciseaux: e.ciseaux, lignesVues: e.lignesVues, v1Vu: e.v1Vu, ligneNouvelle: e.ligneNouvelle } });
+    else toile.innerHTML = svgPiece(pc, 1, couchee(pc), { video: { tissu: regleTissu(pc), points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime, segsFaits: e.segsFaits, traitsFaits: e.traitsFaits, ciseaux: e.ciseaux, lignesVues: e.lignesVues, v1Vu: e.v1Vu, ligneNouvelle: e.ligneNouvelle, fleche: e.fleche } });
     $("#phrase").textContent = (v.i + 1) + "/" + et.length + " — " + e.txt;
     $("#lvNum").textContent = "Étape " + (v.i + 1) + " / " + et.length;
     const pct = et.length > 1 ? v.i / (et.length - 1) * 100 : 100; $("#lvPlein").style.width = pct + "%"; $("#lvRond").style.left = pct + "%";
@@ -1885,8 +1900,9 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
     s += `<defs><pattern id="trame" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#f1e4cc"/><path d="M0 3H6M3 0V6" stroke="#e2cfac" stroke-width="0.7"/></pattern></defs>`;
     if (triBiais) s += `<polygon points="${poly(triBiais.map(T))}" fill="url(#trame)" stroke="#a88b55" stroke-width="${fs(1.6)}"/>`;
     else s += `<polygon points="${rect(loin, bord)}" fill="url(#trame)" stroke="#c9b48a" stroke-width="${fs(1)}"/>`;
-    if (rt.mode === "lisiere") { const l2 = bord + (gauche ? 1.6 : -1.6); s += `<polygon points="${rect(bord, l2)}" fill="#d8c39a" stroke="#b49a6a" stroke-width="${fs(1)}"/>`;
-      const [lx, ly] = T([(bord + l2) / 2, (minY + maxY) / 2]); s += `<text x="${X(lx)}" y="${Y(ly)}" font-size="${fs(14)}" fill="#7a6234" text-anchor="middle" transform="rotate(${tourne ? 0 : -90} ${X(lx)} ${Y(ly)})">LISIÈRES</text>`; }
+    if (rt.mode === "lisiere") { const l2 = bord + (gauche ? 1.6 : -1.6); s += `<polygon points="${rect(bord, l2)}" fill="#e9dcc4" stroke="none"/>`;
+      // comme TAP : de petites écritures le long de la lisière
+      const pasL = Math.max(22, 8.5 * f * 0.62 * 21 / k + 10); for (let yy = minY + 4; yy < maxY - pasL * 0.75; yy += pasL) { const [lx, ly] = T([(bord + l2) / 2, yy]); s += `<text x="${X(lx)}" y="${Y(ly)}" font-size="${fs(8.5)}" font-weight="700" fill="#5D4037" fill-opacity=".8" dominant-baseline="central" transform="rotate(${tourne ? 0 : 90} ${X(lx)} ${Y(ly)})">LISIÈRE • 100% COTON</text>`; } }
     if (rt.mode === "pli") { const a = T([0, minY]), b = T([0, maxY]); s += `<line x1="${X(a[0])}" y1="${Y(a[1])}" x2="${X(b[0])}" y2="${Y(b[1])}" stroke="#8d6e3a" stroke-width="${fs(3)}" stroke-dasharray="10 6"/>`;
       const [lx, ly] = T([gauche ? -1.2 : 1.2, minY + 8]); s += `<text x="${X(lx)}" y="${Y(ly)}" font-size="${fs(15)}" font-weight="700" fill="#7a5a26" text-anchor="middle" transform="rotate(${tourne ? 0 : -90} ${X(lx)} ${Y(ly)})">PLI DU TISSU</text>`; }
   }
@@ -1939,6 +1955,11 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   if (!pieceSeule && !video) (pc.gris || []).forEach((tr) => { s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#9e9e9e" stroke-width="${fs(1.4)}" stroke-dasharray="6 4"/>`; });
   if (video && !video.contour && video.lst) video.lst.forEach((sg, k) => { if (!(video.segsFaits ? video.segsFaits.has(k) : k < video.segs)) return; const an = video.anime && video.anime.t === "c" && video.anime.k === k; s += `<polyline points="${poly(sg.l.map(T))}" fill="none" stroke="#c62828" stroke-width="${fs(2.6)}" stroke-linejoin="round"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
   (pc.traits || []).forEach((tr, i) => { if (video ? !(video.traitsFaits ? video.traitsFaits.has(i) : i < video.traits) : i >= (pieceSeule ? (ct.length ? 0 : 999) : 999)) return; const an = video && video.anime && video.anime.t === "t" && video.anime.i === i; s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#1565c0" stroke-width="${fs(1.6)}"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
+  if (video && video.fleche) { const fl = video.fleche, d = T(fl.de), b = T(fl.a), x1 = X(d[0]), y1 = Y(d[1]), x2 = X(b[0]), y2 = Y(b[1]), ang = Math.atan2(y2 - y1, x2 - x1), t = 9 * f;
+    const pts = [[x2, y2], [x2 - t * Math.cos(ang - 0.45), y2 - t * Math.sin(ang - 0.45)], [x2 - t * Math.cos(ang + 0.45), y2 - t * Math.sin(ang + 0.45)]].map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" ");
+    s += `<g class="fleche"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ef6c00" stroke-width="${fs(2.6)}" stroke-linecap="round"><animate attributeName="x2" from="${x1}" to="${x2}" dur="1.2s" fill="freeze"/><animate attributeName="y2" from="${y1}" to="${y2}" dur="1.2s" fill="freeze"/></line>
+      <polygon points="${pts}" fill="#ef6c00" opacity="0"><set attributeName="opacity" to="1" begin="1.2s" fill="freeze"/></polygon>
+      <text x="${((x1 + x2) / 2).toFixed(1)}" y="${((y1 + y2) / 2 - 6 * f).toFixed(1)}" font-size="${fs(15)}" font-weight="800" fill="#e65100" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="${fs(4)}">${esc(cm(fl.v))}</text></g>`; }
   // LA RÈGLE posée sur le trait en cours, comme dans TAP : règle plate (droites), pistolet ou règle courbe (courbes, emmanchures…)
   if (video && video.anime) { const l = video.anime.t === "c" ? (video.lst[video.anime.k] || {}).l : (pc.traits || [])[video.anime.i]; if (l && l.length >= 2) s += regleSVG(typeRegle(l), l.map(T).map((q) => [X(q[0]), Y(q[1])]), k); }
   if (!pieceSeule && !video) refs.forEach(([n, p]) => { s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${fs(3)}" fill="#9e9e9e"/><text x="${X(p[0]) + 5 * f}" y="${Y(p[1]) + 16 * f}" font-size="${fs(13)}" fill="#757575">${esc(n)}</text>`; });
