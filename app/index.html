@@ -117,6 +117,25 @@ a.btn{text-align:center;text-decoration:none;display:block}
 .btn.carte-bancaire{background:#fff;border:2px solid #1a73e8;color:#1a3a8f;font-weight:600}
 .btn.colore{color:#fff;border:0;font-weight:700}.btn.colore.vert{background:linear-gradient(135deg,#0F6B4F,#1E9A72)}.btn.colore.bleu{background:linear-gradient(135deg,#1F3A5F,#2E5C8A)}
 body.lv-ouvert{overflow:hidden}
+.gros.video{background:linear-gradient(135deg,#6a1b9a,#c2185b)}.rangee-guides{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.rangee-guides .btn{flex:1 1 200px;margin:0}
+.btn.guide{background:#fff3e0;border-color:#ef6c00;color:#8a3d00;font-weight:700}
+#guideV{position:fixed;inset:0;z-index:61;display:flex;flex-direction:column;background:#0d1230;color:#fff}
+#guideV .lv-haut button{margin-left:4px}.g-scene{display:flex;align-items:center;justify-content:center;background:#e9ecf5}
+.g-tel{width:min(380px,92vw);height:calc(100% - 80px);max-height:700px;background:#fbfbfe;border-radius:26px;border:8px solid #1b1f2e;overflow:hidden;display:flex;flex-direction:column;color:#222;box-shadow:0 10px 30px #0004}
+.g-barre{color:#fff;padding:12px;display:flex;gap:10px;align-items:center;font-size:15px}.g-corps{padding:10px;display:flex;flex-direction:column;gap:8px;overflow:hidden;flex:1;display:grid;grid-template-columns:1fr 1fr;align-content:start}
+.g-corps>*{grid-column:1/-1}.g-corps>.g-tuile{grid-column:auto}
+.g-el{transition:background .25s,box-shadow .25s}.g-carte{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1.5px solid #c5cff0;border-radius:12px;padding:10px;font-size:13px}.g-carte i{color:#1a3a8f;font-style:normal;font-weight:800;font-size:18px}
+.g-bouton{color:#fff;font-weight:700;border-radius:14px;padding:11px;text-align:center;font-size:13px}.g-champ{border:1px solid #9e9e9e;border-radius:8px;padding:10px;font-size:13px;color:#555;background:#fff}
+.g-texte{font-size:12px;font-weight:700;color:#616161}.g-puce{border:1px solid #1a3a8f;color:#1a3a8f;border-radius:20px;padding:8px 12px;font-size:13px}
+.g-tuile{background:#fff;border:1.5px solid #c5cff0;border-radius:14px;padding:16px 8px;text-align:center;font-weight:700;font-size:13px}.g-bande{border-radius:14px;padding:9px;font-size:13px;font-weight:600}
+.g-rang{display:flex;flex-wrap:wrap;gap:5px}.g-petit{background:#1F3A5F;color:#fff;border-radius:8px;padding:6px 8px;font-size:12px;font-weight:700}.g-dessin svg{width:100%;max-height:230px}
+.g-dialogue{background:#fff;border-radius:16px;box-shadow:0 6px 20px #0003;padding:16px;margin-top:20px;font-size:14px}.g-dialogue p{color:#444;font-size:13px}.g-dialogue div{display:flex;justify-content:flex-end;gap:14px;flex-wrap:wrap}
+.g-lien{color:#1565c0;font-weight:700;padding:6px}.g-inter{display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:12px;padding:12px;font-size:13px}
+.g-switch{width:40px;height:22px;border-radius:11px;background:#bbb;position:relative}.g-switch::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left .3s}.g-switch.on{background:#1e88e5}.g-switch.on::after{left:20px}
+.g-notif{background:#263238;color:#fff;border-radius:12px;padding:12px;font-size:13px}.g-menu{font-size:20px;cursor:default}
+.g-on{background:#ffd23f!important;box-shadow:0 0 0 4px #ffd23f99!important;color:#222!important}
+.g-sel{width:auto!important;max-width:150px;color:#fff;border:0}.g-sel option{color:#222}.g-main{position:absolute;pointer-events:none;transition:left .7s ease,top .7s ease,opacity .3s;opacity:0;filter:drop-shadow(0 2px 3px #0006);z-index:3}.g-main.g-tape{transform:scale(.8)}
+.g-som{position:absolute;left:10px;top:10px;bottom:70px;width:min(320px,80vw);overflow:auto;background:#fff;color:#222;border-radius:12px;box-shadow:0 6px 24px #0005;padding:8px;z-index:4}.g-som button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px;border-radius:8px;font-size:14px;cursor:pointer}.g-som button:hover{background:#eef2ff}
 #lecteurV{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:#0d1230;color:#fff}
 .lv-haut{display:flex;align-items:center;gap:10px;padding:6px 12px;background:#141a3f;font-size:15px}.lv-haut b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lv-haut button{background:#ffffff22;border:0;color:#fff;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer}
@@ -244,6 +263,7 @@ footer{text-align:center;font-size:13px;color:var(--doux);padding:20px 16px 40px
 
 <script src="polygon-clipping.min.js"></script>
 <script src="en.js"></script>
+<script src="guides.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -317,6 +337,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 // Deux réglages séparés, comme dans les applications (☰ → Réglages). Les calculs restent toujours en cm.
 const lireReglage = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 let LANGUE = lireReglage("langue", "fr"), UNITE = lireReglage("unite", "cm");
+window.VOIX_CHOISIE = lireReglage("voixVideos", "");
 const EN = () => LANGUE === "en" && !!window.DICO_EN, POUCES = () => UNITE === "in";
 const tt = (fr, en) => EN() ? en : fr;
 const arrondiCm = (v) => Math.ceil(v * 2 - 0.001) / 2;
@@ -468,6 +489,8 @@ function retour() {
   E.pile.pop(); const fn = E.pile.pop(); aller(fn, fn.titre);
 }
 
+// tous les boutons « 🎬 Guide vidéo » du site
+document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-guide]"); if (!b || !window.lancerGuide) return; ev.preventDefault(); lancerGuide(b.dataset.guide, b.dataset.chap || null); });
 // rebond au clic sur tout ce qui est cliquable (comme dans Carnet IA)
 document.addEventListener("pointerdown", (ev) => { const b = ev.target.closest("button,.btn,.client,.choix,.cat,.gros,.telech,.tuile-app"); if (!b || b.disabled) return; b.classList.remove("rebond"); void b.offsetWidth; b.classList.add("rebond"); }, true);
 document.addEventListener("animationend", (ev) => { if (ev.animationName === "rebond") ev.target.classList.remove("rebond"); });
@@ -494,6 +517,9 @@ function ouvrirMenu() {
     <button data-m="formules">🎓 Vidéos des formules</button>
     <button data-m="astuces">💡 Astuces${E.astucesNouvelles ? `<span class="badge">${E.astucesNouvelles}</span>` : ""}</button>
     <h3>TAP et Carnet IA</h3>
+    <button data-m="guideTap">🎬 Guide vidéo TAP</button>
+    <button data-m="guideCarnet">🎬 Guide vidéo Carnet IA</button>
+    <button data-m="guidePay">🎬 Télécharger et payer (vidéo)</button>
     <button data-m="annonces">📣 Annonces et nouveautés</button>
     <h3>Compte</h3>
     <button data-m="abos">⭐ Mes abonnements</button>
@@ -514,6 +540,7 @@ function ouvrirMenu() {
     emp: () => aller(page(ecranEspaceEmploye, "Espace employé"), "Espace employé"),
     abos: () => aller(page(ecranAbonnements, "Mes abonnements"), "Mes abonnements"),
     langue: () => { stocker.ecrire("langue", LANGUE === "en" ? "fr" : "en"); location.reload(); },
+    guideTap: () => lancerGuide("tap"), guideCarnet: () => lancerGuide("carnet"), guidePay: () => lancerGuide("telech"),
     poches: () => aller(page(ecranPiecesTap, "Poches, col et poignet"), "Poches, col et poignet"),
     patrons: () => aller(page(ecranPatronsEnregistres, "Patrons enregistrés"), "Patrons enregistrés"),
     montages: () => aller(page(ecranMontages, "Vidéos de montage"), "Vidéos de montage"),
@@ -523,7 +550,7 @@ function ouvrirMenu() {
     astuces: () => aller(page(ecranAstuces, "Astuces"), "Astuces"),
     annonces: () => aller(page(ecranAnnonces, "Annonces"), "Annonces"),
     reglages: () => aller(page(ecranReglages, "Réglages"), "Réglages"),
-    telech: () => aller(page(() => { ecran(boutonsTelecharger()); brancherTelecharger(); }, "Télécharger"), "Télécharger"),
+    telech: () => aller(page(() => { ecran(`<button class="btn guide principal" data-guide="telech">🎬 Vidéo : comment télécharger l'APK et payer</button>` + boutonsTelecharger()); brancherTelecharger(); }, "Télécharger"), "Télécharger"),
     sortir: () => API.deconnecter() };
   $("#menuPanneau").querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { fermer(); arreterVideo(); ac[b.dataset.m](); });
 }
@@ -542,6 +569,7 @@ function ecranAbonnements() {
   ecran(`<div class="carte"><h3>✂ TAP</h3>${tapLigne}<a class="btn principal" href="${PAYER_TAP}">📱 ${tapAbonne() ? "Renouveler" : "Payer"} l'abonnement TAP (${MOYENS})</a>${boutonCarte("tap")}</div>
     <div class="carte"><h3>📒 Carnet IA</h3>${carLigne}<a class="btn principal" href="${PAYER_CARNET}">📱 ${carnetAbonne() ? "Renouveler" : "Payer"} l'abonnement Carnet IA (${MOYENS})</a>${boutonCarte("carnet")}</div>
     <div class="carte"><h3>🎁 Pack TAP + Carnet IA</h3><p class="doux">Les deux abonnements pour 1 mois, 10 % moins cher : Abonnement TAP + Carnet IA <b>4 500 F</b> (au lieu de 5 000 F), ou TAP Premium + Carnet IA <b>9 000 F</b> (au lieu de 10 000 F).</p><a class="btn principal" href="${PAYER_PACK}">🎁 Prendre le pack (${MOYENS})</a></div>
+    <button class="btn guide" data-guide="telech" data-chap="Payer par mobile money">🎬 Vidéo : comment payer (mobile money et carte)</button>
     <button class="btn" data-actu="1">↻ Actualiser après un paiement</button>`);
   brancherActualiser(ecranAbonnements);
 }
@@ -575,10 +603,16 @@ const AIDES = {
   "Nouveau modèle": "Un modèle à vendre dans la boutique : son nom, son prix de vente, ce qu'il vous coûte et le nombre de pièces en stock.",
   "Nouveau tissu": "Un tissu à vendre : son prix au mètre et le nombre de mètres en stock."
 };
+// le chapitre du guide vidéo qui explique chaque page
+const GUIDE_PAGE = { "TAP": ["tap", "Accueil"], "Tracer un patron": ["tap", "Nouveau patron"], "Mesures Carnet IA": ["tap", "Les mesures"], "Poches, col et poignet": ["tap", "Poches, col et poignet"],
+  "Patrons enregistrés": ["tap", "Patrons enregistrés"], "Carnet IA": ["carnet", "Accueil"], "Mes clients": ["carnet", "Clients et mesures"], "Nouveau client": ["carnet", "Clients et mesures"],
+  "Commandes": ["carnet", "Commandes"], "Agenda": ["carnet", "Agenda"], "Personnel": ["carnet", "Atelier et personnel"], "Statistiques et dépenses": ["carnet", "Statistiques"],
+  "Mes abonnements": ["telech", "Payer par mobile money"], "Télécharger": ["telech", "Où télécharger"], "Réglages": ["carnet", "Menu ☰"] };
 function aideEcran() {
   const t = $("#titre") ? $("#titre").textContent : "", txt = AIDES[t]; if (!txt || !E.uid) return "";
   const ferme = stocker.lire("aidesFermees", []).includes(t);
-  return `<details class="aide-ecran" data-aide="${esc(t)}" ${ferme ? "" : "open"}><summary>ℹ️ À quoi sert cette page ?</summary><p>${esc(txt)}</p></details>`;
+  const gp = GUIDE_PAGE[t], bg = gp ? `<button class="btn petit guide" data-guide="${gp[0]}" data-chap="${esc(gp[1])}">🎬 Guide vidéo de cette partie</button>` : "";
+  return `<details class="aide-ecran" data-aide="${esc(t)}" ${ferme ? "" : "open"}><summary>ℹ️ À quoi sert cette page ?</summary><p>${esc(txt)}</p>${bg}</details>`;
 }
 const ecran = (html) => { arreterFormule(); $("#ecran").innerHTML = aideEcran() + html;
   const d = $("#ecran .aide-ecran"); if (d) d.addEventListener("toggle", () => { const l = stocker.lire("aidesFermees", []).filter((x) => x !== d.dataset.aide); if (!d.open) l.push(d.dataset.aide); stocker.ecrire("aidesFermees", l); }); };
@@ -646,7 +680,9 @@ function ecranAccueil() {
       <button class="gros tap" id="espTap"><span class="ico">✂</span><span class="nom">TAP</span><span class="sous">Traçage des patrons</span><span class="etat">${etatTap}</span></button>
       <button class="gros carnet" id="espCarnet"><span class="ico">📒</span><span class="nom">Carnet IA</span><span class="sous">Gestion de l'atelier</span><span class="etat">${etatCarnet}</span></button>
       <button class="gros pack" id="espPack"><span class="ico">🎁</span><span class="nom">TAP + Carnet IA</span><span class="sous">Les deux applications ensemble</span><span class="etat">−10 % · dès 4 500 F / mois</span></button>
+      <button class="gros video" id="espGuidePay"><span class="ico">🎬</span><span class="nom">Télécharger et payer</span><span class="sous">Vidéo : l'APK pour chaque téléphone, le mobile money et la carte</span><span class="etat">▶ Regarder la vidéo</span></button>
     </div>
+    <div class="rangee-guides"><button class="btn guide" data-guide="tap">🎬 Guide vidéo TAP</button><button class="btn guide" data-guide="carnet">🎬 Guide vidéo Carnet IA</button></div>
     <button class="btn" id="accAnnonces" style="margin-top:10px">📣 Annonces et nouveautés (TAP et Carnet IA)</button>
     ${boutonsTelecharger()}
     <button class="btn" id="sortir">Se déconnecter</button>`);
@@ -654,6 +690,7 @@ function ecranAccueil() {
   brancherDurees();
   $("#accAnnonces").onclick = () => aller(page(ecranAnnonces, "Annonces"), "Annonces");
   $("#espPack").onclick = () => aller(page(ecranPack, "TAP + Carnet IA"), "TAP + Carnet IA");
+  $("#espGuidePay").onclick = () => lancerGuide("telech");
   $("#espTap").onclick = () => aller(page(ecranEspaceTap, "TAP"), "TAP");
   $("#espCarnet").onclick = () => aller(page(ecranEspaceCarnet, "Carnet IA"), "Carnet IA");
   $("#sortir").onclick = () => API.deconnecter();
@@ -670,7 +707,7 @@ const ouvrirEcran = (fn, titre) => () => aller(page(fn, titre), titre);
 function ecranEspaceTap() {
   const ab = tapAbonne();
   const bandeau = ab ? "" : `<div class="bandeau essai">Sans abonnement TAP, vous voyez seulement le début du devant de 3 patrons, puis tout est bloqué.</div>${boutonsPayer("tap")}`;
-  ecran(`<div class="espace tap">${bandeauDurees()}${bandeau}
+  ecran(`<div class="espace tap"><button class="btn guide" data-guide="tap">🎬 Guide vidéo TAP (la voix explique tout)</button>${bandeauDurees()}${bandeau}
     ${rubrique("Tracer un patron", [
       ["tracer", "✂️", "Nouveau patron", "Taper les mesures", false, true],
       ["client", "📏", "Mesures Carnet IA", `${E.clients.length} clients`],
@@ -699,7 +736,7 @@ function ecranEspaceTap() {
 function ecranEspaceCarnet() {
   const ab = carnetAbonne(), nb = E.astucesNouvelles;
   const bandeau = ab ? "" : `<div class="bandeau essai">Sans abonnement, les clients et leurs mesures restent gratuits. Les tuiles 🔒 sont réservées aux abonnés Carnet IA.</div>${boutonsPayer("carnet")}`;
-  ecran(`<div class="espace carnet">${bandeauDurees()}${bandeau}
+  ecran(`<div class="espace carnet"><button class="btn guide" data-guide="carnet">🎬 Guide vidéo Carnet IA (la voix explique tout)</button>${bandeauDurees()}${bandeau}
     ${rubrique("Clients et mesures", [
       ["mesClients", "👥", "Mes clients", `${E.clients.length} clients`],
       ["nouveau", "➕", "Nouveau client", "Fiche et mesures"]])}
@@ -1369,6 +1406,7 @@ let VID = null;
 // régulièrement la synthèse (sinon Chrome se tait après ~15 s).
 let VOIX_FR = null;
 function chercherVoixFr() { try { const l = speechSynthesis.getVoices();
+  const perso = window.VOIX_CHOISIE && l.find((x) => x.name === window.VOIX_CHOISIE && x.lang.slice(0, 2) === (EN() ? "en" : "fr")); if (perso) { VOIX_FR = perso; return; }
   if (EN()) VOIX_FR = l.find((x) => /^en[-_](NG|GH|GB|US)/i.test(x.lang) && /Google|Microsoft|Natural|Online/i.test(x.name)) || l.find((x) => /^en/i.test(x.lang)) || null;
   else VOIX_FR = l.find((x) => /^fr[-_]FR/i.test(x.lang) && /Google|Microsoft|Natural|Online/i.test(x.name)) || l.find((x) => /^fr/i.test(x.lang)) || null; } catch (e) {} }
 if (window.speechSynthesis) { chercherVoixFr(); try { speechSynthesis.addEventListener("voiceschanged", chercherVoixFr); } catch (e) {} }
@@ -2206,10 +2244,17 @@ function ecranReglages() {
       <label for="rLangue">Langue / Language</label><select id="rLangue"><option value="fr">Français</option><option value="en">English</option></select>
       <label for="rUnite">Unité / Unit</label><select id="rUnite"><option value="cm">Centimètres (cm)</option><option value="in">Pouces / Inches (in)</option></select>
       <p class="doux">Choisissez la langue et l'unité (centimètres ou pouces) du site. Les calculs ne changent pas.</p>
+      <label for="rVoix">🔊 Voix des vidéos</label><div class="rangee"><select id="rVoix"><option value="">Automatique</option></select><button class="btn" id="rVoixTest" style="width:auto">▶ Écouter</button></div>
       <label for="rTaille">Taille du texte</label><select id="rTaille"><option value="normal">Normale</option><option value="grand">Grande</option><option value="tresgrand">Très grande</option></select></div>
     <div id="err" class="bandeau erreur cache" aria-live="polite"></div>`);
   $("#rTaille").value = taille;
   $("#rLangue").value = LANGUE; $("#rUnite").value = UNITE;
+  // la voix des vidéos (comme « Voix des vidéos » dans les applications) : les voix de l'appareil, dans la langue du site
+  const remplirVoix = () => { try { const l = speechSynthesis.getVoices().filter((x) => x.lang.slice(0, 2) === (EN() ? "en" : "fr")); const sel = $("#rVoix"); if (!sel) return;
+    sel.innerHTML = `<option value="">${tt("Automatique", "Automatic")}</option>` + l.map((x) => `<option value="${esc(x.name)}">${esc(x.name)} (${esc(x.lang)})</option>`).join(""); sel.value = window.VOIX_CHOISIE || ""; } catch (e) {} };
+  remplirVoix(); try { speechSynthesis.addEventListener("voiceschanged", remplirVoix); } catch (e) {}
+  $("#rVoix").onchange = () => { window.VOIX_CHOISIE = $("#rVoix").value; stocker.ecrire("voixVideos", window.VOIX_CHOISIE); chercherVoixFr(); };
+  $("#rVoixTest").onclick = () => { chercherVoixFr(); parlerFr(tt("Bonjour, je suis la voix des vidéos de TAP et Carnet IA.", "Hello, I am the voice of the TAP and Carnet IA videos.")); };
   $("#rLangue").onchange = () => { stocker.ecrire("langue", $("#rLangue").value); location.reload(); };
   $("#rUnite").onchange = () => { stocker.ecrire("unite", $("#rUnite").value); location.reload(); };
   $("#rTaille").onchange = () => { stocker.ecrire("tailleTexte", $("#rTaille").value); appliquerTailleTexte(); };

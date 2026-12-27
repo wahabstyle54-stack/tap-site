@@ -263,7 +263,11 @@ window.DICO_EN = {
   "Vous avez toutes les vidéos.": "You have all the videos.", "Pas encore de vidéo dans cette catégorie. Elles arrivent bientôt.": "No video yet in this category. They are coming soon.",
   "Choisissez la catégorie.": "Choose the category.", "🔄 Faire tourner (formule)": "🔄 Turn",
   // the help notes
-  "Accueil": "Home",
+  "Accueil": "Home", "🔊 Voix des vidéos": "🔊 Video voice", "Automatique": "Automatic", "▶ Écouter": "▶ Listen",
+  "Télécharger et payer": "Download and pay", "Vidéo : l'APK pour chaque téléphone, le mobile money et la carte": "Video: the APK for each phone, mobile money and card", "▶ Regarder la vidéo": "▶ Watch the video",
+  "🎬 Guide vidéo TAP": "🎬 TAP video guide", "🎬 Guide vidéo Carnet IA": "🎬 Carnet IA video guide", "🎬 Télécharger et payer (vidéo)": "🎬 Download and pay (video)",
+  "🎬 Guide vidéo TAP (la voix explique tout)": "🎬 TAP video guide (the voice explains everything)", "🎬 Guide vidéo Carnet IA (la voix explique tout)": "🎬 Carnet IA video guide (the voice explains everything)",
+  "🎬 Vidéo : comment payer (mobile money et carte)": "🎬 Video: how to pay (mobile money and card)", "🎬 Vidéo : comment télécharger l'APK et payer": "🎬 Video: how to download the APK and pay", "🎬 Guide vidéo de cette partie": "🎬 Video guide for this part",
   "Choisissez la langue et l'unité (centimètres ou pouces) du site. Les calculs ne changent pas.": "Choose the language and the unit (centimeters or inches) of the site. The calculations do not change.",
   "Langue / Language": "Language", "Unité / Unit": "Unit", "Centimètres (cm)": "Centimeters (cm)", "Pouces / Inches (in)": "Inches (in)", "Français": "Français", "English": "English",
   "Mesures (cm)": "Measurements (cm)", "Mesures (in)": "Measurements (in)", "📏 Mesures (cm)": "📏 Measurements (cm)", "📏 Mesures (in)": "📏 Measurements (in)", "Origine :": "Source:",
