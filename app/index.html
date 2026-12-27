@@ -1487,8 +1487,8 @@ function etapesVideoPiece(p, kp) {
   // ce qui reste (morceaux sans point nommé au bout)
   segs.forEach((sg, k) => { if (segsFaits.has(k)) return; segsFaits.add(k); et.push({ txt: sg.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "c", k }, ...copie() }); });
   traits.forEach((tr) => { if (traitsFaits.has(tr.i)) return; traitsFaits.add(tr.i); et.push({ txt: tr.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "t", i: tr.i }, ...copie() }); });
-  if (pc.contour.length) et.push({ txt: decoupesPiece(pc).length > 1 ? "Voici le contour de la pièce. On découpe aux ciseaux le tour, sans la partie hachurée : de F2 à M, B, O et P. Puis on repasse les ciseaux de F2 à R, D, O et B, pour séparer la pièce M-B-D-R-F2." : "Voici le contour de la pièce. Maintenant, on découpe aux ciseaux, en suivant le contour.", ciseaux: true, pts: [], traits: (pc.traits || []).length, contour: true, lst: segs, ...copie() });
-  et.push({ txt: pc.contour.length ? "Voici le contour de la pièce. " + pc.coupe.charAt(0).toUpperCase() + pc.coupe.slice(1) + "." : "Le schéma est terminé.", pts: [], traits: (pc.traits || []).length, contour: true, lst: segs, ...copie() });
+  if (pc.contour.length) et.push({ txt: decoupesPiece(pc).length > 1 ? "Voici le contour de la pièce. On découpe aux ciseaux le tour, sans la partie hachurée : de F2 à M, B, O et P. Puis on repasse les ciseaux de F2 à R, D, O et B, pour séparer la pièce M-B-D-R-F2. Puis on soulève la pièce." : "Voici le contour de la pièce. Maintenant, on découpe aux ciseaux, en suivant le contour. Puis on soulève la pièce.", ciseaux: true, pts: [], traits: (pc.traits || []).length, contour: true, lst: segs, ...copie() });
+  et.push({ txt: pc.contour.length ? "Voici le contour de la pièce. " + pc.coupe.charAt(0).toUpperCase() + pc.coupe.slice(1) + "." : "Le schéma est terminé.", pts: [], traits: (pc.traits || []).length, contour: true, souleve: !!pc.contour.length, lst: segs, ...copie() });
   return et;
 }
 function lancerVideo(st, p) {
@@ -1531,7 +1531,7 @@ function lancerVideo(st, p) {
     const e = et[v.i], kp = e.piece || 0, pc = p.pieces[kp], visibles = new Set(et.slice(0, v.i + 1).filter((x) => (x.piece || 0) === kp).flatMap((x) => x.pts));
     $("#lvTitre").textContent = "🎬 " + pc.titre;
     if (e.pliage) toile.innerHTML = `<div class="pliage"><div class="tissuP"><span>tissu</span></div><div class="rabatP"></div><p>Pli en biais = V1</p></div>`;
-    else toile.innerHTML = svgPiece(pc, 1, couchee(pc), { video: { tissu: regleTissu(pc), points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime, segsFaits: e.segsFaits, traitsFaits: e.traitsFaits, ciseaux: e.ciseaux, lignesVues: e.lignesVues, v1Vu: e.v1Vu, ligneNouvelle: e.ligneNouvelle, fleche: e.fleche } });
+    else toile.innerHTML = svgPiece(pc, 1, couchee(pc), { video: { tissu: regleTissu(pc), points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime, segsFaits: e.segsFaits, traitsFaits: e.traitsFaits, ciseaux: e.ciseaux, lignesVues: e.lignesVues, v1Vu: e.v1Vu, ligneNouvelle: e.ligneNouvelle, fleche: e.fleche, souleve: e.souleve } });
     $("#phrase").textContent = (v.i + 1) + "/" + et.length + " — " + e.txt;
     $("#lvNum").textContent = "Étape " + (v.i + 1) + " / " + et.length;
     const pct = et.length > 1 ? v.i / (et.length - 1) * 100 : 100; $("#lvPlein").style.width = pct + "%"; $("#lvRond").style.left = pct + "%";
@@ -1539,7 +1539,7 @@ function lancerVideo(st, p) {
   const montrer = () => {
     if (v.fini) return;
     dessiner();
-    const e = et[v.i], etape = v.i, duree = Math.max(1200 + e.txt.length * 65, e.anime ? 3000 : 0) / v.vit, debut = Date.now(), mini = (e.ciseaux ? 7200 * (p.pieces[e.piece || 0] ? decoupesPiece(p.pieces[e.piece || 0]).length : 1) : e.anime ? 2900 : 0) / v.vit;
+    const e = et[v.i], etape = v.i, duree = Math.max(1200 + e.txt.length * 65, e.anime ? 3000 : 0) / v.vit, debut = Date.now(), mini = (e.ciseaux ? 7200 * (p.pieces[e.piece || 0] ? decoupesPiece(p.pieces[e.piece || 0]).length : 1) + 2500 : e.anime ? 2900 : 0) / v.vit;
     const suite = () => { if (v.fini || v.pause || v.i !== etape) return; if (Date.now() - debut < mini) { clearTimeout(v.minuteur); v.minuteur = setTimeout(suite, mini - (Date.now() - debut)); return; } clearTimeout(v.minuteur); if (v.i < et.length - 1) { v.i++; montrer(); } else majPause(true); };
     clearTimeout(v.minuteur);
     if (v.pause) return;
@@ -1864,6 +1864,7 @@ function regleSVG(type, pts, px) {
   return `<g class="regle">${s}</g>`;
 }
 
+// (dans svgPiece) la pièce coupée soulevée : une ombre décalée dessous et un bord foncé, comme TAP
 function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   const T = tourne ? (p) => [-p[1], p[0]] : (p) => [p[0], p[1]];
   const ct = pc.contour.map(T), tousPts = Object.entries(pc.points).map(([n, p]) => [n, T(p)]);
@@ -1963,14 +1964,21 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   // LA RÈGLE posée sur le trait en cours, comme dans TAP : règle plate (droites), pistolet ou règle courbe (courbes, emmanchures…)
   if (video && video.anime) { const l = video.anime.t === "c" ? (video.lst[video.anime.k] || {}).l : (pc.traits || [])[video.anime.i]; if (l && l.length >= 2) s += regleSVG(typeRegle(l), l.map(T).map((q) => [X(q[0]), Y(q[1])]), k); }
   if (!pieceSeule && !video) refs.forEach(([n, p]) => { s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${fs(3)}" fill="#9e9e9e"/><text x="${X(p[0]) + 5 * f}" y="${Y(p[1]) + 16 * f}" font-size="${fs(13)}" fill="#757575">${esc(n)}</text>`; });
+  const pieceSoulevee = (deb) => decoupesPiece(pc).filter((l) => l.ferme).map((l) => {
+    const d = "M" + l.map(T).map((q) => X(q[0]) + " " + Y(q[1])).join(" L") + " Z", app = deb == null ? "" : ` opacity="0"`, set = deb == null ? "" : `<set attributeName="opacity" to="1" begin="${deb}s" fill="freeze"/>`;
+    return `<g${app}>${set}<path d="${d}" transform="translate(${fs(6)},${fs(8)})" fill="#000" fill-opacity=".18"/><path d="${d}" fill="none" stroke="#3E2723" stroke-width="${fs(3)}" stroke-linejoin="round"/></g>`;
+  }).join("");
   if (video && video.ciseaux && ct.length) {
     // les coupes aux ciseaux, l'une après l'autre (pantalon devant : le tour sans la partie hachurée, puis la séparation de la pièce M-B-D-R-F2)
     decoupesPiece(pc).forEach((l, k) => {
       const d = "M" + l.map(T).map((q) => X(q[0]) + " " + Y(q[1])).join(" L") + (l.ferme ? " Z" : ""), deb = (k * 6.8).toFixed(1);
       s += `<path d="${d}" fill="none" stroke="${k ? "#6a1b9a" : "#c62828"}" stroke-width="${fs(3)}" stroke-dasharray="${fs(10)} ${fs(6)}" pathLength="1" class="decoupe" style="animation-delay:${deb}s"/>`;
-      s += `<text font-size="${fs(34)}" text-anchor="middle" dominant-baseline="central" opacity="0">✂️<set attributeName="opacity" to="1" begin="${deb}s" fill="freeze"/><animateMotion dur="6.5s" begin="${deb}s" fill="freeze" rotate="auto" path="${d}"/></text>`;
+      s += `<text font-size="${fs(34)}" text-anchor="middle" dominant-baseline="central" opacity="0">✂️<set attributeName="opacity" to="1" begin="${deb}s" fill="freeze"/><set attributeName="opacity" to="0" begin="${(+deb + 6.6).toFixed(1)}s" fill="freeze"/><animateMotion dur="6.5s" begin="${deb}s" fill="freeze" rotate="auto" path="${d}"/></text>`;
     });
+    s += pieceSoulevee((decoupesPiece(pc).length * 6.8).toFixed(1));
   }
+  // la pièce coupée se SOULÈVE (une ombre dessous), comme TAP ; elle reste soulevée à la dernière étape
+  if (video && video.souleve && ct.length) s += pieceSoulevee(null);
   if (pc.fente) s += `<polyline points="${poly(pc.fente.map(T))}" fill="none" stroke="#b71c1c" stroke-width="${fs(2.4)}" stroke-dasharray="7 5"/>`;
   // Les lettres des points : chaque nom est placé autour de son point, à l'endroit libre
   // (sans toucher un autre nom ni un autre point). Trait fin vers le point si le nom a dû s'éloigner.
