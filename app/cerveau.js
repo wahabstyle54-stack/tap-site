@@ -600,6 +600,59 @@ function lireActionsCarnet(p) {
   return null;
 }
 
+// ---------------- LA BOUTIQUE À LA VOIX (comme ComprendreBoutique.kt) ----------------
+// « vendu 2 robes wax à Awa », « vendu 3 mètres de bazin à Fanta », « 5 robes wax cousues », « achat de bazin 20 mètres 60 000 »,
+// « retire 2 mètres de bazin », « combien il reste de robes wax ? », « qu'est-ce qui manque ? », « dépense boutique transport 2 000 »,
+// « la vente d'Awa est livrée », « vente 12 annulée », « nouveau modèle robe wax prix 15 000 », « nouveau tissu bazin rouge 5 000 le mètre »,
+// « en vrai il reste 3 robes wax ».
+const OUTILS_B = new Set(["j", "ai", "on", "a", "au", "aux", "de", "du", "des", "d", "le", "la", "les", "l", "un", "une", "pour", "et", "en", "il", "y", "me", "vendu", "vendue", "vendus", "vendues", "vends", "vend", "vente", "boutique", "piece", "pieces",
+  "metre", "metres", "m", "cousu", "cousue", "cousus", "cousues", "couds", "production", "produit", "fabrique", "fabriques", "fabriquees", "achat", "achete", "achetes", "acheter", "prix", "fcfa", "francs", "franc", "f", "cfa", "total", "chez",
+  "retire", "retirer", "enleve", "enlever", "sors", "sortie", "combien", "reste", "stock", "vrai", "realite", "nouveau", "nouvelle", "modele", "tissu", "ajoute", "ajouter", "par", "chaque", "c", "est", "qu", "ya", "paye", "payee"]);
+const NB_B = /\d+(?:[.,]\d+)?/g;
+const nbB = (t) => parseFloat(String(t).replace(",", "."));
+const nomDansB = (t) => t.split(" ").filter((w) => w && !/^\d+(?:[.,]\d+)?$/.test(w) && !OUTILS_B.has(w)).join(" ").trim() || null;
+const metresB = (t) => { const m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:m|metre|metres)\b/); return m ? nbB(m[1]) : null; };
+const sansMetres = (t) => t.replace(/\d+(?:[.,]\d+)?\s*(?:m|metre|metres)\b/g, " ");
+const montantB = (t) => { for (const m of sansMetres(t).matchAll(NB_B)) { const v = nbB(m[0]); if (v >= 100) return Math.round(v); } return null; };
+const piecesB = (t) => { for (const m of sansMetres(t).matchAll(NB_B)) { const v = nbB(m[0]); if (v >= 1 && v < 1000 && v === Math.floor(v)) return v; } return null; };
+const aMot = (t, ...mots) => mots.some((m) => new RegExp("(^|\\s)" + m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|\\s)").test(t));
+function clientB(t) {
+  const m = t.match(/^(.*?)\s(?:a|pour|chez)\s([a-z][a-z ]{1,40})$/); if (!m) return [t, null];
+  const nom = m[2].trim(); if (!nom || nom.startsWith("la boutique") || nom === "boutique") return [t, null];
+  return [m[1].trim(), nom];
+}
+function lireBoutique(phrase) {
+  const t = enChiffres(simple(phrase)).replace(/(\d)\s+(\d{3})\b/g, "$1$2").replace(/(\d+)\s*mille\b/g, "$1000").replace(/\s+/g, " ").trim();
+  if (!t) return null;
+  const B_ = (o) => ({ t: "Boutique", ...o });
+  // une vente de la boutique : changer son statut
+  const statut = aMot(t, "livree", "livre", "livrees", "livres") ? "LIVREE" : aMot(t, "confirmee", "confirme", "confirmees") ? "CONFIRMEE" : aMot(t, "annulee", "annule", "annulees") ? "ANNULEE" : aMot(t, "preparation", "prepare", "preparee") ? "EN_PREPARATION" : aMot(t, "en attente") ? "EN_ATTENTE" : null;
+  if (statut && (aMot(t, "vente", "ventes") || /commande boutique/.test(t))) {
+    const num = (t.match(/(?:vente|commande boutique)\s+(?:numero\s+|n\s+)?(\d+)/) || [])[1];
+    const nom = (t.match(/(?:vente|commande boutique)\s+(?:de|d)\s+([a-z][a-z ]+?)\s+(?:est|a ete|livree|livre|confirmee|confirme|annulee|annule|en)\b/) || [])[1];
+    return B_({ quoi: "statut", numero: num ? +num : null, client: nom ? nom.trim() : null, statut });
+  }
+  if (aMot(t, "manque", "stock faible", "stock bas", "reste peu", "presque fini", "epuise", "epuises")) return B_({ quoi: "stockFaible" });
+  if (aMot(t, "combien") && aMot(t, "reste", "stock", "il y a", "ya", "avons", "avez", "ai") && !/(argent|encaisse|doit|commande|client|rendez)/.test(t)) return B_({ quoi: "stock", nom: nomDansB(t.replace(/\b(il y a|ya|avons|avez|ai)\b/g, " ")) });
+  if (aMot(t, "en vrai", "en realite", "corrige le stock", "correction du stock") && piecesB(t) != null) { const m = metresB(t); return B_({ quoi: "corriger", nom: nomDansB(t.replace(/\b(corrige|correction)\b/g, " ")), valeur: m != null ? m : piecesB(t), metres: m != null }); }
+  if (aMot(t, "depense", "depenses") && aMot(t, "boutique")) {
+    const mt = montantB(t); if (!mt) return null;
+    const reste = t.replace(/\b(depenses?|boutique|de|la|pour|ajoute|une|fcfa|francs?|nouvelle|enregistre)\b/g, " ").replace(NB_B, " ").replace(/\s+/g, " ").trim();
+    return B_({ quoi: "depense", categorie: reste, montant: mt });
+  }
+  if (aMot(t, "nouveau tissu", "nouvelle tissu", "ajoute le tissu", "ajoute un tissu")) { const ap = t.split("tissu").slice(1).join("tissu").trim(); return B_({ quoi: "nouveauTissu", nom: nomDansB(ap), prixMetre: montantB(ap), metres: metresB(ap) }); }
+  if (aMot(t, "nouveau modele", "nouvelle modele", "ajoute le modele", "ajoute un modele")) { const ap = t.split("modele").slice(1).join("modele").trim(); const st = (ap.match(/(\d+)\s*pieces?/) || [])[1]; return B_({ quoi: "nouveauModele", nom: nomDansB(ap), prix: montantB(ap), stock: st ? +st : null }); }
+  if (aMot(t, "achat", "achete", "achetes", "acheter") && metresB(t) != null) return B_({ quoi: "achatTissu", nom: nomDansB(t), metres: metresB(t), montant: montantB(t) });
+  if (aMot(t, "retire", "retirer", "enleve", "enlever", "sors") && metresB(t) != null) { const [av, motif] = t.split(/\s(?:pour|car|parce que)\s/); return B_({ quoi: "retraitTissu", nom: nomDansB(av), metres: metresB(av), motif: motif || null }); }
+  if (aMot(t, "cousu", "cousue", "cousus", "cousues", "production", "fabrique", "fabriques", "fabriquees")) { const n = piecesB(t); if (!n) return null; return B_({ quoi: "production", nom: nomDansB(t), pieces: n }); }
+  if (aMot(t, "vendu", "vendue", "vendus", "vendues", "vends", "vend")) {
+    const nonPaye = /pas (encore )?paye|a credit|credit/.test(t);
+    const [av, cl] = clientB(t.replace(/\s*(et )?(il |elle )?(n a )?(pas (encore )?paye|a credit|credit)\s*$/, "")), m = metresB(av);
+    return B_({ quoi: "vente", nom: nomDansB(av), quantite: m == null ? (piecesB(av) || 1) : null, metres: m, prix: montantB(av), client: cl, nonPaye });
+  }
+  return null;
+}
+
 // ---------------- TAP : tracer un patron à la voix ----------------
 const VET_TAP = [["Pantalon", ["pantalon", "pantalons", "culotte"]], ["Jupe", ["jupe", "jupes"]], ["Chemise", ["chemise", "chemises", "chemisier"]], ["Tunique", ["tunique", "tuniques", "boubou", "boubous"]],
   ["Gilet", ["gilet", "gilets"]], ["Veste", ["veste", "vestes", "costume", "costumes"]], ["Robe", ["robe", "robes"]], ["Haut", ["corset", "corsets", "bustier", "haut femme", "haut"]]];
@@ -639,6 +692,7 @@ const ECRANS = [
   ["NOUVELLE_COMMANDE", ["nouvelle commande", "nouveau commande", "creer une commande", "cree une commande", "ajoute une commande", "ajouter une commande", "enregistre une commande", "enregistrer une commande", "prendre une commande", "prends une commande"]],
   ["NOUVEAU_CLIENT", ["nouveau client", "nouvelle cliente", "nouveau cliente", "enregistre un client", "enregistrer un client", "ajoute un client", "ajouter un client", "creer un client", "cree un client", "nouvelle fiche"]],
   ["NOUVEL_EMPLOYE", ["nouvel employe", "nouveau employe", "nouvel ouvrier", "ajoute un employe", "ajouter un employe", "enregistre un employe"]],
+  ["JOURNAL", ["journal", "historique de l atelier", "journal de l atelier"]],
   ["ESPACE_EMPLOYE", ["espace employe", "mes travaux", "espace ouvrier"]],
   ["CHAMPS_MESURE", ["champs de mesure", "champ de mesure", "champs des mesures", "noms des mesures", "liste des champs"]],
   ["MESURE_STANDARD", ["mesure standard", "mesures standard", "mesures standards", "taille standard", "grille des tailles", "grille de taille", "client absent"]],
@@ -703,6 +757,7 @@ function comprendre(phrase, champs, ctx) {
   }
 
   const pM = p.replace(/(\d{1,3}) (\d{3})(?!\d)/g, "$1$2").replace(/(\d+) mille\b/g, "$1000");      // « 12 000 » → 12000 (jamais un téléphone « 76 12 34 56 »)
+  const bout = lireBoutique(phrase); if (bout) return bout;
   const act = lireActionsCarnet(pM); if (act) return act;
   const conf = lireConfier(p); if (conf) return conf;
   const q = lireQuestion(p); if (q) return q;
@@ -782,7 +837,7 @@ function nombresEn(p) {
   }
   return sortie.join(" ");
 }
-const EN_TAP = [["trace", "trace"], ["draw", "trace"], ["trousers", "pantalon"], ["trouser", "pantalon"], ["pattern", "patron"], ["skirt", "jupe"], ["boy", "garcon"], ["girl", "fille"], ["man", "homme"], ["woman", "femme"], ["men", "homme"], ["women", "femme"], ["front", "devant"], ["back piece", "dos"], ["sleeve piece", "manche"], ["on the fabric", "sur le tissu"], ["fabric", "tissu"], ["pieces", "pieces"], ["print", "imprimer"], ["zoom in", "agrandir"], ["zoom out", "reduire"], ["where am i", "ou suis je"], ["what can i do here", "qu est ce que je peux faire ici"], ["read the page", "lis la page"], ["take measurements of", "prends les mesures de"], ["next", "suivant"], ["skip", "passe"], ["finished", "termine"], ["delivered", "livree"], ["is delivered", "est livree"], ["paid", "a paye"], ["expense", "depense"], ["pay", "paie"], ["undo", "annule ce que tu viens d enregistrer"], ["remove", "enleve"]];
+const EN_TAP = [["what is missing", "qu est ce qui manque"], ["shop expense", "depense boutique"], ["sold", "vendu"], ["sewn", "cousues"], ["bought", "achat"], ["purchase", "achat"], ["are left", "reste"], ["is left", "reste"], ["trace", "trace"], ["draw", "trace"], ["trousers", "pantalon"], ["trouser", "pantalon"], ["pattern", "patron"], ["skirt", "jupe"], ["boy", "garcon"], ["girl", "fille"], ["man", "homme"], ["woman", "femme"], ["men", "homme"], ["women", "femme"], ["front", "devant"], ["back piece", "dos"], ["sleeve piece", "manche"], ["on the fabric", "sur le tissu"], ["fabric", "tissu"], ["pieces", "pieces"], ["print", "imprimer"], ["zoom in", "agrandir"], ["zoom out", "reduire"], ["where am i", "ou suis je"], ["what can i do here", "qu est ce que je peux faire ici"], ["read the page", "lis la page"], ["take measurements of", "prends les mesures de"], ["next", "suivant"], ["skip", "passe"], ["finished", "termine"], ["delivered", "livree"], ["is delivered", "est livree"], ["paid", "a paye"], ["expense", "depense"], ["pay", "paie"], ["undo", "annule ce que tu viens d enregistrer"], ["remove", "enleve"]];
 function versFrancais(phrase) {
   let p = String(phrase).toLowerCase().replace(/’/g, "'").replace(/[,;:!?]/g, " ").replace(/\.(?!\d)/g, " ");
   p = p.replace(/(?<![a-z])([a-z]+(?: [a-z]+)?)'s (orders?|measurements?|file|profile|appointments?)/g, (m, nom, quoi) => {
@@ -812,5 +867,5 @@ function traduireReponse(fr) {
   return fr.replace(/ à (\d{1,2} h)/g, " at $1").replace(REP_MOTIF, (m) => REP_TABLE.has(m) ? REP_TABLE.get(m) : m);
 }
 
-window.ASS_CERVEAU = { simple, Phon, comprendre, lireMesures, champDe, suggestions, apprendre, nettoyerNom, retirerMotDeFin, versFrancais, traduireReponse, lireDate, montant, preparerNombres, enChiffres, SYNONYMES, VET_TAP, CATEGORIES, trouverDans, majuscules };
+window.ASS_CERVEAU = { lireBoutique, simple, Phon, comprendre, lireMesures, champDe, suggestions, apprendre, nettoyerNom, retirerMotDeFin, versFrancais, traduireReponse, lireDate, montant, preparerNombres, enChiffres, SYNONYMES, VET_TAP, CATEGORIES, trouverDans, majuscules };
 })();

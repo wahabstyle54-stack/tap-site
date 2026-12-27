@@ -38,6 +38,10 @@ button{font-size:16px;cursor:pointer}
 .gros.carnet{background:linear-gradient(135deg,#0F6B4F,#1E9A72)}
 .gros .ico{font-size:44px}.gros .nom{font-size:26px;font-weight:800}.gros .sous{font-size:14px;opacity:.9}
 .gros .etat{margin-top:8px;font-size:12.5px;background:rgba(255,255,255,.18);padding:5px 10px;border-radius:14px;text-align:center}
+.galerie{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:6px 0}.galerie .vig{position:relative}.galerie img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--ligne);cursor:zoom-in}.galerie .vig button{position:absolute;top:4px;right:4px;width:30px;min-height:30px;padding:0;margin:0;border-radius:50%;background:#fff}
+.vocLigne{display:flex;align-items:center;gap:8px;margin:6px 0}.vocLigne audio{flex:1;min-width:0;height:42px}.vocLigne button{flex:0 0 auto;width:38px;min-height:38px;padding:0;margin:0}
+.caseLigne{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:16px}.caseLigne input{width:22px;height:22px;min-height:0;margin:0}
+.chercheTout{margin:0 0 12px}.chercheTout input{font-size:17px}.resTout h4{margin:10px 0 4px;color:var(--doux,#5b6470);font-size:14px;text-transform:uppercase;letter-spacing:.03em}.resTout .client small{display:block;color:#5b6470}
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.photos img{width:100%;border-radius:8px;border:1px solid var(--ligne)}
 select{width:100%;padding:10px;border-radius:8px;border:1px solid var(--ligne);background:var(--carte);color:var(--fg)}
 button,.btn,a.btn,.client,.choix{transition:transform .1s ease,box-shadow .1s ease;-webkit-tap-highlight-color:transparent}
@@ -678,6 +682,7 @@ function ecranAccueil() {
   const etatTap = tapAbonne() ? `⭐ Abonné jusqu'au ${dateFr(finMs(E.tap.fin))}` : "Non abonné · essai : le début de 3 patrons";
   const etatCarnet = carnetAbonne() ? `⭐ Abonné jusqu'au ${dateFr(cj.fin)}` : "Non abonné · clients et mesures gratuits";
   ecran(`<p style="margin:0 0 14px"><b>${esc(nomAt)}</b><br><span class="doux">${esc(E.compte)}</span></p>
+    ${blocRecherche()}
     ${bandeauDurees()}
     <div class="gros-boutons">
       <button class="gros tap" id="espTap"><span class="ico">✂</span><span class="nom">TAP</span><span class="sous">Traçage des patrons</span><span class="etat">${etatTap}</span></button>
@@ -691,12 +696,74 @@ function ecranAccueil() {
     <button class="btn" id="sortir">Se déconnecter</button>`);
   brancherTelecharger();
   brancherDurees();
+  brancherRecherche();
   $("#accAnnonces").onclick = () => aller(page(ecranAnnonces, "Annonces"), "Annonces");
   $("#espPack").onclick = () => aller(page(ecranPack, "TAP + Carnet IA"), "TAP + Carnet IA");
   $("#espGuidePay").onclick = () => lancerGuide("telech");
   $("#espTap").onclick = () => aller(page(ecranEspaceTap, "TAP"), "TAP");
   $("#espCarnet").onclick = () => aller(page(ecranEspaceCarnet, "Carnet IA"), "Carnet IA");
   $("#sortir").onclick = () => API.deconnecter();
+}
+
+// ---------------- LA RECHERCHE PARTOUT (comme RechercheAccueil de Carnet IA) ----------------
+// On tape « pantalon » : le site montre tout ce qui en parle — les pages, les formules, les clients,
+// les commandes, l'agenda, le personnel, la boutique. Chaque ligne s'ouvre d'un toucher.
+const blocRecherche = () => `<div class="chercheTout"><input id="chercheTout" type="search" placeholder="🔎 Chercher partout : client, commande, page, tissu…" aria-label="Chercher partout"><div class="resTout" id="resTout"></div></div>`;
+const PAGES_RECHERCHE = () => [
+  ["✂ TAP — traçage des patrons", "tap patron tracer tracage", () => aller(page(ecranEspaceTap, "TAP"), "TAP")],
+  ["✂ Nouveau patron", "nouveau patron tracer pantalon jupe chemise robe veste gilet tunique haut corset bustier", () => aller(page(() => ecranTap({}), "Tracer un patron"), "Tracer un patron")],
+  ["📐 Mesure standard (client absent)", "mesure standard taille grille client absent", () => aller(page(() => ecranTap({ montrerStd: true }), "Tracer un patron"), "Tracer un patron")],
+  ["👔 Poches, col et poignet", "poche poches col poignet pieces", () => aller(page(ecranPiecesTap, "Poches, col et poignet"), "Poches, col et poignet")],
+  ["📁 Patrons enregistrés", "patrons enregistres sauvegardes", () => aller(page(ecranPatronsEnregistres, "Patrons enregistrés"), "Patrons enregistrés")],
+  ["🎬 Vidéos de montage", "videos montage formation", () => aller(page(ecranMontages, "Vidéos de montage"), "Vidéos de montage")],
+  ["📒 Carnet IA — gestion de l'atelier", "carnet atelier gestion", () => aller(page(ecranEspaceCarnet, "Carnet IA"), "Carnet IA")],
+  ["👥 Mes clients", "clients mesures fiche", () => aller(page(ecranClients, "Mes clients"), "Mes clients")],
+  ["➕ Nouveau client", "nouveau client ajouter", () => aller(page(() => ecranFiche(null), "Nouveau client"), "Nouveau client")],
+  ["📦 Commandes", "commandes livraison", () => aller(page(ecranCommandes, "Commandes"), "Commandes")],
+  ["📅 Agenda", "agenda rendez vous calendrier livraisons", () => aller(page(ecranAgenda, "Agenda"), "Agenda")],
+  ["👨🏾‍💼 Personnel", "personnel employes ouvriers paie travaux", () => aller(page(ecranPersonnel, "Personnel"), "Personnel")],
+  ["📜 Journal de l'atelier", "journal historique assistant", () => aller(page(ecranJournal, "Journal de l'atelier"), "Journal de l'atelier")],
+  ["🧵 Espace employé", "espace employe mes travaux", () => aller(page(ecranEspaceEmploye, "Espace employé"), "Espace employé")],
+  ["🏪 Boutique", "boutique modeles tissus ventes stock", () => aller(page(ecranBoutique, "Boutique"), "Boutique")],
+  ["📊 Statistiques et dépenses", "statistiques depenses benefice argent recettes", () => aller(page(ecranStatistiques, "Statistiques et dépenses"), "Statistiques et dépenses")],
+  ["🎓 Formules en vidéo", "formules videos", () => aller(page(ecranFormules, "Vidéos des formules"), "Vidéos des formules")],
+  ["💡 Astuces", "astuces conseils", () => aller(page(ecranAstuces, "Astuces"), "Astuces")],
+  ["📣 Annonces", "annonces nouveautes", () => aller(page(ecranAnnonces, "Annonces"), "Annonces")],
+  ["⚙ Réglages (atelier, logo, champs, tarifs, langue)", "reglages logo atelier champs tarifs langue anglais pouces voix", () => aller(page(ecranReglages, "Réglages"), "Réglages")],
+  ["⭐ Mes abonnements", "abonnements abonnement payer renouveler", () => aller(page(ecranAbonnements, "Mes abonnements"), "Mes abonnements")],
+  ["🎁 Pack TAP + Carnet IA", "pack les deux", () => aller(page(ecranPack, "TAP + Carnet IA"), "TAP + Carnet IA")],
+  ["🎬 Guide vidéo TAP", "guide video tap aide", () => lancerGuide("tap")],
+  ["🎬 Guide vidéo Carnet IA", "guide video carnet aide", () => lancerGuide("carnet")],
+  ["🎬 Télécharger et payer (vidéo)", "telecharger apk payer mobile money carte installer", () => lancerGuide("telech")]
+];
+function brancherRecherche() {
+  const champ = $("#chercheTout"); if (!champ) return;
+  let minuteur = null, actions = [];
+  const simpleR = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const chercher = async () => {
+    const q = simpleR(champ.value.trim()), z = $("#resTout"); actions = [];
+    if (q.length < 2) { z.innerHTML = ""; return; }
+    const mots = q.split(/\s+/), ok = (t) => { const x = simpleR(t); return mots.every((m) => x.includes(m)); };
+    const groupes = [];
+    const ajouter = (titre, lignes) => { if (lignes.length) groupes.push([titre, lignes.slice(0, 6), lignes.length]); };
+    ajouter("Pages", PAGES_RECHERCHE().filter(([n, m]) => ok(n + " " + m)).map(([n, , f]) => [n, "", f]));
+    ajouter("Formules en vidéo", GROUPES_FORMULES.filter(([id, ico, n, c]) => ok(n + " " + c + " formule")).map(([id, ico, n, c]) => [ico + " Formules — " + n, c, () => aller(page(() => ecranFormulesGroupe(id), "Formules — " + n), "Formules — " + n)]));
+    ajouter("Clients", E.clients.filter((c) => ok(c.nom + " " + (c.telephone || "") + " " + (c.adresse || "") + " " + (c.numero || ""))).map((c) => ["👤 " + c.nom, [c.telephone, c.adresse].filter(Boolean).join(" · "), () => aller(page(() => ecranFiche(c), c.nom), c.nom)]));
+    if (carnetAbonne()) {
+      try { if (!C.charge) await chargerCarnet(); if (!B.charge) await chargerBoutique(); } catch (e) {}
+      if (simpleR(champ.value.trim()) !== q) return;            // l'utilisateur a continué à taper
+      ajouter("Commandes", C.commandes.filter((c) => ok("commande " + c.numero + " " + c.nom + " " + nomClient(c.clientId) + " " + (c.note || "") + " " + nomEmploye(c.employeId))).map((c) => ["📦 N° " + c.numero + " — " + nomClient(c.clientId), c.nom + " · livraison " + jourFr(c.jourLivraison) + (reste(c) > 0 ? " · reste " + fcfa(reste(c)) : ""), () => aller(page(() => ecranCommande(c), "Commande N° " + c.numero), "Commande N° " + c.numero)]));
+      ajouter("Agenda", C.rdv.filter((r) => ok("rendez vous " + r.titre + " " + (r.note || ""))).map((r) => ["📅 " + r.titre, jourFr(r.jour) + (r.note ? " · " + r.note : ""), () => aller(page(ecranAgenda, "Agenda"), "Agenda")]));
+      ajouter("Personnel", C.employes.filter((e) => ok(e.nom + " " + (e.telephone || "") + " employe")).map((e) => ["👨🏾‍💼 " + e.nom, e.telephone || "", () => aller(page(() => ecranEmploye(e), e.nom), e.nom)]));
+      ajouter("Boutique", [...B.articles.filter((a) => ok(a.nom + " " + (a.description || "") + " modele")).map((a) => ["👗 " + a.nom, fcfa(a.prix) + " · " + (a.quantite || 0) + " en stock", () => aller(page(() => ecranArticle(a), a.nom), a.nom)]),
+        ...B.tissus.filter((t) => ok(t.nom + " " + (t.type || "") + " " + (t.couleur || "") + " tissu")).map((t) => ["🧵 " + t.nom, String(t.metres || 0).replace(".", ",") + " m · " + fcfa(t.prixMetre) + " le mètre", () => aller(page(() => ecranTissu(t), t.nom), t.nom)]),
+        ...B.commandes.filter((c) => ok("vente " + c.numero + " " + (c.clientNom || "") + " " + (c.articleNom || ""))).map((c) => ["🛍 Vente N° " + c.numero + " — " + (c.clientNom || ""), c.articleNom || "", () => aller(page(() => ecranVente(c), "Vente N° " + c.numero), "Vente N° " + c.numero)])]);
+    }
+    z.innerHTML = groupes.length ? groupes.map(([t, l, n], gi) => `<h4>${t}${n > l.length ? ` (${l.length} sur ${n})` : ""}</h4><div class="carte liste" style="margin:0">${l.map(([titre, sous, f]) => { actions.push(f); return `<div class="client" data-ra="${actions.length - 1}" role="button" tabindex="0"><span>${esc(titre)}${sous ? `<small>${esc(sous)}</small>` : ""}</span><span class="doux">›</span></div>`; }).join("")}</div>`).join("")
+      : '<p class="doux">Rien trouvé.</p>';
+    z.querySelectorAll("[data-ra]").forEach((el) => { const o = () => actions[+el.dataset.ra](); el.onclick = o; el.onkeydown = (ev) => { if (ev.key === "Enter") o(); }; });
+  };
+  champ.oninput = () => { clearTimeout(minuteur); minuteur = setTimeout(chercher, 220); };
 }
 
 // ---------------- les espaces : grandes tuiles colorées, une couleur par application ----------------
@@ -945,11 +1012,12 @@ function ecranCommande(cmd, clientPre) {
         <div><label for="liv">Livraison</label><input id="liv" type="date" value="${jourVersSaisie(c.jourLivraison)}"></div></div>
       <div class="rangee"><div><label for="st">Statut</label><select id="st">${STATUTS.map(([k, n]) => `<option value="${k}" ${k === c.statut ? "selected" : ""}>${n}</option>`).join("")}</select></div>
         <div><label for="emp">Couturier</label><select id="emp"><option value="">—</option>${C.employes.map((e) => `<option value="${esc(e.id)}" ${e.id === c.employeId ? "selected" : ""}>${esc(e.nom)}</option>`).join("")}</select></div></div>
-      <label for="note">Note</label><input id="note" value="${esc(c.note || "")}">
+      <label for="note">Note et recommandations du client</label><input id="note" value="${esc(c.note || "")}" placeholder="Ex. : col haut, manches courtes, broderie dorée">
       ${cmd ? "" : `<label for="av">Avance payée (F)</label><input id="av" inputmode="numeric" placeholder="0">`}
       <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
       <button class="btn principal" id="ok">Enregistrer</button>
     </div>
+    ${blocModele(c, cmd)}
     ${cmd ? `<div class="carte"><h3>Paiements</h3>
       <p>Prix : <b>${fcfa(c.prix)}</b> · Payé : <b>${fcfa(paye(c.id))}</b> · Reste : <b>${fcfa(reste(c))}</b></p>
       ${vers.map((v) => `<div class="ligne"><span>${jourFr(v.jour)}</span><span>${fcfa(v.montant)} <button class="btn petit" data-sv="${esc(v.id)}" aria-label="Supprimer ce paiement">✕</button></span></div>`).join("") || '<p class="doux">Aucun paiement.</p>'}
@@ -974,11 +1042,13 @@ function ecranCommande(cmd, clientPre) {
     try {
       await API.ecrire("commandes", n.id, n);
       const i = C.commandes.findIndex((x) => x.id === n.id); if (i >= 0) C.commandes[i] = n; else C.commandes.unshift(n);
+      publierConfie(n, c.employeId).catch(() => {});
       const av = cmd ? 0 : entier($("#av").value);
       if (av > 0) { const v = { id: uuid(), commandeId: n.id, montant: av, jour: aujourdHui() }; await API.ecrire("versements", v.id, v); C.versements.push(v); }
       retour(); if (!cmd) aller(page(() => ecranCommande(n), "Commande N° " + n.numero), "Commande N° " + n.numero);
     } catch (e) { champsMessage("L'enregistrement a échoué. Vérifiez Internet."); $("#ok").disabled = false; $("#ok").textContent = "Enregistrer"; }
   };
+  brancherModele(c, cmd);
   if (!cmd) return;
   const recharger = () => { E.pile.pop(); aller(page(() => ecranCommande(c), "Commande N° " + c.numero), "Commande N° " + c.numero); };
   $("#addv").onclick = async () => { const mt = entier($("#mv").value); if (!mt) return; const v = { id: uuid(), commandeId: c.id, montant: mt, jour: aujourdHui() }; try { await API.ecrire("versements", v.id, v); C.versements.push(v); recharger(); } catch (e) { alert("Enregistrement impossible."); } };
@@ -1065,6 +1135,118 @@ async function dessinerRecu(c) {
   g.fillStyle = "#5B6470"; g.font = police(20); g.fillText(tt("Reçu créé avec Carnet IA", "Receipt made with Carnet IA"), L / 2, y + 110); g.textAlign = "left";
   return t;
 }
+// ---------- LA FICHE COMMANDE COMPLÈTE (27 déc. 2026), comme CommandeFicheScreen de Carnet IA ----------
+// Photos du modèle et du tissu, liens du modèle, recommandations vocales, et ce que le couturier peut voir.
+// Les photos et les vocaux sont rangés avec les photos du compte (photos/{nom} = { o : octets }), comme dans l'application.
+const ENVOIS = [["envoiModele", "Les photos du modèle"], ["envoiTissu", "Les photos du tissu"], ["envoiMesures", "Les mesures du client"], ["envoiRecommandations", "Les recommandations (note et messages vocaux)"]];
+function blocModele(c, cmd) {
+  return `<div class="carte"><h3>🖼 Modèle et tissu</h3>
+      <p class="doux" style="margin:0">Photos du modèle</p><div class="galerie" id="galM"></div>
+      <p class="doux" style="margin:10px 0 0">Photos du tissu</p><div class="galerie" id="galT"></div>
+      <div class="rangee"><button class="btn" id="addM">📷 + Photo du modèle</button><button class="btn" id="addT">📷 + Photo du tissu</button></div>
+      <input type="file" id="fichM" accept="image/*" multiple class="cache"><input type="file" id="fichT" accept="image/*" multiple class="cache">
+      <p class="doux" style="margin:12px 0 0">Liens du modèle (Facebook, TikTok, WhatsApp…)</p><div id="liensM"></div>
+      <div class="rangee"><input id="lienN" placeholder="Collez un lien ici" inputmode="url" aria-label="Lien du modèle"><button class="btn" id="lienOk" style="flex:0 0 auto;width:auto">+ Ajouter</button></div>
+      <div id="msgModele" class="doux" aria-live="polite"></div></div>
+    <div class="carte"><h3>🎙 Recommandations du client</h3><p class="doux">Écrites dans « Note », ou à la voix : 2 minutes au plus par message.</p>
+      <div id="vocsM"></div><button class="btn" id="vocBtn">🎙 Enregistrer un message vocal</button></div>
+    <div class="carte"><h3>👁 Ce que le couturier voit</h3><p class="doux">Pour la commande confiée à un employé qui a son compte Carnet IA. Il ne voit jamais le nom ni le téléphone du client.</p>
+      ${ENVOIS.map(([k, n]) => `<label class="caseLigne"><input type="checkbox" data-envoi="${k}" ${c[k] ? "checked" : ""}> ${n}</label>`).join("")}</div>`;
+}
+const typeAudio = (b64) => b64.startsWith("GkXf") ? "audio/webm" : b64.startsWith("T2dn") ? "audio/ogg" : "audio/mp4";
+async function lireMedia(nom, racine) {
+  const d = await (racine || API.racine()).collection("photos").doc(nom).get(); const o = d.exists ? d.get("o") : null; return o ? o.toBase64() : null;
+}
+async function envoyerPhoto(fichier) {   // comme Photos.importer : 1 280 px au plus, JPEG, moins de 900 Ko
+  const url = URL.createObjectURL(fichier), im = await chargerImage(url); URL.revokeObjectURL(url);
+  let cote = 1280, qualite = 0.82, blob = null;
+  for (let essai = 0; essai < 6; essai++) {
+    const k = Math.min(1, cote / Math.max(im.width, im.height)), t = document.createElement("canvas");
+    t.width = Math.max(1, Math.round(im.width * k)); t.height = Math.max(1, Math.round(im.height * k)); t.getContext("2d").drawImage(im, 0, 0, t.width, t.height);
+    blob = await new Promise((ok) => t.toBlob(ok, "image/jpeg", qualite));
+    if (blob.size <= 900000) break; cote = Math.round(cote * 0.8); qualite = Math.max(0.6, qualite - 0.06);
+  }
+  const nom = uuid() + ".jpg";
+  await API.racine().collection("photos").doc(nom).set({ o: firebase.firestore.Blob.fromUint8Array(new Uint8Array(await blob.arrayBuffer())) });
+  photoCache[nom] = URL.createObjectURL(blob);
+  return nom;
+}
+let VOCAL = null;
+async function enregistrerVocal(bouton, fini) {
+  if (VOCAL) { VOCAL.arreter(); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { alert("Ce navigateur ne sait pas enregistrer la voix. Ouvrez le site dans Chrome."); return; }
+  let flux; try { flux = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { alert("Le micro n'est pas autorisé. Autorisez le micro pour ce site, puis réessayez."); return; }
+  const type = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
+  const rec = new MediaRecorder(flux, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32000 }), morceaux = [], debut = Date.now();
+  const texte = bouton.textContent, maj = () => { const s = Math.round((Date.now() - debut) / 1000); bouton.textContent = `⏹ Arrêter et garder (${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} / 2:00)`; if (s >= 120) VOCAL.arreter(); };
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) morceaux.push(e.data); };
+  rec.onstop = async () => {
+    clearInterval(VOCAL.minuteur); flux.getTracks().forEach((t) => t.stop()); VOCAL = null; bouton.textContent = texte;
+    const sec = Math.max(1, Math.min(120, Math.round((Date.now() - debut) / 1000))), blob = new Blob(morceaux, { type: rec.mimeType || "audio/mp4" });
+    if (!blob.size) return;
+    if (blob.size > 900000) { alert("Le message est trop long. Enregistrez-le en deux fois."); return; }
+    bouton.disabled = true; bouton.textContent = "Envoi du message…";
+    try { const nom = `voc_${uuid()}_${sec}.m4a`; await API.racine().collection("photos").doc(nom).set({ o: firebase.firestore.Blob.fromUint8Array(new Uint8Array(await blob.arrayBuffer())) }); await fini(nom); }
+    catch (e) { alert("Le message n'a pas pu être envoyé. Vérifiez Internet."); }
+    bouton.disabled = false; bouton.textContent = texte;
+  };
+  VOCAL = { arreter: () => { try { rec.stop(); } catch (e) {} }, minuteur: setInterval(maj, 500) };
+  rec.start(1000); maj();
+}
+function brancherModele(c, cmd) {
+  ["photosModele", "photosTissu", "liensModele", "vocaux"].forEach((k) => { if (!Array.isArray(c[k])) c[k] = []; });
+  const msg = (t) => { const m = $("#msgModele"); if (m) m.textContent = t || ""; };
+  // une commande déjà enregistrée : chaque changement s'enregistre tout de suite ; une nouvelle : avec « Enregistrer »
+  const sauver = async () => { if (!cmd) return; await API.ecrire("commandes", c.id, c); const i = C.commandes.findIndex((x) => x.id === c.id); if (i >= 0) C.commandes[i] = c; publierConfie(c, c.employeId).catch(() => {}); };
+  const galerie = (id, cle) => {
+    const z = $("#" + id); if (!z) return;
+    z.innerHTML = c[cle].length ? c[cle].map((p, i) => `<div class="vig"><img class="cache" alt="Photo" data-photo="${esc(String(p).split("/").pop())}"><button class="btn petit" data-sup="${cle}:${i}" aria-label="Retirer la photo">✕</button></div>`).join("") : '<p class="doux" style="margin:4px 0">Aucune photo.</p>';
+    chargerPhotos(z);
+    z.querySelectorAll("img").forEach((im) => im.onclick = () => { const w = window.open(""); if (w) w.document.write(`<img src="${im.src}" style="max-width:100%">`); });
+    z.querySelectorAll("[data-sup]").forEach((b) => b.onclick = async () => { if (!confirm("Retirer cette photo de la commande ?")) return; const [k, i] = b.dataset.sup.split(":"); c[k].splice(+i, 1); galerie(id, k); try { await sauver(); } catch (e) { msg("Pas enregistré : vérifiez Internet."); } });
+  };
+  const liens = () => {
+    const z = $("#liensM"); if (!z) return;
+    z.innerHTML = c.liensModele.map((l, i) => `<div class="vocLigne"><a href="${esc(/^https?:/i.test(l) ? l : "https://" + l)}" target="_blank" rel="noopener" style="word-break:break-all;flex:1;min-width:0">${esc(l)}</a><button class="btn petit" data-li="${i}" aria-label="Retirer le lien">✕</button></div>`).join("");
+    z.querySelectorAll("[data-li]").forEach((b) => b.onclick = async () => { c.liensModele.splice(+b.dataset.li, 1); liens(); try { await sauver(); } catch (e) {} });
+  };
+  const vocaux = () => {
+    const z = $("#vocsM"); if (!z) return;
+    z.innerHTML = c.vocaux.map((n, i) => { const s = +(String(n).replace(".m4a", "").split("_").pop()) || 0; return `<div class="vocLigne"><audio controls data-voc="${esc(String(n).split("/").pop())}" ></audio><span class="doux">${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</span><button class="btn petit" data-vs="${i}" aria-label="Retirer le message">✕</button></div>`; }).join("") || '<p class="doux" style="margin:4px 0">Aucun message vocal.</p>';
+    z.querySelectorAll("[data-voc]").forEach(async (au) => { try { const b = await lireMedia(au.dataset.voc); if (b) au.src = "data:" + typeAudio(b) + ";base64," + b; } catch (e) {} });
+    z.querySelectorAll("[data-vs]").forEach((b) => b.onclick = async () => { if (!confirm("Retirer ce message vocal ?")) return; c.vocaux.splice(+b.dataset.vs, 1); vocaux(); try { await sauver(); } catch (e) {} });
+  };
+  const ajouterPhotos = (input, cle, id) => { input.onchange = async () => {
+    const fichiers = [...input.files]; input.value = ""; if (!fichiers.length) return;
+    for (const [i, f] of fichiers.entries()) { msg(`Envoi de la photo ${i + 1} sur ${fichiers.length}…`); try { c[cle].push(await envoyerPhoto(f)); } catch (e) { msg("Une photo n'a pas pu être envoyée. Vérifiez Internet."); } }
+    galerie(id, cle); try { await sauver(); msg(cmd ? "✔ Photo(s) enregistrée(s)." : "Photo(s) ajoutée(s) : elles seront gardées avec « Enregistrer »."); } catch (e) { msg("Pas enregistré : vérifiez Internet."); }
+  }; };
+  galerie("galM", "photosModele"); galerie("galT", "photosTissu"); liens(); vocaux();
+  $("#addM").onclick = () => $("#fichM").click(); $("#addT").onclick = () => $("#fichT").click();
+  ajouterPhotos($("#fichM"), "photosModele", "galM"); ajouterPhotos($("#fichT"), "photosTissu", "galT");
+  $("#lienOk").onclick = async () => { const l = $("#lienN").value.trim(); if (!l) return; c.liensModele.push(l); $("#lienN").value = ""; liens(); try { await sauver(); } catch (e) {} };
+  $("#vocBtn").onclick = () => enregistrerVocal($("#vocBtn"), async (nom) => { c.vocaux.push(nom); vocaux(); await sauver(); });
+  document.querySelectorAll("[data-envoi]").forEach((x) => x.onchange = async () => { c[x.dataset.envoi] = x.checked; try { await sauver(); } catch (e) {} });
+}
+/** Envoie à l'employé ce qu'il doit voir de cette commande (comme Equipe.publication de Carnet IA). */
+async function publierConfie(c, ancienEmploye) {
+  const emps = db.collection("ateliers").doc(E.uid).collection("employes");
+  if (ancienEmploye && ancienEmploye !== c.employeId) { try { await emps.doc(ancienEmploye).collection("confies").doc(c.id).delete(); } catch (e) {} }
+  if (!c.employeId) return;
+  const emp = emps.doc(c.employeId), d = await emp.get().catch(() => null);
+  if (!d || !d.exists) return;                       // l'employé n'a pas de compte : rien à envoyer
+  const ref = emp.collection("confies").doc(c.id);
+  if (c.statut === "LIVREE" || C.travaux.some((t) => t.commandeId === c.id && t.valide)) { await ref.delete(); return; }
+  const noms = (l) => JSON.stringify((l || []).map((x) => String(x).split("/").pop()).filter(Boolean));
+  await ref.set({ vetement: c.nom || "", confieLe: c.confieLe > 0 ? c.confieLe : Math.floor((c.creeLe || Date.now()) / MS_JOUR),
+    photosModele: noms(c.envoiModele ? c.photosModele : []), photosTissu: noms(c.envoiTissu ? c.photosTissu : []),
+    mesures: c.envoiMesures ? mesuresPourEmploye(c.clientId) : "", recommandations: c.envoiRecommandations ? (c.note || "") : "", vocaux: noms(c.envoiRecommandations ? c.vocaux : []) });
+}
+function mesuresPourEmploye(clientId) {
+  const f = E.fiches[clientId]; if (!f) return "";
+  const t = []; (E.champs || []).forEach((ch) => { const v = (f.valeurs || {})[ch.id]; if (v != null) t.push({ nom: (f.valeursIA || []).includes(ch.id) ? ch.nom + " (IA, à vérifier)" : ch.nom, valeur: v, groupe: ch.groupe === "BAS" ? "Bas" : "Haut" }); });
+  return t.length ? JSON.stringify(t) : "";
+}
 function texteRecu(c, pourSms) {                               // Recus.texte de Carnet IA
   const at = E.atelier || {}, nomAt = (at.nomAtelier || at.nom || "").trim(), telAt = (at.telephone || "").trim();
   const l = [nomAt || "Atelier de couture", "Reçu N° " + c.numero, "Client : " + nomClient(c.clientId), "Commande : " + c.nom, "Prix : " + fcfa(c.prix), "Payé : " + fcfa(paye(c.id)), "Reste : " + fcfa(reste(c)), "Livraison : " + jourFr(c.jourLivraison)];
@@ -1112,6 +1294,26 @@ function ecranPersonnel() {
         : '<p class="doux">Aucun employé.</p>'}</div><button class="btn principal" id="nouv">+ Nouvel employé</button>`);
     document.querySelectorAll("#liste .client").forEach((el) => el.onclick = () => { const e = C.employes.find((x) => x.id === el.dataset.id); aller(page(() => ecranEmploye(e), e.nom), e.nom); });
     $("#nouv").onclick = () => aller(page(() => ecranEmploye(null), "Nouvel employé"), "Nouvel employé");
+    $("#ecran").insertAdjacentHTML("beforeend", `<button class="btn" id="journalB">📜 Journal de l'atelier (ce que les assistants ont fait)</button>`);
+    $("#journalB").onclick = () => aller(page(ecranJournal, "Journal de l'atelier"), "Journal de l'atelier");
+  });
+}
+// ---------- LE JOURNAL (comme equipe/Journal.kt) : ce qu'un assistant ou un employé a fait dans l'atelier ----------
+function ecranJournal() {
+  avecCarnet(async () => {
+    ecran('<div class="charge">Lecture du journal…</div>');
+    let l = []; try { l = await lireListe("journal"); } catch (e) { ecran('<div class="bandeau erreur">Lecture impossible. Vérifiez Internet.</div>'); return; }
+    l.sort((a, b) => (b.quand || 0) - (a.quand || 0));
+    let filtre = "";
+    const dessiner = () => {
+      const q = filtre.toLowerCase(), v = l.filter((x) => !q || (x.texte + " " + x.qui).toLowerCase().includes(q)).slice(0, 300);
+      $("#jListe").innerHTML = v.length ? v.map((x) => { const d = new Date(x.quand || 0);
+        return `<div class="ligne" style="align-items:flex-start"><span>${esc(x.texte)}<br><small class="doux">${esc(x.qui || "")}</small></span><span class="doux" style="flex:0 0 auto;text-align:right">${d.toLocaleDateString("fr-FR")}<br>${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span></div>`; }).join("")
+        : `<p class="doux">${l.length ? "Rien ne correspond." : "Le journal est vide. Il se remplit quand un assistant (un compte « assistant » de l'atelier) ajoute un client, une commande, un paiement…"}</p>`;
+    };
+    ecran(`<input id="jCherche" placeholder="Chercher dans le journal" aria-label="Chercher dans le journal"><div class="carte" style="margin-top:10px"><h3>📜 ${l.length} ligne(s)</h3><div id="jListe"></div></div>`);
+    $("#jCherche").oninput = () => { filtre = $("#jCherche").value.trim(); dessiner(); };
+    dessiner();
   });
 }
 function ecranEmploye(emp) {
@@ -1264,7 +1466,7 @@ async function ecranEspaceEmploye(choisi) {
       ${payeConnu ? `<div class="ligne"><span>Déjà payé</span><span>${fcfa(paye)}</span></div><div class="ligne"><span>Reste à recevoir</span><span><b>${fcfa(Math.max(gagne - paye, 0))}</b></span></div>` : ""}
     </div>
     <div class="carte"><h3>📦 Travaux confiés (${cf.length})</h3>
-      ${cf.length ? cf.map((c, i) => `<div class="client" data-c="${i}" role="button" tabindex="0"><span>${esc(c.vetement || "Travail")}</span><span class="doux">${c.confieLe ? dateFr(c.confieLe) : ""}</span></div>`).join("") : '<p class="doux">Aucun travail confié pour le moment.</p>'}
+      ${cf.length ? cf.map((c, i) => `<div class="client" data-c="${i}" role="button" tabindex="0"><span>${esc(c.vetement || "Travail")}</span><span class="doux">${c.confieLe ? (c.confieLe < 1e7 ? jourFr(c.confieLe) : dateFr(c.confieLe)) : ""}</span></div>`).join("") : '<p class="doux">Aucun travail confié pour le moment.</p>'}
     </div>
     <button class="btn principal" id="declarer">+ Déclarer un travail fait</button>
     <div class="carte"><h3>🧾 Mes travaux</h3>
@@ -1280,7 +1482,7 @@ async function ecranEspaceEmploye(choisi) {
 
 async function ecranTravailConfie(ac, c) {
   const ph = (l, titre) => l.length ? `<div class="carte"><h3>${titre}</h3><div class="photos">${l.map((n) => `<img data-photo="${esc(n)}" alt="${titre}">`).join("")}</div></div>` : "";
-  ecran(`<div class="carte"><h3>${esc(c.vetement || "Travail")}</h3><p class="doux">Confié le ${c.confieLe ? dateFr(c.confieLe) : "—"}</p></div>
+  ecran(`<div class="carte"><h3>${esc(c.vetement || "Travail")}</h3><p class="doux">Confié le ${c.confieLe ? (c.confieLe < 1e7 ? jourFr(c.confieLe) : dateFr(c.confieLe)) : "—"}</p></div>
     ${c.mesures.length ? `<div class="carte"><h3>📏 Mesures</h3>${c.mesures.map((m) => `<div class="ligne"><span>${esc(m.nom)}</span><span><b>${String(m.valeur).replace(".", ",")} cm</b></span></div>`).join("")}</div>` : ""}
     ${c.recommandations ? `<div class="carte"><h3>💬 Recommandations du client</h3><p>${esc(c.recommandations)}</p></div>` : ""}
     ${c.vocaux.length ? `<div class="carte"><h3>🎙 Messages vocaux</h3>${c.vocaux.map((n) => `<audio controls data-vocal="${esc(n)}" style="width:100%;margin-top:6px"></audio>`).join("")}</div>` : ""}
@@ -1289,7 +1491,7 @@ async function ecranTravailConfie(ac, c) {
   $("#fait").onclick = () => aller(page(() => ecranDeclarer(ac, [c], c), "Déclarer un travail"), "Déclarer un travail");
   const lire = async (nom) => { const d = await db.collection("utilisateurs").doc(ac.atelier).collection("photos").doc(nom).get(); const o = d.exists ? d.get("o") : null; return o ? o.toBase64() : null; };
   document.querySelectorAll("[data-photo]").forEach(async (img) => { try { const b = await lire(img.dataset.photo); if (b) img.src = "data:image/jpeg;base64," + b; else img.replaceWith(Object.assign(document.createElement("p"), { className: "doux", textContent: "Photo pas encore envoyée par l'atelier." })); } catch (e) {} });
-  document.querySelectorAll("[data-vocal]").forEach(async (au) => { try { const b = await lire(au.dataset.vocal); if (b) au.src = "data:audio/mp4;base64," + b; } catch (e) {} });
+  document.querySelectorAll("[data-vocal]").forEach(async (au) => { try { const b = await lire(au.dataset.vocal); if (b) au.src = "data:" + typeAudio(b) + ";base64," + b; } catch (e) {} });
 }
 
 function ecranDeclarer(ac, cf, travail) {

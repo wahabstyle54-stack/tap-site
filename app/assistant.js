@@ -331,6 +331,7 @@ async function executer(it, ctx) {
     case "Deconnecter": return proposer("Se déconnecter du site ?", "Sign out of the site?", async () => { await API.deconnecter(); });
     case "Actualiser": repondre("J'actualise la page.", "Refreshing the page."); setTimeout(() => location.reload(), 900); return;
     case "Defiler": window.scrollBy({ top: (it.bas ? 1 : -1) * window.innerHeight * 0.7, behavior: "smooth" }); return repondre(it.bas ? "Je descends." : "Je monte.", it.bas ? "Scrolling down." : "Scrolling up.");
+    case "Boutique": return boutique(it);
     case "Bouton": return bouton(it.texte, ctx);
     default: return inconnu();
   }
@@ -357,6 +358,7 @@ async function ouvrirEcran(e) {
     case "AGENDA": return C_(ecranAgenda, "Agenda", "Voici l'agenda. Dites par exemple « rendez-vous avec Awa mardi à 10 h pour l'essayage ».", "Here is the calendar. Say for example « appointment with Awa on Tuesday at 10 for the fitting ».");
     case "PERSONNEL": return C_(ecranPersonnel, "Personnel", "Voici l'atelier et le personnel. Dites « confie la commande 25 à Bakary » ou « paie Bakary 15 000 ».", "Here are the workshop and staff.");
     case "NOUVEL_EMPLOYE": if (!(await carnetPret())) return; ouvrirPage(() => ecranEmploye(null), "Nouvel employé"); return repondre("Voici la fiche d'un nouvel employé.", "Here is a new employee form.");
+    case "JOURNAL": return C_(ecranJournal, "Journal de l'atelier", "Voici le journal de l'atelier : ce que les assistants ont fait.", "Here is the workshop log.");
     case "ESPACE_EMPLOYE": return C_(ecranEspaceEmploye, "Espace employé", "Voici l'espace employé.", "Here is the employee space.");
     case "STATISTIQUES": case "DEPENSES": return C_(ecranStatistiques, "Statistiques et dépenses", "Voici les statistiques et les dépenses. Demandez par exemple « combien j'ai encaissé ce mois ? » ou dites « dépense courant 12 000 ».", "Here are the statistics and expenses.");
     case "BOUTIQUE": return C_(ecranBoutique, "Boutique", "Voici la boutique : modèles, tissus, ventes et dépenses.", "Here is the shop: models, fabrics, sales and expenses.");
@@ -703,6 +705,7 @@ async function confier(k) {
   proposer(`Confier la commande N° ${c.numero} (${nomClient(c.clientId)}, ${c.nom}) à ${e.nom} ?`, `Assign order No. ${c.numero} (${nomClient(c.clientId)}, ${c.nom}) to ${e.nom}?`, async () => {
     const n = { ...c, employeId: e.id, confieLe: aujourdHui(), statut: c.statut === "EN_ATTENTE" ? "EN_COURS" : c.statut };
     await ecrireC("commandes", n, "commandes", "la commande confiée");
+    try { await publierConfie(n, c.employeId); } catch (e) {}
     repondre(`C'est fait : la commande ${c.numero} est confiée à ${e.nom}. Cochez dans la commande ce que l'employé peut voir (photos, mesures).`, `Done: order ${c.numero} is assigned to ${e.nom}.`);
   });
 }
@@ -733,7 +736,9 @@ async function statut(s) {
   const c = await commandeVisee(s.numero, s.client); if (!c) return;
   proposer(`La commande N° ${c.numero} (${nomClient(c.clientId)}, ${c.nom}) passe « ${NOMS_STATUT[s.statut][0]} ».${s.statut === "LIVREE" && reste(c) > 0 ? " Attention : il reste " + F(reste(c)) + " à payer." : ""}`,
     `Order No. ${c.numero} (${nomClient(c.clientId)}, ${c.nom}) becomes « ${NOMS_STATUT[s.statut][1]} ».`, async () => {
-      await ecrireC("commandes", { ...c, statut: s.statut }, "commandes", "le statut");
+      const n = { ...c, statut: s.statut };
+      await ecrireC("commandes", n, "commandes", "le statut");
+      try { await publierConfie(n, c.employeId); } catch (e) {}
       repondre("C'est fait.", "Done.");
     });
 }
@@ -776,6 +781,145 @@ async function formule(x) {
   if (x.t === "Expliquer" && x.mots && x.mots.length) return repondre(`J'ouvre les formules « ${G[2]} ». Choisissez la vidéo : l'étape « ${x.mots.join(" ")} » y est tracée et expliquée par la voix.`, `Opening the « ${G[2]} » formulas. Choose the video: the « ${x.mots.join(" ")} » step is drawn and explained there.`);
   repondre(`J'ouvre les formules « ${G[2]} ».`, `Opening the « ${G[2]} » formulas.`);
 }
+
+// ============================================================
+// LA BOUTIQUE À LA VOIX (comme VoixBoutique.kt) : rien n'est enregistré avant « valider »
+// ============================================================
+const mB = (x) => String(Math.round((x || 0) * 100) / 100).replace(".", ",") + " m";
+const nomTissu = (t) => { const n = t.nom || ""; return [n, ...[t.type, t.couleur].filter((x) => x && !B.simple(n).includes(B.simple(x)))].join(" "); };
+async function boutiquePrete() {
+  if (!(await carnetPret())) return false;
+  if (!B_PRET()) { try { await chargerBoutique(); } catch (e) { repondre("Je n'arrive pas à lire la boutique. Vérifiez Internet.", "I can't read the shop. Check the internet."); return false; } }
+  return true;
+}
+const B_PRET = () => BOUT().charge;
+const BOUT = () => (0, eval)("B");          // l'état de la boutique du site (const B dans index.html)
+async function unArticle(nom) {
+  const l = nom ? trouver(BOUT().articles, nom) : [];
+  if (l.length === 1) return l[0];
+  if (!BOUT().articles.length) { repondre("La boutique n'a encore aucun modèle. Dites par exemple « nouveau modèle robe wax prix 15 000 ».", "The shop has no models yet."); return null; }
+  repondre(l.length ? `Plusieurs modèles ressemblent à « ${nom} » : ${l.map((a) => a.nom).join(", ")}. Dites le nom complet.` : `Je n'ai pas trouvé le modèle « ${nom || "?"} ». Modèles : ${BOUT().articles.slice(0, 8).map((a) => a.nom).join(", ")}.`,
+    l.length ? `Several models look like « ${nom} »: ${l.map((a) => a.nom).join(", ")}. Say the full name.` : `I did not find the model « ${nom || "?"} ».`);
+  return null;
+}
+async function unTissu(nom) {
+  const l = nom ? trouver(BOUT().tissus, nom, nomTissu) : [];
+  if (l.length === 1) return l[0];
+  repondre(l.length ? `Plusieurs tissus ressemblent à « ${nom} » : ${l.map(nomTissu).join(", ")}. Dites le nom complet.` : `Je n'ai pas trouvé le tissu « ${nom || "?"} ».${BOUT().tissus.length ? " Tissus : " + BOUT().tissus.slice(0, 8).map((t) => t.nom).join(", ") + "." : " Dites « nouveau tissu bazin rouge 5 000 le mètre »."}`,
+    l.length ? `Several fabrics look like « ${nom} ». Say the full name.` : `I did not find the fabric « ${nom || "?"} ».`);
+  return null;
+}
+async function mouvement(o, delta, motif, commandeId, tissu) {
+  const mv = { id: uuid(), articleId: o.id, articleNom: o.nom, quantite: tissu ? 0 : delta, motif: motif + " (assistant vocal, site)", jour: aujourdHui(), quand: Date.now(), commandeId: commandeId || "", tissu: !!tissu, metres: tissu ? delta : 0 };
+  await API.ecrire("boutique_stock", mv.id, mv);
+}
+async function boutique(x) {
+  if (!(await boutiquePrete())) return;
+  const Bq = BOUT(), maj = () => { if (/^(Boutique|Shop)/.test(titrePage())) { try { ecranBoutique(); } catch (e) {} } };
+  switch (x.quoi) {
+    case "stock": {
+      if (!x.nom) return boutique({ quoi: "stockFaible" });
+      const a = trouver(Bq.articles, x.nom), t = trouver(Bq.tissus, x.nom, nomTissu);
+      if (a.length === 1) return repondre(`Il reste ${a[0].quantite || 0} pièce(s) de « ${a[0].nom} ».`, `${a[0].quantite || 0} piece(s) of « ${a[0].nom} » left.`);
+      if (t.length === 1) return repondre(`Il reste ${mB(t[0].metres)} de « ${nomTissu(t[0])} ».`, `${mB(t[0].metres)} of « ${nomTissu(t[0])} » left.`);
+      return repondre(`Je n'ai trouvé ni modèle ni tissu « ${x.nom} ».`, `I found no model or fabric « ${x.nom} ».`);
+    }
+    case "stockFaible": {
+      const a = Bq.articles.filter((z) => (z.quantite || 0) <= (z.seuil ?? 2)), t = Bq.tissus.filter((z) => (z.metres || 0) <= (z.seuil ?? 3));
+      if (!a.length && !t.length) return repondre("Rien ne manque : tous les stocks sont au-dessus de l'alerte.", "Nothing is missing: all stocks are above the alert.");
+      return repondre(`Stock bas : ${[...a.map((z) => `${z.nom} (${z.quantite || 0})`), ...t.map((z) => `${nomTissu(z)} (${mB(z.metres)})`)].join(", ")}.`, `Low stock: ${[...a.map((z) => `${z.nom} (${z.quantite || 0})`), ...t.map((z) => `${nomTissu(z)} (${mB(z.metres)})`)].join(", ")}.`);
+    }
+    case "production": {
+      const a = await unArticle(x.nom); if (!a) return;
+      return proposer(`${x.pieces} pièce(s) de « ${a.nom} » cousue(s) : le stock passe de ${a.quantite || 0} à ${(a.quantite || 0) + x.pieces}.`, `${x.pieces} piece(s) of « ${a.nom} » sewn: stock goes from ${a.quantite || 0} to ${(a.quantite || 0) + x.pieces}.`, async () => {
+        a.quantite = (a.quantite || 0) + x.pieces; await API.ecrire("boutique_articles", a.id, a); await mouvement(a, x.pieces, "Production"); maj();
+        repondre(`C'est enregistré : ${a.quantite} pièce(s) de « ${a.nom} » en stock.`, `Saved: ${a.quantite} piece(s) of « ${a.nom} » in stock.`);
+      });
+    }
+    case "corriger": {
+      if (x.metres) { const t = await unTissu(x.nom); if (!t) return;
+        return proposer(`Correction : « ${nomTissu(t)} » passe de ${mB(t.metres)} à ${mB(x.valeur)}.`, `Correction: « ${nomTissu(t)} » goes from ${mB(t.metres)} to ${mB(x.valeur)}.`, async () => { const d = x.valeur - (t.metres || 0); t.metres = x.valeur; await API.ecrire("boutique_tissus", t.id, t); await mouvement(t, d, "Correction du stock", "", true); maj(); repondre("C'est corrigé.", "Corrected."); }); }
+      const a = await unArticle(x.nom); if (!a) return;
+      return proposer(`Correction : « ${a.nom} » passe de ${a.quantite || 0} à ${x.valeur} pièce(s).`, `Correction: « ${a.nom} » goes from ${a.quantite || 0} to ${x.valeur} piece(s).`, async () => { const d = x.valeur - (a.quantite || 0); a.quantite = x.valeur; await API.ecrire("boutique_articles", a.id, a); await mouvement(a, d, "Correction du stock"); maj(); repondre("C'est corrigé.", "Corrected."); });
+    }
+    case "achatTissu": {
+      const t = await unTissu(x.nom); if (!t) return;
+      return proposer(`Achat de ${mB(x.metres)} de « ${nomTissu(t)} »${x.montant ? " pour " + F(x.montant) + " (dépense de la boutique)" : ""}. Le stock passe à ${mB((t.metres || 0) + x.metres)}.`, `Purchase of ${mB(x.metres)} of « ${nomTissu(t)} »${x.montant ? " for " + F(x.montant) : ""}.`, async () => {
+        t.metres = Math.round(((t.metres || 0) + x.metres) * 100) / 100; await API.ecrire("boutique_tissus", t.id, t); await mouvement(t, x.metres, "Achat de tissu", "", true);
+        if (x.montant) { const d = { id: uuid(), categorie: "Achat de tissu", montant: x.montant, jour: aujourdHui(), description: `${mB(x.metres)} de ${nomTissu(t)}`, archive: false, auteur: (E.atelier && E.atelier.nom) || "", auteurUid: E.uid, tissuId: t.id }; await API.ecrire("boutique_depenses", d.id, d); Bq.depenses.unshift(d); }
+        maj(); repondre(`C'est enregistré : ${mB(t.metres)} de « ${nomTissu(t)} » en stock.`, `Saved: ${mB(t.metres)} in stock.`);
+      });
+    }
+    case "retraitTissu": {
+      const t = await unTissu(x.nom); if (!t) return;
+      return proposer(`Retirer ${mB(x.metres)} de « ${nomTissu(t)} »${x.motif ? " (" + x.motif + ")" : ""} : il restera ${mB(Math.max(0, (t.metres || 0) - x.metres))}.`, `Remove ${mB(x.metres)} of « ${nomTissu(t)} ».`, async () => {
+        t.metres = Math.max(0, Math.round(((t.metres || 0) - x.metres) * 100) / 100); await API.ecrire("boutique_tissus", t.id, t); await mouvement(t, -x.metres, x.motif ? "Retrait : " + x.motif : "Retrait", "", true); maj();
+        repondre(`C'est fait : il reste ${mB(t.metres)}.`, `Done: ${mB(t.metres)} left.`);
+      });
+    }
+    case "depense": {
+      const cats = ["Achat de tissu", "Fil et mercerie", "Transport", "Loyer", "Électricité", "Publicité", "Autres"];
+      const cat = cats.find((c) => B_simple(c).split(" ").some((w) => w.length > 3 && B_simple(x.categorie || "").includes(w))) || (/fil|bouton|aiguille|mercerie/.test(x.categorie || "") ? "Fil et mercerie" : /courant|electricite/.test(x.categorie || "") ? "Électricité" : "Autres");
+      return proposer(`Dépense de la boutique : ${cat}${x.categorie && B_simple(cat) !== B_simple(x.categorie) ? " (" + x.categorie + ")" : ""}, ${F(x.montant)}.`, `Shop expense: ${cat}, ${F(x.montant)}.`, async () => {
+        const d = { id: uuid(), categorie: cat, montant: x.montant, jour: aujourdHui(), description: x.categorie || "", archive: false, auteur: (E.atelier && E.atelier.nom) || "", auteurUid: E.uid, tissuId: "" };
+        await API.ecrire("boutique_depenses", d.id, d); Bq.depenses.unshift(d); maj(); repondre("Dépense enregistrée.", "Expense saved.");
+      });
+    }
+    case "nouveauModele": {
+      if (!x.nom) return repondre("Dites le nom du modèle, par exemple « nouveau modèle robe wax prix 15 000 ».", "Say the model name.");
+      return proposer(`Nouveau modèle : « ${cap(x.nom)} »${x.prix ? ", prix " + F(x.prix) : ""}${x.stock ? ", " + x.stock + " pièce(s) en stock" : ""}.`, `New model: « ${cap(x.nom)} »${x.prix ? ", price " + F(x.prix) : ""}.`, async () => {
+        const a = { id: uuid(), nom: cap(x.nom), photos: [], description: "", prix: x.prix || 0, cout: 0, tailles: [], couleurs: [], quantite: x.stock || 0, seuil: 2, jour: aujourdHui(), archive: false, creeLe: Date.now(), tissuId: "", metresParPiece: 0 };
+        await API.ecrire("boutique_articles", a.id, a); Bq.articles.unshift(a); if (a.quantite) await mouvement(a, a.quantite, "Stock de départ"); maj(); repondre("Le modèle est ajouté à la boutique.", "The model is added to the shop.");
+      });
+    }
+    case "nouveauTissu": {
+      if (!x.nom) return repondre("Dites le nom du tissu, par exemple « nouveau tissu bazin rouge 5 000 le mètre ».", "Say the fabric name.");
+      return proposer(`Nouveau tissu : « ${cap(x.nom)} »${x.prixMetre ? ", " + F(x.prixMetre) + " le mètre" : ""}${x.metres ? ", " + mB(x.metres) + " en stock" : ""}.`, `New fabric: « ${cap(x.nom)} ».`, async () => {
+        const t = { id: uuid(), nom: cap(x.nom), photos: [], type: "", couleur: "", fournisseur: "", description: "", prixMetre: x.prixMetre || 0, coutMetre: 0, metres: x.metres || 0, seuil: 3, jour: aujourdHui(), archive: false, creeLe: Date.now() };
+        await API.ecrire("boutique_tissus", t.id, t); Bq.tissus.unshift(t); maj(); repondre("Le tissu est ajouté à la boutique.", "The fabric is added to the shop.");
+      });
+    }
+    case "vente": {
+      const tissu = x.metres != null;
+      const o = tissu ? await unTissu(x.nom) : await unArticle(x.nom); if (!o) return;
+      const client = x.client ? B.majuscules(x.client) : "Client";
+      const prixU = x.prix || (tissu ? o.prixMetre : o.prix) || 0, total = tissu ? Math.round(prixU * x.metres) : prixU * x.quantite;
+      const dispo = tissu ? (o.metres || 0) : (o.quantite || 0), voulu = tissu ? x.metres : x.quantite;
+      if (voulu > dispo + 0.001) return repondre(`Stock insuffisant : il reste ${tissu ? mB(dispo) : dispo + " pièce(s)"} de « ${o.nom} ». Notez d'abord la production ou l'achat.`, `Not enough stock: ${tissu ? mB(dispo) : dispo} left of « ${o.nom} ».`);
+      return proposer(`Vente : ${tissu ? mB(x.metres) + " de « " + nomTissu(o) + " »" : x.quantite + " × « " + o.nom + " »"} pour ${client}, total ${F(total)}${x.nonPaye ? ", pas encore payé" : ", payé"}.`, `Sale: ${tissu ? mB(x.metres) : x.quantite + " ×"} « ${o.nom} » for ${client}, total ${F(total)}.`, async () => {
+        const numero = Bq.commandes.reduce((m, z) => Math.max(m, z.numero || 0), 0) + 1, id = uuid();
+        const c = { id, numero, clientId: "", clientNom: client, telephone: "", articleId: o.id, articleNom: o.nom, taille: "", couleur: "", quantite: tissu ? 1 : x.quantite, prixUnitaire: prixU, coutUnitaire: tissu ? (o.coutMetre || 0) : (o.cout || 0),
+          encaisse: x.nonPaye ? 0 : total, statut: "LIVREE", jour: aujourdHui(), jourLivraison: aujourdHui(), note: "", stockRetire: tissu ? 0 : x.quantite, stockArticleId: o.id,
+          historique: [`${new Date().toLocaleDateString("fr-FR")} : Commande créée : Livrée (assistant vocal, site)`], archive: false, creeLe: Date.now(), genre: tissu ? "tissu" : "modele", metres: tissu ? x.metres : 0, metresRetires: tissu ? x.metres : 0 };
+        if (tissu) { o.metres = Math.round(((o.metres || 0) - x.metres) * 100) / 100; await API.ecrire("boutique_tissus", o.id, o); await mouvement(o, -x.metres, `Commande N° ${numero} : tissu vendu`, id, true); }
+        else { o.quantite = (o.quantite || 0) - x.quantite; await API.ecrire("boutique_articles", o.id, o); await mouvement(o, -x.quantite, `Commande N° ${numero} : pièces sorties`, id); }
+        await API.ecrire("boutique_commandes", c.id, c); Bq.commandes.unshift(c); maj();
+        repondre(`Vente N° ${numero} enregistrée. Il reste ${tissu ? mB(o.metres) : o.quantite + " pièce(s)"} de « ${o.nom} ».`, `Sale No. ${numero} saved. ${tissu ? mB(o.metres) : o.quantite} of « ${o.nom} » left.`);
+      });
+    }
+    case "statut": {
+      let l = Bq.commandes.filter((c) => c.statut !== "ANNULEE" || x.statut !== "ANNULEE");
+      if (x.numero != null) l = l.filter((c) => c.numero === x.numero); else if (x.client) l = l.filter((c) => scoreNom(c.clientNom || "", x.client) >= 1);
+      if (!l.length) return repondre("Je n'ai pas trouvé cette vente de la boutique.", "I did not find this shop sale.");
+      const c = l[0], NOMS = { EN_ATTENTE: "en attente", CONFIRMEE: "confirmée", EN_PREPARATION: "en préparation", LIVREE: "livrée", ANNULEE: "annulée" };
+      if (c.genre === "tissu" && x.statut === "ANNULEE") return repondre("L'annulation d'une vente de tissu se fait dans la page de la vente.", "Cancelling a fabric sale is done on the sale page.");
+      return proposer(`La vente N° ${c.numero} (${c.clientNom}, ${c.articleNom}) passe « ${NOMS[x.statut]} ».`, `Sale No. ${c.numero} (${c.clientNom}) becomes « ${x.statut.toLowerCase()} ».`, async () => {
+        const avant = c.statut, n = { ...c, statut: x.statut };
+        const retire = (s) => s === "CONFIRMEE" || s === "EN_PREPARATION" || s === "LIVREE";
+        const a = Bq.articles.find((z) => z.id === (c.stockArticleId || c.articleId));
+        if (c.genre !== "tissu" && a) {
+          if (retire(avant) && !retire(x.statut) && c.stockRetire) { a.quantite = (a.quantite || 0) + c.stockRetire; await API.ecrire("boutique_articles", a.id, a); await mouvement(a, c.stockRetire, `Commande N° ${c.numero} : pièces remises en stock`, c.id); n.stockRetire = 0; }
+          else if (!retire(avant) && retire(x.statut)) { a.quantite = (a.quantite || 0) - (c.quantite || 1); await API.ecrire("boutique_articles", a.id, a); await mouvement(a, -(c.quantite || 1), `Commande N° ${c.numero} : pièces sorties`, c.id); n.stockRetire = c.quantite || 1; n.stockArticleId = a.id; }
+        }
+        if (x.statut === "LIVREE" && !n.jourLivraison) n.jourLivraison = aujourdHui();
+        n.historique = [...(c.historique || []), `${new Date().toLocaleDateString("fr-FR")} : Statut : ${NOMS[avant] || avant} → ${NOMS[x.statut]} (assistant vocal, site)`];
+        await API.ecrire("boutique_commandes", n.id, n); Object.assign(c, n); maj(); repondre("C'est fait.", "Done.");
+      });
+    }
+  }
+  inconnu();
+}
+const B_simple = (t) => B.simple(t);
 
 // ============================================================
 // LES BOUTONS DE N'IMPORTE QUELLE PAGE, ET « OÙ SUIS-JE ? »
@@ -838,7 +982,13 @@ function aide() {
 • « Rendez-vous avec Awa mardi à 10 h pour l'essayage »
 • « Dépense courant 12 000 », « paie Bakary 15 000 »
 • « Combien j'ai encaissé ce mois ? », « mon bénéfice », « commandes à livrer cette semaine », « qui me doit de l'argent ? », « mes rendez-vous de demain »
-• « Formules de pantalon », « explique la fourche du pantalon », « astuces », « boutique », « réglages », « logo »
+• « Formules de pantalon », « explique la fourche du pantalon », « astuces », « boutique », « réglages », « logo », « journal »
+🏪 Boutique
+• « Vendu 2 robes wax à Awa », « vendu 3 mètres de bazin à Fanta » (ajoutez « pas encore payé » si besoin)
+• « 5 robes wax cousues », « achat de bazin 20 mètres 60 000 », « retire 2 mètres de bazin »
+• « Combien il reste de robes wax ? », « qu'est-ce qui manque ? », « en vrai il reste 3 robes wax »
+• « Dépense boutique transport 2 000 », « la vente d'Awa est livrée », « vente 12 annulée »
+• « Nouveau modèle robe wax prix 15 000 », « nouveau tissu bazin rouge 5 000 le mètre »
 🧭 Partout
 • « Où suis-je ? » : je lis la page et je dis quoi faire
 • Le nom d'un bouton pour appuyer dessus ; « reviens » ; « accueil » ; « descends »
@@ -858,6 +1008,8 @@ function aide() {
 • « Sylvie's orders », « order 25 », « find Awa », « Sylvie paid 5000 », « order 25 is delivered », « assign order 25 to Bakary »
 • « Appointment with Awa on Tuesday at 10 for the fitting », « expense electricity 12000 », « pay Bakary 15000 »
 • « How much did I earn this month? », « orders to deliver this week », « who owes me money? »
+🏪 Shop
+• « Sold 2 wax dresses to Awa », « 5 wax dresses sewn », « how many wax dresses are left? », « what is missing? »
 🧭 Everywhere
 • « Where am I? »: I read the page and say what to do
 • A button name to press it; « go back »; « home »
