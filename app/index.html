@@ -333,7 +333,8 @@ const MODELES_JUPE = [
 const MODELES_HAUT = { Robe: [["RobeCorset", "Corset"], ["RobeBustier", "Bustier"]], Haut: [["HautCorset", "Corset"], ["HautBustier", "Bustier"]] };
 
 // ---------------- état ----------------
-const E = { uid: null, compte: "", atelier: null, clients: [], fiches: {}, champs: CHAMPS_DEFAUT, carnet: null, tap: null, charge: false, pile: [] };
+const atelierId = () => E.atelierOuvert || E.uid;   // l'atelier ouvert : le sien, ou celui du patron (assistant)
+const E = { uid: null, atelierOuvert: null, role: "proprietaire", acces: null, compte: "", atelier: null, clients: [], fiches: {}, champs: CHAMPS_DEFAUT, carnet: null, tap: null, charge: false, pile: [] };
 
 // ---------------- outils ----------------
 const $ = (s, r = document) => r.querySelector(s);
@@ -448,13 +449,13 @@ const API = {
   },
   async connecterGoogle() { const g = new firebase.auth.GoogleAuthProvider(); g.setCustomParameters({ prompt: "select_account" }); await auth.signInWithPopup(g); },
   async deconnecter() { await auth.signOut(); },
-  racine() { return db.collection("utilisateurs").doc(E.uid); },
+  racine() { return db.collection("utilisateurs").doc(atelierId()); },
   async chargerTout() {
     const r = API.racine();
     const [cl, fi, ch, at, ab, tab] = await Promise.all([
       r.collection("clients").get(), r.collection("fiches").get(),
       r.collection("reglages").doc("champs").get().catch(() => null), r.collection("reglages").doc("atelier").get().catch(() => null),
-      db.collection("abonnements").doc(E.uid).get().catch(() => null), db.collection("tapAbonnements").doc(E.uid).get().catch(() => null)
+      db.collection("abonnements").doc(atelierId()).get().catch(() => null), db.collection("tapAbonnements").doc(E.uid).get().catch(() => null)
     ]);
     const lire = (d) => { if (d.get("s") === true) return null; const j = d.get("j"); if (!j) return null; try { return JSON.parse(j); } catch (e) { return null; } };
     E.clients = cl.docs.map(lire).filter((c) => c && c.nom).sort((a, b) => a.nom.toLowerCase().localeCompare(b.nom.toLowerCase()));
@@ -469,6 +470,7 @@ const API = {
     b.set(r.collection(liste).doc(id), { j: JSON.stringify(objet), m: now });
     b.set(r.collection("etat").doc("sauvegarde"), { jeton: uuid(), m: now });
     await b.commit();
+    if (window.CARNET_PLUS3) CARNET_PLUS3.noterJournal(liste, objet, false);
   },
   async jeton() { return auth.currentUser ? auth.currentUser.getIdToken() : ""; },
   async calculer(demande) {
@@ -535,7 +537,10 @@ function ouvrirMenu() {
     <button data-m="reglages">⚙ Réglages</button>
     <button data-m="langue">🌍 ${LANGUE === "en" ? "Français" : "English"} · ${UNITE === "in" ? "in" : "cm"}</button>
     <button data-m="telech">⬇ Télécharger les applications</button>
-    <button data-m="sortir">🚪 Se déconnecter</button>`;
+    <button data-m="atelier">🔄 Changer d'atelier</button>
+    <button data-m="recu">📥 Modèle reçu</button>
+    <button data-m="sortir">🚪 Se déconnecter</button>
+    <button data-m="supCompte">🗑 Supprimer mon compte</button>`;
   $("#menu").classList.remove("cache"); $("#btnMenu").setAttribute("aria-expanded", "true");
   const fermer = () => { $("#menu").classList.add("cache"); $("#btnMenu").setAttribute("aria-expanded", "false"); };
   $("#menuFond").onclick = fermer;
@@ -562,7 +567,11 @@ function ouvrirMenu() {
     annonces: () => aller(page(ecranAnnonces, "Annonces"), "Annonces"),
     reglages: () => aller(page(ecranReglages, "Réglages"), "Réglages"),
     telech: () => aller(page(() => { ecran(`<button class="btn guide principal" data-guide="telech">🎬 Vidéo : comment télécharger l'APK et payer</button>` + boutonsTelecharger()); brancherTelecharger(); }, "Télécharger"), "Télécharger"),
-    sortir: () => API.deconnecter() };
+    sortir: () => API.deconnecter(),
+    atelier: () => aller(page(CARNET_PLUS3.ecranChangerAtelier, "Changer d'atelier"), "Changer d'atelier"),
+    recu: () => aller(page(CARNET_PLUS3.ecranModeleRecu, "Modèle reçu"), "Modèle reçu"),
+    supCompte: () => aller(page(CARNET_PLUS3.ecranSupprimerCompte, "Supprimer mon compte"), "Supprimer mon compte") };
+  if (CARNET_PLUS3.estAssistant()) ["stats", "reglages"].forEach((k) => { const b = $(`#menuPanneau [data-m="${k}"]`); if (b) b.remove(); });
   $("#menuPanneau").querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { fermer(); arreterVideo(); ac[b.dataset.m](); });
 }
 $("#btnMenu").onclick = ouvrirMenu;
@@ -634,7 +643,7 @@ async function quandCompte(u) {
   E.uid = u.uid;
   E.compte = (u.email || "").endsWith("@" + DOMAINE_TECHNIQUE) ? "+" + u.email.split("@")[0] : (u.email || "");
   ecran('<div class="charge">Lecture de vos clients…</div>');
-  try { await API.chargerTout(); }
+  try { if (window.CARNET_PLUS3) await CARNET_PLUS3.avantChargement(); await API.chargerTout(); }
   catch (e) { ecran('<div class="bandeau erreur">Vos données n\'ont pas pu être lues. Vérifiez Internet puis rechargez la page.</div><button class="btn" onclick="location.reload()">Recharger</button>'); return; }
   E.pile = []; aller(page(ecranAccueil, "TAP et Carnet de mesure"));
   compterNouvellesAstuces();
@@ -847,7 +856,7 @@ function ecranEspaceCarnet() {
   $("#astC").onclick = ouvrirEcran(ecranAstuces, "Astuces");
   $("#annC").onclick = ouvrirEcran(ecranAnnonces, "Annonces");
   $("#regC").onclick = ouvrirEcran(ecranReglages, "Réglages");
-  brancherActualiser(ecranEspaceCarnet);
+  brancherActualiser(ecranEspaceCarnet); CARNET_PLUS3.limiterEspace();
 }
 
 // ---------------- clients ----------------
@@ -971,6 +980,7 @@ async function supprimerCarnet(liste, objet) {
   b.set(r.collection(liste).doc(objet.id), { j: JSON.stringify(objet), m: now, s: true });
   b.set(r.collection("etat").doc("sauvegarde"), { jeton: uuid(), m: now });
   await b.commit();
+  if (window.CARNET_PLUS3) CARNET_PLUS3.noterJournal(liste, objet, true);
 }
 const nomClient = (id) => { const c = E.clients.find((x) => x.id === id); return c ? c.nom : "Client supprimé"; };
 const nomEmploye = (id) => { const e = C.employes.find((x) => x.id === id); return e ? e.nom : ""; };
@@ -1063,7 +1073,7 @@ function ecranCommande(cmd, clientPre) {
       retour(); if (!cmd) aller(page(() => ecranCommande(n), "Commande N° " + n.numero), "Commande N° " + n.numero);
     } catch (e) { champsMessage("L'enregistrement a échoué. Vérifiez Internet."); $("#ok").disabled = false; $("#ok").textContent = "Enregistrer"; }
   };
-  brancherModele(c, cmd); CARNET_PLUS.commandePlus();
+  brancherModele(c, cmd); CARNET_PLUS.commandePlus(); CARNET_PLUS3.recusDansCommande();
   if (!cmd) return;
   const recharger = () => { E.pile.pop(); aller(page(() => ecranCommande(c), "Commande N° " + c.numero), "Commande N° " + c.numero); };
   $("#addv").onclick = async () => { const mt = entier($("#mv").value); if (!mt) return; const v = { id: uuid(), commandeId: c.id, montant: mt, jour: aujourdHui() }; try { await API.ecrire("versements", v.id, v); C.versements.push(v); recharger(); } catch (e) { alert("Enregistrement impossible."); } };
@@ -1245,7 +1255,7 @@ function brancherModele(c, cmd) {
 }
 /** Envoie à l'employé ce qu'il doit voir de cette commande (comme Equipe.publication de Carnet IA). */
 async function publierConfie(c, ancienEmploye) {
-  const emps = db.collection("ateliers").doc(E.uid).collection("employes");
+  const emps = db.collection("ateliers").doc(atelierId()).collection("employes");
   if (ancienEmploye && ancienEmploye !== c.employeId) { try { await emps.doc(ancienEmploye).collection("confies").doc(c.id).delete(); } catch (e) {} }
   if (!c.employeId) return;
   const emp = emps.doc(c.employeId), d = await emp.get().catch(() => null);
@@ -1306,9 +1316,9 @@ function ecranPersonnel() {
     ecran(`<div class="carte liste" id="liste">${C.employes.length ? C.employes.slice().sort((a, b) => a.nom.localeCompare(b.nom)).map((e) => {
         const att = C.travaux.filter((t) => t.employeId === e.id && !t.valide).reduce((s, t) => s + (t.quantite || 1), 0);
         return `<div class="client" data-id="${esc(e.id)}" role="button" tabindex="0"><span>${esc(e.nom)}<br><span class="doux">${(MODES_PAIE.find(([k]) => k === e.modePaie) || MODES_PAIE[0])[1]}${e.modePaie === "CONFECTION" ? " · prix selon le modèle" : " · " + fcfa(e.montant)}</span></span><span class="doux">${att ? att + " à valider" : ""}</span></div>`; }).join("")
-        : '<p class="doux">Aucun employé.</p>'}</div><button class="btn principal" id="nouv">+ Nouvel employé</button>`);
+        : '<p class="doux">Aucun employé.</p>'}</div>${CARNET_PLUS3.estAssistant() ? "" : '<button class="btn principal" id="nouv">+ Nouvel employé</button>'}`);
     document.querySelectorAll("#liste .client").forEach((el) => el.onclick = () => { const e = C.employes.find((x) => x.id === el.dataset.id); aller(page(() => ecranEmploye(e), e.nom), e.nom); });
-    $("#nouv").onclick = () => aller(page(() => ecranEmploye(null), "Nouvel employé"), "Nouvel employé");
+    if ($("#nouv")) $("#nouv").onclick = () => aller(page(() => ecranEmploye(null), "Nouvel employé"), "Nouvel employé");
     $("#ecran").insertAdjacentHTML("beforeend", `<button class="btn" id="journalB">📜 Journal de l'atelier (ce que les assistants ont fait)</button>`);
     $("#journalB").onclick = () => aller(page(ecranJournal, "Journal de l'atelier"), "Journal de l'atelier");
   });
@@ -1388,7 +1398,8 @@ function ecranEmploye(emp) {
     for (const c of C.commandes.filter((x) => x.employeId === e.id)) { const n = { ...c, employeId: "" }; await API.ecrire("commandes", n.id, n); Object.assign(c, n); }
     await supprimerCarnet("employes", e);
     C.travaux = C.travaux.filter((x) => x.employeId !== e.id); C.paiements = C.paiements.filter((x) => x.employeId !== e.id); C.employes = C.employes.filter((x) => x.id !== e.id); retour();
-  };  if (emp) { $("#ecran").insertAdjacentHTML("beforeend", '<div id="accesEmp"></div>'); CARNET_PLUS2.accesEmploye(e, $("#accesEmp")); }
+  };  if (emp && !CARNET_PLUS3.estAssistant()) { $("#ecran").insertAdjacentHTML("beforeend", '<div id="accesEmp"></div>'); CARNET_PLUS2.accesEmploye(e, $("#accesEmp")); }
+  CARNET_PLUS3.limiterPersonnel();
 }
 
 // ---------------- TAP : choix, mesures, patron ----------------
@@ -2824,6 +2835,8 @@ function ecranBoutique() {
     const o = B.onglet;
     ecran(`<div class="onglets" role="tablist">${[["articles", "👗 Modèles"], ["tissus", "🧵 Tissus"], ["ventes", "🛍 Ventes"], ["argent", "💰 Argent"]].map(([k, n]) => `<button role="tab" aria-selected="${o === k}" class="${o === k ? "actif" : ""}" data-ob="${k}">${n}</button>`).join("")}</div><div id="corpsB"></div>`);
     document.querySelectorAll("[data-ob]").forEach((b) => b.onclick = () => { B.onglet = b.dataset.ob; ecranBoutique(); });
+    if (CARNET_PLUS3.estAssistant() && o === "argent") { B.onglet = "articles"; return ecranBoutique(); }
+    CARNET_PLUS3.limiterBoutique();
     const z = $("#corpsB");
     if (o === "articles") {
       z.innerHTML = `<div class="rangee"><button class="btn principal" id="nvA">+ Nouveau modèle</button><button class="btn" id="propA">📤 Proposer aux clients</button></div><div class="carte liste" style="margin-top:10px">${B.articles.length ? B.articles.map((a) => `<div class="client" data-a="${esc(a.id)}" role="button" tabindex="0">
@@ -2885,7 +2898,7 @@ function ecranArticle(art) {
     <div class="grille">${champ("aQte", "Pièces en stock", a.quantite, "", 'inputmode="numeric"')}${champ("aSeuil", "Alerte stock bas à", a.seuil ?? 2, "", 'inputmode="numeric"')}</div>
     ${champ("aTailles", "Tailles (séparées par des virgules)", (a.tailles || []).join(", "))}${champ("aCouleurs", "Couleurs (séparées par des virgules)", (a.couleurs || []).join(", "))}
     <div id="err" class="bandeau erreur cache"></div><button class="btn principal" id="aOk">Enregistrer</button>${art ? '<button class="btn" id="aProp">📤 Proposer aux clients (WhatsApp)</button><button class="btn" id="aSup">🗑 Retirer de la boutique</button>' : ""}</div>`);
-  BOUTIQUE_PLUS.galerie(a, $("#galBout"));
+  BOUTIQUE_PLUS.galerie(a, $("#galBout")); CARNET_PLUS3.limiterBoutique();
   $("#ecran").insertAdjacentHTML("beforeend", '<div id="stockArt"></div>'); CARNET_PLUS.ficheArticle(a, art, $("#stockArt"));
   if ($("#aProp")) $("#aProp").onclick = () => aller(page(() => BOUTIQUE_PLUS.ecranProposer([a.id]), "Proposer aux clients"), "Proposer aux clients");
   const liste = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
@@ -2910,7 +2923,7 @@ function ecranTissu(tis) {
     <div class="grille">${champ("tMet", "Mètres en stock", String(t.metres || 0).replace(".", ","), "", 'inputmode="decimal"')}${champ("tSeuil", "Alerte à (mètres)", String(t.seuil ?? 3).replace(".", ","), "", 'inputmode="decimal"')}</div>
     <label for="tDesc">Description</label><textarea id="tDesc" rows="2">${esc(t.description)}</textarea>
     <div id="err" class="bandeau erreur cache"></div><button class="btn principal" id="tOk">Enregistrer</button>${tis ? '<button class="btn" id="tProp">📤 Proposer aux clients (WhatsApp)</button><button class="btn" id="tSupT">🗑 Retirer de la boutique</button>' : ""}</div>`);
-  BOUTIQUE_PLUS.galerie(t, $("#galBout"));
+  BOUTIQUE_PLUS.galerie(t, $("#galBout")); CARNET_PLUS3.limiterBoutique();
   if (tis) { $("#ecran").insertAdjacentHTML("beforeend", '<div id="stockTis"></div>'); CARNET_PLUS.ficheTissu(tis, $("#stockTis")); }
   if ($("#tProp")) $("#tProp").onclick = () => aller(page(() => BOUTIQUE_PLUS.ecranProposer(["t:" + t.id]), "Proposer aux clients"), "Proposer aux clients");
   bouton($("#tOk"), "Enregistrement…", async () => {
@@ -3218,6 +3231,7 @@ catch (e) { ecran('<div class="bandeau erreur">Le site n\'a pas pu démarrer. Re
 <script src="boutique-plus.js"></script>
 <script src="carnet-plus.js"></script>
 <script src="carnet-plus2.js"></script>
+<script src="carnet-plus3.js"></script>
 <script src="assistant-tables.js"></script>
 <script src="cerveau.js"></script>
 <script src="assistant.js"></script>

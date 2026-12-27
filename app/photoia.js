@@ -294,7 +294,7 @@ async function compteur() {
 async function compterPhoto() {
   const c = await compteur(); if (c.etat.statut === "ADMIN" || !E.uid) return;
   const nb = c.utilisees + 1; E.carnet = { ...(E.carnet || {}), photosCle: c.cle, photosNb: nb };
-  const ref = db.collection("abonnements").doc(E.uid);
+  const ref = db.collection("abonnements").doc(atelierId());
   try {
     await db.runTransaction(async (t) => { const d = await t.get(ref); const x = d.exists ? d.data() : {}; const enLigne = x.photosCle === c.cle ? Number(x.photosNb) || 0 : 0; t.update(ref, { photosCle: c.cle, photosNb: Math.max(enLigne + 1, nb) }); });
   } catch (e) { console.warn("compteur photos", e); }
@@ -305,7 +305,7 @@ let JETON = null;
 async function laissezPasser() {
   if (JETON && JETON.fin > Date.now() + 60000) return JETON.token;
   let r;
-  try { r = await fetch(URL_CALCUL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jetonIA: true, idToken: await API.jeton(), atelier: E.uid }) }); }
+  try { r = await fetch(URL_CALCUL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jetonIA: true, idToken: await API.jeton(), atelier: atelierId() }) }); }
   catch (e) { throw new Error("Pas d'accès à internet. Vérifiez la connexion, puis réessayez."); }
   let d = {}; try { d = await r.json(); } catch (e) {}
   if (!r.ok || !d.token) throw new Error(d.erreur || `La mesure IA n'a pas pu être autorisée (code ${r.status}). Réessayez dans quelques minutes.`);

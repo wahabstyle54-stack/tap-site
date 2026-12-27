@@ -109,7 +109,7 @@ function ecranProposer(ids) {
         <div class="rangee">${fichiersOk ? '<button class="btn" id="prAutreP">🖼 Avec photos</button>' : ""}<button class="btn" id="prAutreT">💬 Texte</button></div></div>
       ${message ? `<div class="bandeau">${esc(message)}</div>` : ""}
       <p class="doux">WhatsApp s'ouvre avec le message prêt : c'est vous qui appuyez sur « Envoyer ». Chaque proposition est notée dans l'historique de la boutique.</p>`);
-    chargerPhotos();
+    chargerPhotos(); CARNET_PLUS3.contactsProposer();
     document.querySelectorAll("[data-ch]").forEach((c) => c.onchange = () => { if (c.checked) choisis.add(c.dataset.ch); else choisis.delete(c.dataset.ch); message = ""; dessiner(); });
     $("#prCherche").oninput = (ev) => { mot = ev.target.value; const pos = ev.target.selectionStart; dessiner(); const i = $("#prCherche"); i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} };
     const dest = (id) => { const c = E.clients.find((x) => x.id === id); return { clientId: c.id, nom: c.nom, telephone: c.telephone, cle: c.id }; };
