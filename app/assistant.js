@@ -51,7 +51,7 @@ style.textContent = `
 #assPan .parler.on{background:#1b5e20!important}
 .ass-rempli{outline:3px solid #2e7d32!important;background:#eaf7ea!important;transition:background .4s}
 .ass-montre{outline:3px solid #B7791F!important;outline-offset:2px}
-@media (max-width:600px){#assPan{bottom:86px;max-height:66vh}}
+@media (max-width:600px){#assPan{bottom:86px;max-height:46vh}#assPan .tete b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#assPan .tete button{padding:4px 8px}}
 @media (min-width:900px){#assPan{left:auto;right:16px;transform:none;width:420px;bottom:92px;max-height:62vh}}
 #assPan.petit .corps{max-height:96px}
 #assPan.petit .corps>*:not(:last-child){display:none}
