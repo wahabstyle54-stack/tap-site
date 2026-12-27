@@ -392,12 +392,14 @@ function traduireEN(t, el) {
 }
 function traduireArbre(racine) {
   if (!EN() || !racine) return;
+  { const el = racine.nodeType === 1 ? racine : racine.parentNode; if (el && el.closest && el.closest("[data-nt]")) return; }   // l'assistant vocal écrit lui-même dans la bonne langue
   if (racine.nodeType === 3) { const p = racine.parentNode; if (p && !/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) { const x = traduireEN(racine.data, p); if (x !== racine.data) racine.data = x; } return; }
   if (racine.nodeType !== 1) return;
   const w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   for (let n = racine; n; n = w.nextNode()) {
-    if (n.nodeType === 3) { const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName) || p.isContentEditable) continue; const x = traduireEN(n.data, p); if (x !== n.data) n.data = x; }
+    if (n.nodeType === 3) { const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName) || p.isContentEditable || (p.closest && p.closest("[data-nt]"))) continue; const x = traduireEN(n.data, p); if (x !== n.data) n.data = x; }
     else if (n.nodeType === 1) {
+      if (n.closest("[data-nt]")) continue;
       for (const a of ["placeholder", "title", "aria-label"]) { const v = n.getAttribute(a); if (v) { const x = traduireEN(v, n); if (x !== v) n.setAttribute(a, x); } }
       if (n.nodeName === "OPTION" && n.firstChild == null && n.label) { /* rien */ }
     }
@@ -2985,5 +2987,8 @@ function fAppliquer() { const s = document.querySelector("#fDessin svg"); if (s)
 try { API.init(); }
 catch (e) { ecran('<div class="bandeau erreur">Le site n\'a pas pu démarrer. Rechargez la page.</div>'); }
 </script>
+<script src="assistant-tables.js"></script>
+<script src="cerveau.js"></script>
+<script src="assistant.js"></script>
 </body>
 </html>
