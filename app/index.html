@@ -520,6 +520,7 @@ function ouvrirMenu() {
     <button data-m="agenda">📅 Agenda</button>
     <button data-m="perso">👥 Personnel</button>
     <button data-m="emp">🧵 Espace employé</button>
+    <button data-m="rejoindre">🔑 Rejoindre un atelier (code)</button>
     <button data-m="boutique">🛍 Boutique</button>
     <button data-m="stats">📊 Statistiques et dépenses</button>
     <button data-m="formules">🎓 Vidéos des formules</button>
@@ -547,6 +548,7 @@ function ouvrirMenu() {
     perso: () => aller(page(ecranPersonnel, "Personnel"), "Personnel"),
     emp: () => aller(page(ecranEspaceEmploye, "Espace employé"), "Espace employé"),
     abos: () => aller(page(ecranAbonnements, "Mes abonnements"), "Mes abonnements"),
+    rejoindre: () => aller(page(() => { ecran(""); CARNET_PLUS2.rejoindreAtelier($("#ecran"), () => aller(page(ecranEspaceEmploye, "Espace employé"), "Espace employé")); }, "Rejoindre un atelier"), "Rejoindre un atelier"),
     photoIA: () => carnetAbonne() ? aller(page(() => PHOTO_IA.ecran(null, false), "Mesures photo IA"), "Mesures photo IA") : aller(page(reserveCarnet, "Mesures photo IA"), "Mesures photo IA"),
     langue: () => { stocker.ecrire("langue", LANGUE === "en" ? "fr" : "en"); location.reload(); },
     guideTap: () => lancerGuide("tap"), guideCarnet: () => lancerGuide("carnet"), guidePay: () => lancerGuide("telech"),
@@ -652,7 +654,7 @@ function ecranConnexion() {
     <p class="doux" style="margin-top:14px">Pas encore de compte ? Créez-le gratuitement dans l'application
       <a href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">Carnet IA</a>.</p>
   </div>${boutonsTelecharger()}`);
-  brancherTelecharger();
+  brancherTelecharger(); CARNET_PLUS2.connexionPlus();
   const err = (m) => { const e = $("#err"); e.textContent = m; e.classList.toggle("cache", !m); };
   $("#go").onclick = async () => {
     err("");
@@ -852,7 +854,9 @@ function ecranEspaceCarnet() {
 function ecranClients() {
   ecran(`<input id="cherche" placeholder="Chercher un client (nom ou numéro)" aria-label="Chercher un client">
     <div class="carte liste" id="liste" style="margin-top:10px"></div>
-    <button class="btn principal" id="nouveau">+ Nouveau client</button>`);
+    <button class="btn principal" id="nouveau">+ Nouveau client</button>
+    <button class="btn" id="grilleT" style="background:#BDBDBD;color:#212121;font-weight:700">📐 Taille standard (recherche par taille)</button>`);
+  $("#grilleT").onclick = () => aller(page(() => CARNET_PLUS2.ecranGrilleTailles(), "Recherche par taille"), "Recherche par taille");
   const dessiner = () => {
     const q = $("#cherche").value.trim().toLowerCase();
     const l = E.clients.filter((c) => !q || c.nom.toLowerCase().includes(q) || String(c.telephone || "").includes(q) || String(c.numero || "").includes(q));
@@ -891,6 +895,7 @@ function ecranFiche(client) {
     ${client ? '<button class="btn" id="tailleStd" style="background:#BDBDBD;color:#212121;font-weight:700">📐 Taille standard</button>' : ""}
     ${client ? '<button class="btn" id="tracer">✂ Tracer un patron pour ce client</button><div id="ficheExtras"></div>' : ""}`);
   if (client) CARNET_PLUS.ficheClient(client, $("#ficheExtras"));
+  CARNET_PLUS2.videosMesures();
   if ($("#tailleStd")) $("#tailleStd").onclick = () => aller(page(() => PHOTO_IA.ecranTailleStandard(client), "Taille standard"), "Taille standard");
   if ($("#photoIAc")) $("#photoIAc").onclick = () => { if (!carnetAbonne()) return aller(page(reserveCarnet, "Mesures photo IA"), "Mesures photo IA"); const re = !!(fiche && fiche.photoIA); aller(page(() => PHOTO_IA.ecran(client, re), re ? "Remesurer par photo IA" : "Mesures photo IA"), re ? "Remesurer par photo IA" : "Mesures photo IA"); };
   $("#genre").value = genre; $("#cat").value = cat;
@@ -1383,7 +1388,7 @@ function ecranEmploye(emp) {
     for (const c of C.commandes.filter((x) => x.employeId === e.id)) { const n = { ...c, employeId: "" }; await API.ecrire("commandes", n.id, n); Object.assign(c, n); }
     await supprimerCarnet("employes", e);
     C.travaux = C.travaux.filter((x) => x.employeId !== e.id); C.paiements = C.paiements.filter((x) => x.employeId !== e.id); C.employes = C.employes.filter((x) => x.id !== e.id); retour();
-  };
+  };  if (emp) { $("#ecran").insertAdjacentHTML("beforeend", '<div id="accesEmp"></div>'); CARNET_PLUS2.accesEmploye(e, $("#accesEmp")); }
 }
 
 // ---------------- TAP : choix, mesures, patron ----------------
@@ -1451,7 +1456,8 @@ async function ecranEspaceEmploye(choisi) {
   if (!ateliers.length) {
     ecran(`<div class="carte"><h3>🧵 Espace employé</h3>
       <p>Ce compte n'est employé dans aucun atelier.</p>
-      <p class="doux">Pour devenir employé, le propriétaire de l'atelier vous ajoute dans Personnel, puis vous entrez le code de l'atelier dans l'application Carnet IA (Mon compte). Votre espace apparaît alors ici aussi.</p></div>`);
+      <p class="doux">Pour devenir employé, le propriétaire de l'atelier vous ajoute dans Personnel et vous donne un code. Entrez-le ci-dessous (ou dans l'application Carnet IA, Mon compte) : votre espace apparaît alors ici.</p></div>`);
+    CARNET_PLUS2.rejoindreAtelier($("#ecran"), () => ecranEspaceEmploye());
     return;
   }
   const ac = choisi || ateliers[0];
@@ -2581,7 +2587,7 @@ function ecranReglages() {
       try { await sauverChamps(bruts().filter((x) => x.id !== c.id)); dessinerChamps(); } catch (e) { champsMessage("Suppression impossible. Vérifiez Internet."); }
     });
   };
-  dessinerChamps();
+  dessinerChamps(); CARNET_PLUS2.champsPlus();
   bouton($("#rAjout"), "Ajout…", async () => {
     const nom = valeurDe("rNouveau");
     if (!nom) { champsMessage("Écrivez le nom du nouveau champ."); $("#rAjout").disabled = false; $("#rAjout").textContent = "+ Ajouter le champ"; return; }
@@ -3211,6 +3217,7 @@ catch (e) { ecran('<div class="bandeau erreur">Le site n\'a pas pu démarrer. Re
 <script src="photoia.js"></script>
 <script src="boutique-plus.js"></script>
 <script src="carnet-plus.js"></script>
+<script src="carnet-plus2.js"></script>
 <script src="assistant-tables.js"></script>
 <script src="cerveau.js"></script>
 <script src="assistant.js"></script>
