@@ -75,6 +75,16 @@ D Écrire le code d'atelier reçu (8 lettres et chiffres), puis toucher « Véri
 O Le code d'atelier envoyé par le patron. | The workshop code sent by the owner.
 A Un code sert une seule fois, pendant 7 jours. S'il ne marche plus, demandez-en un nouveau au patron. | A code works only once, for 7 days. If it does not work, ask the owner for a new one.
 `);
+  def("numMdp", `
+T 📱 Mon numéro et mot de passe | 📱 My number and password
+P Ajouter votre numéro et un mot de passe à un compte ouvert avec Google. | Add your number and a password to an account opened with Google.
+P Ensuite, vous connecter avec le numéro et le mot de passe, sur iPhone ou sur un autre téléphone. | Then sign in with the number and the password, on iPhone or on another phone.
+D Écrire votre numéro, le mot de passe deux fois, puis toucher « Ajouter ». | Write your number, the password twice, then tap « Add ».
+O Le numéro de téléphone (9 à 15 chiffres). | The phone number (9 to 15 digits).
+O Le mot de passe : 6 caractères au moins, écrit deux fois pareil. | The password: at least 6 characters, written the same twice.
+A C'est le même compte : vous retrouvez les mêmes clients, mesures et patrons, dans le site et dans les applications. | It is the same account: you find the same clients, measurements and patterns, in the website and in the apps.
+A Si votre compte a déjà un mot de passe, la page le dit : connectez-vous simplement avec votre numéro. | If your account already has a password, the page says so: just sign in with your number.
+`);
   def("changerAtelier", `
 T 🔄 Changer d'atelier | 🔄 Change workshop
 P Passer de votre atelier à l'atelier où vous êtes employé ou assistant, et revenir. | Go from your workshop to the workshop where you are a worker or an assistant, and back.
@@ -110,7 +120,7 @@ A Le bouton ❓ en haut rouvre ce panneau sur chaque page. | The ❓ button at t
 T ☰ Le menu | ☰ The menu
 P Aller directement à chaque partie : TAP, clients, commandes, agenda, personnel, boutique, statistiques… | Go straight to each part: TAP, clients, orders, calendar, staff, shop, statistics…
 P Voir vos abonnements, les réglages, la langue (français ou anglais) et l'unité (cm ou pouces). | See your subscriptions, the settings, the language (French or English) and the unit (cm or inches).
-P Télécharger les applications, changer d'atelier, vous déconnecter ou supprimer votre compte. | Download the apps, change workshop, sign out or delete your account.
+P Ajouter votre numéro et un mot de passe, télécharger les applications, changer d'atelier, vous déconnecter ou supprimer votre compte. | Add your number and a password, download the apps, change workshop, sign out or delete your account.
 D Toucher la ligne voulue. Touchez à côté du menu pour le fermer. | Tap the line you want. Tap outside the menu to close it.
 O Rien. | Nothing.
 `);
@@ -739,7 +749,7 @@ A La suppression est définitive. | Deletion is final.
     ecranTravailConfie: "travailConfie", ecranDeclarer: "declarer", ecranStatistiques: "statistiques", ecranCategoriesDepenses: "categoriesDepenses",
     ecranBoutique: "boutique", ecranArticle: "article", ecranTissu: "tissu", ecranVente: "vente", ecranVente2: "vente",
     ecranHistoriqueBoutique: "historiqueBoutique", ecranProposer: "proposer", ecranModeleRecu: "modeleRecu",
-    ecranChangerAtelier: "changerAtelier", ecranSupprimerCompte: "supprimerCompte", ecranGrilleTailles: "grilleTailles",
+    ecranChangerAtelier: "changerAtelier", ecranNumeroMotDePasse: "numMdp", ecranSupprimerCompte: "supprimerCompte", ecranGrilleTailles: "grilleTailles",
     ecranTailleStandard: "tailleStandard", ecranPhotoIA: "photoIA", "PHOTO_IA.ecran": "photoIA", reserveCarnet: "photoIA",
     ecranFormules: "formules", ecranFormulesGroupe: "formulesGroupe", ecranLecteurFormule: "lecteurFormule", ecranAstuces: "astuces"
   };
