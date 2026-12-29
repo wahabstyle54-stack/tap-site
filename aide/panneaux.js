@@ -40,16 +40,15 @@ T 🔑 Se connecter | 🔑 Sign in
 P Entrer avec votre numéro de téléphone (ou votre e-mail) et votre mot de passe. | Sign in with your phone number (or e-mail) and your password.
 P Entrer avec votre compte Google. | Sign in with your Google account.
 P Toucher « Mot de passe oublié ? » pour recevoir un lien et créer un nouveau mot de passe. | Tap « Forgot password? » to get a link and make a new password.
-P Toucher « Rejoindre un atelier » si un patron vous a envoyé un code d'atelier. | Tap « Join a workshop » if a workshop owner sent you a code.
 P Télécharger les applications TAP et Carnet IA. | Download the TAP and Carnet IA apps.
 D Utiliser le même compte que dans l'application Carnet IA ou TAP : vous retrouvez les mêmes clients et les mêmes abonnements. | Use the same account as in the Carnet IA or TAP app: you find the same clients and the same subscriptions.
-D Pas encore de compte ? Sur Android, créez-le gratuitement dans l'application Carnet IA, puis revenez ici. Sur iPhone, touchez « ➕ Créer un compte ». | No account yet? On Android, create it for free in the Carnet IA app, then come back here. On iPhone, tap « ➕ Create an account ».
+D Pas encore de compte ? Touchez « ➕ Créer un compte » : c'est gratuit, sur tous les téléphones. Vous pouvez aussi le créer dans l'application Carnet IA. | No account yet? Tap « ➕ Create an account »: it is free, on every phone. You can also create it in the Carnet IA app.
 O Le numéro de téléphone (ou l'e-mail) et le mot de passe, ou bien le compte Google. | The phone number (or e-mail) and the password, or a Google account.
-A Après 3 erreurs de mot de passe, attendez quelques minutes avant de réessayer. | After a few wrong passwords, wait a few minutes before trying again.
+A Après plusieurs erreurs de mot de passe, attendez quelques minutes avant de réessayer. | After several wrong passwords, wait a few minutes before trying again.
 `);
   def("creerCompte", `
 T ➕ Créer un compte | ➕ Create an account
-P Créer votre compte directement dans le site, sans installer d'application (pratique sur iPhone). | Create your account right in the website, without installing an app (useful on iPhone).
+P Créer votre compte directement dans le site, sans installer d'application (sur tous les téléphones, iPhone compris). | Create your account right in the website, without installing an app (on every phone, iPhone included).
 P Ajouter un e-mail de secours, pour retrouver votre compte si vous oubliez le mot de passe. | Add a backup e-mail, to get your account back if you forget the password.
 D Écrire le nom de votre atelier, votre numéro de téléphone et un mot de passe. | Write the name of your workshop, your phone number and a password.
 D Toucher « Créer mon compte ». | Tap « Create my account ».
@@ -852,7 +851,7 @@ A La suppression est définitive. | Deletion is final.
     d.querySelector(".ap-ok").onclick = () => { garder(); fermer(); if (opts.continuer) opts.continuer(); if (window.AIDE.apresFermeture) window.AIDE.apresFermeture(); };
     const non = d.querySelector(".ap-non"); if (non) non.onclick = () => { garder(); fermer(); };
     d.querySelector(".ap-fond").onclick = () => { garder(); fermer(); };
-    setTimeout(() => { const b = d.querySelector(".ap-ok"); if (b) b.focus(); }, 30);
+    setTimeout(() => { const b = d.querySelector(".ap-ok"); if (b) b.focus({ preventScroll: true }); const c = d.querySelector(".ap-carte"); if (c) c.scrollTop = 0; }, 30);
   }
 
   // ---------- pages ----------

@@ -571,8 +571,7 @@ function aller(fn, titre) {
   // 29 déc. 2026 : PANNEAUX D'AIDE — le panneau de la page s'ouvre tout seul (pas au retour)
   const cleAide = window.AIDE ? AIDE.clePage(fn, titre) : null;
   if (window.AIDE) AIDE.page(cleAide, true);
-  fn();
-  if (window.AIDE) AIDE.page(cleAide, !!E.retourAide);
+  try { fn(); } finally { if (window.AIDE) AIDE.page(cleAide, !!E.retourAide); }
 }
 function retour() {
   if (E.pile.length <= 1) return;
@@ -754,7 +753,8 @@ function ecranConnexion() {
     ${SUR_IPHONE ? `<p class="doux" style="margin-top:14px">Pas encore de compte ? Touchez « ➕ Créer un compte ».</p>` : `<p class="doux" style="margin-top:14px">Pas encore de compte ? Créez-le gratuitement dans l'application
       <a data-ab="playStore" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">Carnet IA</a>.</p>`}
   </div>${boutonsTelecharger()}`);
-  brancherTelecharger(); CARNET_PLUS2.connexionPlus();
+  brancherTelecharger();
+  if (window.CARNET_PLUS2) CARNET_PLUS2.connexionPlus(); else window.addEventListener("load", () => { if (window.CARNET_PLUS2) CARNET_PLUS2.connexionPlus(); }, { once: true });
   const err = (m) => { const e = $("#err"); e.textContent = m; e.classList.toggle("cache", !m); };
   $("#go").onclick = async () => {
     err("");
