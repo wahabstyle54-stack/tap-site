@@ -352,3 +352,16 @@ Object.assign(window.DICO_EN, {
   "🎁 Gratuit ▶": "🎁 Free ▶",
   "🎁 Gratuit pour tout le monde : le pantalon homme (devant et dos) et le devant du pantalon femme, garçon et fille. Le reste du groupe Pantalon : 2 000 F, une seule fois.": "🎁 Free for everyone: men's trousers (front and back) and the front of women's, boy's and girl's trousers. The rest of the Trousers group: 2 000 F, only once."
 });
+
+// ---------- my number and password (29 Dec. 2026) ----------
+Object.assign(window.DICO_EN, {
+  "📱 Mon numéro et mot de passe": "📱 My number and password", "Mon numéro et mot de passe": "My number and password",
+  "📱 Ajouter mon numéro et un mot de passe": "📱 Add my number and a password",
+  "Votre numéro de téléphone": "Your phone number", "Retapez le mot de passe": "Type the password again", "Ajouter": "Add", "✔ C'est fait": "✔ Done",
+  "Votre compte a déjà un mot de passe. Pour vous connecter (iPhone, autre téléphone) : écrivez votre numéro de téléphone et votre mot de passe, puis touchez « Se connecter ».": "Your account already has a password. To sign in (iPhone, other phone): write your phone number and your password, then tap « Sign in ».",
+  "Mot de passe oublié ? Déconnectez-vous, puis touchez « Mot de passe oublié ? ».": "Forgot your password? Sign out, then tap « Forgot password? ».",
+  "Les deux mots de passe ne sont pas les mêmes.": "The two passwords are not the same.",
+  "Ce numéro est déjà utilisé par un autre compte. Écrivez un autre numéro.": "This number is already used by another account. Write another number.",
+  "Votre compte a déjà un mot de passe.": "Your account already has a password.", "Cette adresse a déjà un autre compte avec mot de passe.": "This address already has another account with a password.",
+  "La fenêtre Google ne s'est pas ouverte. Réessayez, ou autorisez les fenêtres.": "The Google window did not open. Try again, or allow pop-ups.", "Ce n'est pas enregistré. Réessayez.": "It is not saved. Try again."
+});

@@ -614,6 +614,7 @@ function ouvrirMenu() {
     <button data-m="telech">⬇ Télécharger les applications</button>
     <button data-m="atelier">🔄 Changer d'atelier</button>
     <button data-m="recu">📥 Modèle reçu</button>
+    <button data-m="numMdp">📱 Mon numéro et mot de passe</button>
     <button data-m="sortir">🚪 Se déconnecter</button>
     <button data-m="supCompte">🗑 Supprimer mon compte</button>`;
   $("#menu").classList.remove("cache"); $("#btnMenu").setAttribute("aria-expanded", "true");
@@ -645,7 +646,8 @@ function ouvrirMenu() {
     sortir: () => API.deconnecter(),
     atelier: () => aller(page(CARNET_PLUS3.ecranChangerAtelier, "Changer d'atelier"), "Changer d'atelier"),
     recu: () => aller(page(CARNET_PLUS3.ecranModeleRecu, "Modèle reçu"), "Modèle reçu"),
-    supCompte: () => aller(page(CARNET_PLUS3.ecranSupprimerCompte, "Supprimer mon compte"), "Supprimer mon compte") };
+    supCompte: () => aller(page(CARNET_PLUS3.ecranSupprimerCompte, "Supprimer mon compte"), "Supprimer mon compte"),
+    numMdp: () => aller(page(CARNET_PLUS2.ecranNumeroMotDePasse, "Mon numéro et mot de passe"), "Mon numéro et mot de passe") };
   if (CARNET_PLUS3.estAssistant()) ["stats", "reglages"].forEach((k) => { const b = $(`#menuPanneau [data-m="${k}"]`); if (b) b.remove(); });
   $("#menuPanneau").querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { fermer(); arreterVideo(); ac[b.dataset.m](); });
 }

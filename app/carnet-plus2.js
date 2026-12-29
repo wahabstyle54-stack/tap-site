@@ -243,5 +243,51 @@ function rejoindreAtelier(zone, apres) {
   };
 }
 
-window.CARNET_PLUS2 = { ecranGrilleTailles, champsPlus, videosMesures, connexionPlus, accesEmploye, rejoindreAtelier, chercherTaille };
+
+// =========================== MON NUMÉRO ET MOT DE PASSE (29 déc. 2026) ===========================
+// Un compte créé avec Google n'a pas de mot de passe : sur iPhone, Google peut ne pas s'ouvrir.
+// Ici, connecté avec Google, on ajoute un numéro de téléphone et un mot de passe AU MÊME COMPTE
+// (mêmes données, dans le site et dans les applications). Ensuite : se connecter avec le numéro et ce mot de passe.
+function ecranNumeroMotDePasse() {
+  const u = auth.currentUser; if (!u) return;
+  const fournisseurs = (u.providerData || []).map((x) => x.providerId);
+  const aMdp = fournisseurs.includes("password"), avecGoogle = fournisseurs.includes("google.com");
+  if (aMdp || !avecGoogle || !u.email) {
+    ecran(`<div class="carte"><h3>📱 Mon numéro et mot de passe</h3><div class="bandeau ok">Votre compte a déjà un mot de passe. Pour vous connecter (iPhone, autre téléphone) : écrivez votre numéro de téléphone et votre mot de passe, puis touchez « Se connecter ».</div>
+      <p class="doux">Mot de passe oublié ? Déconnectez-vous, puis touchez « Mot de passe oublié ? ».</p></div>`);
+    return;
+  }
+  ecran(`<div class="carte"><h3>📱 Ajouter mon numéro et un mot de passe</h3>
+    <p class="doux">Votre compte s'ouvre avec Google (${esc(u.email)}). Ajoutez votre numéro et un mot de passe : vous pourrez aussi vous connecter avec eux, sur iPhone ou sur un autre téléphone. C'est le même compte : vous retrouvez les mêmes clients, mesures et patrons, dans le site et dans les applications.</p>
+    <label for="nmT">Votre numéro de téléphone</label><input id="nmT" inputmode="tel" placeholder="70 00 00 00">
+    <label for="nmM">Mot de passe (6 caractères au moins)</label><input id="nmM" type="password" autocomplete="new-password">
+    <label for="nmM2">Retapez le mot de passe</label><input id="nmM2" type="password" autocomplete="new-password">
+    <div id="nmMsg" class="cache"></div><button class="btn principal" id="nmOk">Ajouter</button></div>`);
+  $("#nmOk").onclick = async () => {
+    const num = telephone10($("#nmT").value), mdp = $("#nmM").value, mdp2 = $("#nmM2").value;
+    const err = !(num.length >= 9 && num.length <= 15) ? "Numéro de téléphone incorrect." : mdp.length < 6 ? "Le mot de passe doit avoir au moins 6 caractères." : mdp !== mdp2 ? "Les deux mots de passe ne sont pas les mêmes." : "";
+    if (err) return msgZ($("#nmMsg"), err);
+    const b = $("#nmOk"); b.disabled = true; b.textContent = "Enregistrement…";
+    try {
+      const deja = await db.collection("identifiants").doc(num).get();
+      if (deja.exists && deja.data().uid && deja.data().uid !== u.uid) throw { message: "Ce numéro est déjà utilisé par un autre compte. Écrivez un autre numéro." };
+      const cred = firebase.auth.EmailAuthProvider.credential(u.email, mdp);
+      try { await u.linkWithCredential(cred); }
+      catch (e) {
+        if (!String(e.code || "").includes("requires-recent-login")) throw e;
+        // Google demande une connexion récente : on la refait, puis on recommence
+        const g = new firebase.auth.GoogleAuthProvider(); g.setCustomParameters({ login_hint: u.email });
+        await u.reauthenticateWithPopup(g); await u.linkWithCredential(cred);
+      }
+      await db.collection("identifiants").doc(num).set({ email: u.email, uid: u.uid });
+      try { const f = await db.collection("utilisateurs").doc(u.uid).get(); if (!(f.exists && f.data().telephone)) await db.collection("utilisateurs").doc(u.uid).set({ telephone: num }, { merge: true }); } catch (e) {}
+      ecran(`<div class="carte"><h3>✔ C'est fait</h3><div class="bandeau ok">Vous pouvez maintenant vous connecter avec le numéro ${esc(num)} et votre mot de passe, sur iPhone ou sur un autre téléphone. Google marche toujours aussi.</div></div>`);
+    } catch (e) {
+      const c = e.code || "";
+      msgZ($("#nmMsg"), c.includes("provider-already-linked") ? "Votre compte a déjà un mot de passe." : c.includes("credential-already-in-use") || c.includes("email-already-in-use") ? "Cette adresse a déjà un autre compte avec mot de passe." : c.includes("weak-password") ? "Le mot de passe est trop faible." : c.includes("popup") ? "La fenêtre Google ne s'est pas ouverte. Réessayez, ou autorisez les fenêtres." : c.includes("network") ? "Pas de connexion Internet." : (e.message || "Ce n'est pas enregistré. Réessayez."));
+      b.disabled = false; b.textContent = "Ajouter";
+    }
+  };
+}
+window.CARNET_PLUS2 = { ecranGrilleTailles, champsPlus, videosMesures, connexionPlus, accesEmploye, rejoindreAtelier, chercherTaille, ecranNumeroMotDePasse };
 })();
