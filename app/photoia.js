@@ -504,7 +504,7 @@ function ecranPhotoIA(clientDepart, remesurer) {
       <p class="doux">Corps entier, vêtement près du corps, bonne lumière.</p>
       ${S.face ? photoHtml("profil", "Photo de profil (conseillée)", S.profil) + (S.profil ? "" : '<p class="doux">Ajoutez la photo de profil : c\'est elle qui montre le ventre et le dos. La taille est plus juste.</p>') : ""}
       ${S.enCours ? `<div class="carte charge">${S.essai <= 1 ? "Recherche de la taille en cours… Cela peut prendre jusqu'à une minute." : `Le service est lent. Nouvel essai (${S.essai} sur 3)… Gardez la page ouverte.`}</div>`
-        : '<button class="btn principal" id="piTrouver">🔍 Trouver la taille</button>'}
+        : '<button class="btn principal" id="piTrouver" data-ab="trouverTaille">🔍 Trouver la taille</button>'}
       ${S.erreur ? `<div class="bandeau erreur" style="white-space:pre-line">${esc(S.erreur)}</div>` : ""}
       ${res}
       ${S.proposee && c ? `<div class="carte" style="border:2px solid #B7791F"><h3>Le corps de ce client semble avoir changé</h3><p>Nouvelle taille trouvée : <b>${esc(S.proposee.taille)}</b></p><p class="doux">Pourquoi : ${esc(S.raisons.join(" ; "))}</p><p>Mettre à jour la taille de ${esc(c.nom)} ?</p>

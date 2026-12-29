@@ -90,7 +90,7 @@ ol.etapes{margin:6px 0 0;padding-left:22px;font-size:14px;color:#333}
   <label class="note" for="reference">La référence du paiement (ID de transaction, dans votre SMS)</label>
   <input id="reference" type="text" placeholder="ex. CI241204.1530.A12345" autocomplete="off">
   <p class="err" id="erreur" hidden></p>
-  <button class="envoyer" id="envoyer" type="button">✔ J'ai payé, débloquer</button>
+  <button class="envoyer" id="envoyer" type="button" data-ab="jaiPaye">✔ J'ai payé, débloquer</button>
   <p class="note">Le déblocage est automatique : quelques minutes après votre paiement, ouvrez l'application.</p>
 </section>
 
@@ -454,5 +454,6 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "Mac
   if (pa) pa.innerHTML = 'Pas encore de compte ? Sur iPhone, créez-le dans le site : <a href="../app/">TAP et Carnet IA</a> (« ➕ Créer un compte »).';
 }
 </script>
+<script src="../aide/panneaux.js" data-page="s:payer"></script>
 </body>
 </html>

@@ -275,13 +275,13 @@ html.sans-plein-ecran #lvEcran,html.sans-plein-ecran #gEcran{display:none!import
 </style>
 </head>
 <body>
-<header><button id="btnMenu" class="cache" aria-label="Menu" aria-expanded="false" style="font-size:20px;padding:2px 10px">☰</button><h1 id="titre">TAP et Carnet de mesure</h1><button id="btnRetour" class="cache" aria-label="Retour">← Retour</button></header>
+<header><button id="btnMenu" class="cache" aria-label="Menu" aria-expanded="false" style="font-size:20px;padding:2px 10px">☰</button><h1 id="titre">TAP et Carnet de mesure</h1><button id="btnAide" class="cache" aria-label="Aide de cette page" style="font-size:17px;padding:2px 9px">❓</button><button id="btnRetour" class="cache" aria-label="Retour">← Retour</button></header>
 <div id="menu" class="menu cache" role="dialog" aria-label="Menu"><div class="menu-fond" id="menuFond"></div><nav class="menu-panneau" id="menuPanneau"></nav></div>
 <main id="ecran"><div class="charge">Chargement…</div></main>
 <footer>
   Plus de fonctions dans les applications :
-  <a href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap">TAP</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">Carnet IA</a><br>
+  <a data-ab="playStore" href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap">TAP</a> ·
+  <a data-ab="playStore" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">Carnet IA</a><br>
   <a href="../carnet-ia/confidentialite.html">Confidentialité</a>
 </footer>
 
@@ -289,6 +289,7 @@ html.sans-plein-ecran #lvEcran,html.sans-plein-ecran #gEcran{display:none!import
 <script src="polygon-clipping.min.js"></script>
 <script src="en.js"></script>
 <script src="guides.js"></script>
+<script src="../aide/panneaux.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -318,7 +319,7 @@ const PAYER_TAP = "../payer/?app=tap", PAYER_CARNET = "../payer/?app=carnet", PA
 const MOYENS = "Orange Money, Moov, Wave";
 // boutons « payer » (page de paiement mobile money du site, activée par le Vérificateur) et « actualiser »
 const LIEN_CARNET = "https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia";
-const boutonCarte = (app) => /iPhone|iPad|iPod/.test(navigator.userAgent) ? "" : `<a class="btn carte-bancaire" href="${app === "tap" ? LIEN_TAP : LIEN_CARNET}" target="_blank" rel="noopener">💳 Payer par carte bancaire (Visa, Mastercard) — dans l'application ${app === "tap" ? "TAP" : "Carnet IA"}, avec Google Play</a>`;
+const boutonCarte = (app) => /iPhone|iPad|iPod/.test(navigator.userAgent) ? "" : `<a class="btn carte-bancaire" data-ab="payerCarte" href="${app === "tap" ? LIEN_TAP : LIEN_CARNET}" target="_blank" rel="noopener">💳 Payer par carte bancaire (Visa, Mastercard) — dans l'application ${app === "tap" ? "TAP" : "Carnet IA"}, avec Google Play</a>`;
 const boutonsPayer = (app) => `<a class="btn principal" href="${app === "tap" ? PAYER_TAP : PAYER_CARNET}">📱 Payer l'abonnement ${app === "tap" ? "TAP" : "Carnet IA"} (${MOYENS})</a>
   ${boutonCarte(app)}
   <button class="btn" data-actu="1">J'ai payé : actualiser</button>`;
@@ -326,9 +327,9 @@ const brancherActualiser = (apres) => document.querySelectorAll("[data-actu]").f
 // les 2 gros boutons de téléchargement (liens APK lus dans Firestore : config/tapVersion et config/carnetVersion, comme la page de paiement)
 const SUR_IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const boutonsTelecharger = () => SUR_IPHONE ? `<div class="carte"><h3>📱 Sur iPhone</h3><p>TAP et Carnet IA fonctionnent ici, dans le site, sans rien télécharger. Pour l'ouvrir comme une application : touchez le bouton <b>Partager</b> de Safari (le carré avec une flèche ↑), puis <b>« Sur l'écran d'accueil »</b>.</p></div>` : `<div class="gros-telech">
-  <a class="telech tap" href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap" target="_blank" rel="noopener"><span class="ico">▶</span><span><b>Télécharger TAP</b><small>sur Google Play</small></span></a>
-  <a class="telech carnet" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener"><span class="ico">▶</span><span><b>Télécharger Carnet IA</b><small>sur Google Play</small></span></a></div>
-  <p class="doux" style="text-align:center;margin:2px 0 8px">Téléphone sans Play Store : <a id="dlTap" href="${APK_TAP}" target="_blank" rel="noopener">📦 APK de TAP</a> · <a id="dlCarnet" href="${APK_CARNET}" target="_blank" rel="noopener">📦 APK de Carnet IA</a><br><small>Après le téléchargement, ouvrez le fichier et autorisez l'installation. Si vous avez le Play Store, préférez-le : les mises à jour y sont automatiques.</small></p>`;
+  <a class="telech tap" data-ab="playStore" href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap" target="_blank" rel="noopener"><span class="ico">▶</span><span><b>Télécharger TAP</b><small>sur Google Play</small></span></a>
+  <a class="telech carnet" data-ab="playStore" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener"><span class="ico">▶</span><span><b>Télécharger Carnet IA</b><small>sur Google Play</small></span></a></div>
+  <p class="doux" style="text-align:center;margin:2px 0 8px">Téléphone sans Play Store : <a id="dlTap" data-ab="apk" href="${APK_TAP}" target="_blank" rel="noopener">📦 APK de TAP</a> · <a id="dlCarnet" data-ab="apk" href="${APK_CARNET}" target="_blank" rel="noopener">📦 APK de Carnet IA</a><br><small>Après le téléchargement, ouvrez le fichier et autorisez l'installation. Si vous avez le Play Store, préférez-le : les mises à jour y sont automatiques.</small></p>`;
 function brancherTelecharger() {
   try { [["tapVersion", "Tap"], ["carnetVersion", "Carnet"]].forEach(([doc, nom]) => db.collection("config").doc(doc).get().then((d) => {
     if (!d.exists) return;
@@ -566,12 +567,19 @@ function aller(fn, titre) {
   E.pile.push(fn); $("#titre").textContent = titre || "TAP et Carnet de mesure";
   $("#btnRetour").classList.toggle("cache", E.pile.length <= 1);
   $("#btnMenu").classList.toggle("cache", !E.uid);
-  window.scrollTo(0, 0); fn();
+  window.scrollTo(0, 0);
+  // 29 déc. 2026 : PANNEAUX D'AIDE — le panneau de la page s'ouvre tout seul (pas au retour)
+  const cleAide = window.AIDE ? AIDE.clePage(fn, titre) : null;
+  if (window.AIDE) AIDE.page(cleAide, true);
+  fn();
+  if (window.AIDE) AIDE.page(cleAide, !!E.retourAide);
 }
 function retour() {
   if (E.pile.length <= 1) return;
-  E.pile.pop(); const fn = E.pile.pop(); aller(fn, fn.titre);
+  E.pile.pop(); const fn = E.pile.pop();
+  E.retourAide = true; try { aller(fn, fn.titre); } finally { E.retourAide = false; }
 }
+if ($("#btnAide")) $("#btnAide").onclick = () => { if (window.AIDE && AIDE.courante()) AIDE.montrer(AIDE.courante()); };
 
 // tous les boutons « 🎬 Guide vidéo » du site
 document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-guide]"); if (!b || !window.lancerGuide) return; ev.preventDefault(); lancerGuide(b.dataset.guide, b.dataset.chap || null); });
@@ -618,6 +626,7 @@ function ouvrirMenu() {
     <button data-m="sortir">🚪 Se déconnecter</button>
     <button data-m="supCompte">🗑 Supprimer mon compte</button>`;
   $("#menu").classList.remove("cache"); $("#btnMenu").setAttribute("aria-expanded", "true");
+  if (window.AIDE) AIDE.montrerSiBesoin("menu");
   const fermer = () => { $("#menu").classList.add("cache"); $("#btnMenu").setAttribute("aria-expanded", "false"); };
   $("#menuFond").onclick = fermer;
   const ac = { accueil: () => { E.pile = []; aller(page(ecranAccueil, "TAP et Carnet de mesure")); },
@@ -666,9 +675,9 @@ function ecranAbonnements() {
     : carnetAbonne() && cj
     ? `<div class="bandeau ok">⭐ Abonnement Carnet IA actif jusqu'au <b>${dateFr(cj.fin)}</b> (${cj.jours} jours restants).</div>`
     : `<div class="bandeau essai">${cj && cj.fin ? (E.carnet && (E.carnet.fin || E.carnet.carteFin) ? "Abonnement Carnet IA terminé le " : "Essai gratuit de Carnet IA terminé le ") + dateFr(cj.fin) + "." : "Pas d'abonnement Carnet IA."} Clients et mesures restent gratuits.</div>`;
-  ecran(`<div class="carte"><h3>✂ TAP</h3>${tapLigne}<a class="btn principal" href="${PAYER_TAP}">📱 ${tapAbonne() ? "Renouveler" : "Payer"} l'abonnement TAP (${MOYENS})</a>${boutonCarte("tap")}</div>
-    <div class="carte"><h3>📒 Carnet IA</h3>${carLigne}<a class="btn principal" href="${PAYER_CARNET}">📱 ${carnetPaye() ? "Renouveler" : "Payer"} l'abonnement Carnet IA (${MOYENS})</a>${boutonCarte("carnet")}</div>
-    <div class="carte"><h3>🎁 Pack TAP + Carnet IA</h3><p class="doux">Les deux abonnements pour 1 mois, 10 % moins cher : Abonnement TAP + Carnet IA <b>4 500 F</b> (au lieu de 5 000 F), ou TAP Premium + Carnet IA <b>9 000 F</b> (au lieu de 10 000 F).</p><a class="btn principal" href="${PAYER_PACK}">🎁 Prendre le pack (${MOYENS})</a></div>
+  ecran(`<div class="carte"><h3>✂ TAP</h3>${tapLigne}<a class="btn principal" data-ab="payerMM" href="${PAYER_TAP}">📱 ${tapAbonne() ? "Renouveler" : "Payer"} l'abonnement TAP (${MOYENS})</a>${boutonCarte("tap")}</div>
+    <div class="carte"><h3>📒 Carnet IA</h3>${carLigne}<a class="btn principal" data-ab="payerMM" href="${PAYER_CARNET}">📱 ${carnetPaye() ? "Renouveler" : "Payer"} l'abonnement Carnet IA (${MOYENS})</a>${boutonCarte("carnet")}</div>
+    <div class="carte"><h3>🎁 Pack TAP + Carnet IA</h3><p class="doux">Les deux abonnements pour 1 mois, 10 % moins cher : Abonnement TAP + Carnet IA <b>4 500 F</b> (au lieu de 5 000 F), ou TAP Premium + Carnet IA <b>9 000 F</b> (au lieu de 10 000 F).</p><a class="btn principal" data-ab="payerMM" href="${PAYER_PACK}">🎁 Prendre le pack (${MOYENS})</a></div>
     <button class="btn guide" data-guide="telech" data-chap="Payer par mobile money">🎬 Vidéo : comment payer (mobile money et carte)</button>
     <button class="btn" data-actu="1">↻ Actualiser après un paiement</button>`);
   brancherActualiser(ecranAbonnements);
@@ -712,6 +721,7 @@ function aideEcran() {
   const t = $("#titre") ? $("#titre").textContent : "", txt = AIDES[t]; if (!txt || !E.uid) return "";
   const ferme = stocker.lire("aidesFermees", []).includes(t);
   const gp = GUIDE_PAGE[t], bg = gp ? `<button class="btn petit guide" data-guide="${gp[0]}" data-chap="${esc(gp[1])}">🎬 Guide vidéo de cette partie</button>` : "";
+  if (window.AIDE) return bg ? `<div class="aide-ecran" style="padding:6px 10px">${bg}</div>` : "";   // 29 déc. 2026 : l'explication est dans le panneau ❓
   return `<details class="aide-ecran" data-aide="${esc(t)}" ${ferme ? "" : "open"}><summary>ℹ️ À quoi sert cette page ?</summary><p>${esc(txt)}</p>${bg}</details>`;
 }
 const ecran = (html) => { arreterFormule(); $("#ecran").innerHTML = aideEcran() + html;
@@ -742,7 +752,7 @@ function ecranConnexion() {
     <button class="btn btn-google" id="google"><svg class="g-ico" viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Continuer avec Google</span></button>
     ${window.IOS_APPLI ? `<p class="doux" id="aideGoogleIos">Sur iPhone, si Google ne s'ouvre pas : écrivez votre adresse Gmail et votre mot de passe ci-dessus. Pas encore de mot de passe ? Touchez « Mot de passe oublié ? » avec votre adresse Gmail.</p>` : ""}
     ${SUR_IPHONE ? `<p class="doux" style="margin-top:14px">Pas encore de compte ? Touchez « ➕ Créer un compte ».</p>` : `<p class="doux" style="margin-top:14px">Pas encore de compte ? Créez-le gratuitement dans l'application
-      <a href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">Carnet IA</a>.</p>`}
+      <a data-ab="playStore" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">Carnet IA</a>.</p>`}
   </div>${boutonsTelecharger()}`);
   brancherTelecharger(); CARNET_PLUS2.connexionPlus();
   const err = (m) => { const e = $("#err"); e.textContent = m; e.classList.toggle("cache", !m); };
@@ -889,7 +899,7 @@ function ecranEspaceTap() {
     ${rubrique("Infos et réglages", [
       ["annT", "📣", "Annonces", "Nouveautés"],
       ["regT", "⚙️", "Réglages", "Atelier, affichage"]])}
-    ${ab ? `<a class="btn" href="${PAYER_TAP}">💳 Renouveler l'abonnement TAP (${MOYENS})</a>` : ""}
+    ${ab ? `<a class="btn" data-ab="payerMM" href="${PAYER_TAP}">💳 Renouveler l'abonnement TAP (${MOYENS})</a>` : ""}
 </div>`);
   brancherDurees();
   $("#tracer").onclick = () => aller(page(() => ecranTap({}), "Tracer un patron"), "Tracer un patron");
@@ -927,7 +937,7 @@ function ecranEspaceCarnet() {
       ["astC", "💡", `Astuces${nb ? ` <span class="badge" id="badgeAstuces">${nb}</span>` : ""}`, "Conseils de Wahab"],
       ["annC", "📣", "Annonces", "Nouveautés"],
       ["regC", "⚙️", "Réglages", "Atelier, champs, tarifs"]])}
-    ${ab ? `<a class="btn" href="${PAYER_CARNET}">💳 Renouveler l'abonnement Carnet IA (${MOYENS})</a>` : ""}
+    ${ab ? `<a class="btn" data-ab="payerMM" href="${PAYER_CARNET}">💳 Renouveler l'abonnement Carnet IA (${MOYENS})</a>` : ""}
     </div>`);
   brancherDurees();
   $("#mesClients").onclick = ouvrirEcran(ecranClients, "Mes clients");
@@ -1139,8 +1149,8 @@ function ecranCommande(cmd, clientPre) {
       <div class="rangee"><input id="mv" inputmode="numeric" placeholder="Montant reçu (F)" aria-label="Montant reçu"><button class="btn" id="addv">+ Ajouter le paiement</button></div>
     </div>
     <div class="carte"><h3>🧾 Reçu</h3><div class="recu-image"><img id="recuImg" alt="Reçu de la commande"></div>
-      <div class="rangee"><button class="btn principal" id="partagerRecu">📤 Partager l'image (WhatsApp…)</button><button class="btn" id="telechRecu">⬇ Télécharger l'image</button></div>
-      <div class="rangee"><a class="btn" id="sms" href="#">SMS (texte)</a><a class="btn" id="wa" target="_blank" rel="noopener" href="#">WhatsApp (texte)</a></div>
+      <div class="rangee"><button class="btn principal" id="partagerRecu" data-ab="recu">📤 Partager l'image (WhatsApp…)</button><button class="btn" id="telechRecu">⬇ Télécharger l'image</button></div>
+      <div class="rangee"><a class="btn" id="sms" data-ab="recu" href="#">SMS (texte)</a><a class="btn" id="wa" data-ab="recu" target="_blank" rel="noopener" href="#">WhatsApp (texte)</a></div>
       <div class="rangee"><button class="btn" id="copier">Copier</button><button class="btn" id="imp">Imprimer</button></div>
       <p class="doux">Un SMS ne peut pas porter d'image : il part en texte. Pour envoyer le reçu avec le logo, partagez l'image.</p></div>
     <div class="carte">${c.statut !== "LIVREE" ? `<button class="btn" id="livree">✔ Marquer comme livrée</button>` : ""}
@@ -1264,7 +1274,7 @@ function blocModele(c, cmd) {
       <div class="rangee"><input id="lienN" placeholder="Collez un lien ici" inputmode="url" aria-label="Lien du modèle"><button class="btn" id="lienOk" style="flex:0 0 auto;width:auto">+ Ajouter</button></div>
       <div id="msgModele" class="doux" aria-live="polite"></div></div>
     <div class="carte"><h3>🎙 Recommandations du client</h3><p class="doux">Écrites dans « Note », ou à la voix : 2 minutes au plus par message.</p>
-      <div id="vocsM"></div><button class="btn" id="vocBtn">🎙 Enregistrer un message vocal</button></div>
+      <div id="vocsM"></div><button class="btn" id="vocBtn" data-ab="vocal">🎙 Enregistrer un message vocal</button></div>
     <div class="carte"><h3>👁 Ce que le couturier voit</h3><p class="doux">Pour la commande confiée à un employé qui a son compte Carnet IA. Il ne voit jamais le nom ni le téléphone du client.</p>
       ${ENVOIS.map(([k, n]) => `<label class="caseLigne"><input type="checkbox" data-envoi="${k}" ${c[k] ? "checked" : ""}> ${n}</label>`).join("")}</div>`;
 }
@@ -1782,7 +1792,7 @@ function afficherPatron(st) {
     <div class="carte valeurs"><h3>Les valeurs</h3><table>${p.valeurs.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="v">${cm(v)}</td></tr>`).join("")}</table>
       ${consigneCoutureSite(st.modele) ? `<p class="doux" style="margin-top:8px;color:#b71c1c;font-weight:600">${esc(consigneCoutureSite(st.modele))}</p>` : ""}
       ${p.apercu ? `<div class="voile" style="margin-top:10px"><h3>🔒 La suite est réservée aux abonnés TAP</h3>${boutonsPayer("tap")}</div>` : `<button class="btn" onclick="window.print()">🖨 Imprimer</button>
-      <button class="btn" id="reelle">📏 Imprimer à taille réelle (pages A4)</button>
+      <button class="btn" id="reelle" data-ab="imprimerA4">📏 Imprimer à taille réelle (pages A4)</button>
       ${tapAbonne() || r.gratuit ? `<button class="btn principal" id="sauverPatron">${st.enregistre ? "✔ Patron enregistré" : "📁 Enregistrer ce patron"}</button>` : ""}`}</div></div>`;
   const sep = st.mode === "pieces" ? p.pieces.filter((pc) => pc.parties).map((pc) => `<div class="carte"><h3>✂ ${esc(pc.titre)} — ${pc.parties.length} pièces séparées</h3><p class="doux">Les surfaces hachurées sont à retirer.</p><div class="separees">` + pc.parties.map((q, i) => `<div class="piece"><h4><span class="pastille" style="background:${COUL_PIECE[q.coul]}">${i + 1}</span> ${esc(q.nom)} <span class="doux" style="font-weight:400">· ${esc(pc.coupe)}</span></h4>
       <div class="cadre">${svgPiece({ ...pc, titre: q.nom, contour: q.contour, lignes: [], traits: [], gris: [], fond: null, ref: null, pince: null, fente: null }, 1, false, { pieces: true, seule: true, coul: q.coul })}</div></div>`).join("") + "</div></div>").join("") : "";
@@ -2623,12 +2633,12 @@ function ecranPack() {
       <h3 style="margin:0">⭐ Abonnement TAP + Carnet IA</h3>
       <div><span class="prix">4 500 F</span><s>5 000 F</s> <span class="doux">/ mois</span></div>
       <ul><li>TAP : 25 patrons par mois</li><li>Carnet IA complet : clients, commandes, reçus, agenda, personnel, boutique</li></ul>
-      <a class="btn principal" href="${PAYER_PACK}">Choisir et payer</a></div>
+      <a class="btn principal" data-ab="payerMM" href="${PAYER_PACK}">Choisir et payer</a></div>
     <div class="choixPack premium">
       <h3 style="margin:0">👑 TAP Premium + Carnet IA</h3>
       <div><span class="prix">9 000 F</span><s>10 000 F</s> <span class="doux">/ mois</span></div>
       <ul><li>TAP Premium : 60 patrons par mois, vidéos de traçage et 3D</li><li>Carnet IA complet</li></ul>
-      <a class="btn principal" href="${PAYER_PACK}&f=premium">Choisir et payer</a></div>
+      <a class="btn principal" data-ab="payerMM" href="${PAYER_PACK}&f=premium">Choisir et payer</a></div>
     <p class="doux" style="text-align:center">Paiement par ${MOYENS}. Les deux abonnements s'activent ensemble, sur votre compte.<br>Par carte bancaire, chaque abonnement se paie dans son application (Google Play), sans la réduction du pack.</p>
     <button class="btn" data-actu="1">J'ai payé : actualiser</button>`);
   brancherActualiser(() => { E.pile = []; aller(page(ecranAccueil, "TAP et Carnet de mesure")); });
@@ -2660,7 +2670,16 @@ function ecranReglages() {
       <p class="doux">Choisissez la langue et l'unité (centimètres ou pouces) du site. Les calculs ne changent pas.</p>
       <label for="rVoix">🔊 Voix des vidéos</label><div class="rangee"><select id="rVoix"><option value="">Automatique</option></select><button class="btn" id="rVoixTest" style="width:auto">▶ Écouter</button></div>
       <label for="rTaille">Taille du texte</label><select id="rTaille"><option value="normal">Normale</option><option value="grand">Grande</option><option value="tresgrand">Très grande</option></select></div>
+    <div class="carte"><h3>❓ Panneaux d'aide</h3>
+      <p class="doux">Un panneau explique chaque page et certains boutons : ce que vous pouvez faire, ce que vous devez faire et ce qui est obligatoire. Le bouton ❓ en haut le rouvre.</p>
+      <label for="rAide">Afficher les panneaux tout seuls</label><select id="rAide"><option value="1">Oui</option><option value="0">Non</option></select>
+      <button class="btn" id="rAideRevoir">↺ Revoir tous les panneaux</button><div id="rAideMsg" class="doux"></div></div>
     <div id="err" class="bandeau erreur cache" aria-live="polite"></div>`);
+  if (window.AIDE) {
+    $("#rAide").value = AIDE.actif() ? "1" : "0";
+    $("#rAide").onchange = () => AIDE.activer($("#rAide").value === "1");
+    $("#rAideRevoir").onclick = () => { AIDE.toutRevoir(); AIDE.activer(true); $("#rAide").value = "1"; $("#rAideMsg").textContent = EN() ? "Done: every panel will show again." : "C'est fait : tous les panneaux s'afficheront de nouveau."; };
+  }
   $("#rTaille").value = taille;
   // le logo (comme ProfilAtelierScreen de Carnet IA) : la photo est rangée avec les photos du compte (photos/{nom} = { o : octets })
   afficherLogo($("#rLogoImg"), $("#rLogoVide"));
@@ -2771,15 +2790,15 @@ async function ecranAstuces() {
 
 // ================= ANNONCES (nouveautés + TAP dans Carnet, Carnet dans TAP) =================
 const annonceCarnet = () => `<div class="carte annonce carnet"><h3>📒 Découvrez Carnet IA</h3><p>Clients, mesures, commandes, reçus, agenda, personnel et boutique : tout votre atelier dans le téléphone. Les mesures de Carnet IA remplissent TAP toutes seules.</p>
-  <div class="rangee"><button class="btn" data-annonce="carnet">Ouvrir Carnet IA</button><a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener">▶ Google Play</a><a class="btn" href="${APK_CARNET}" target="_blank" rel="noopener">📦 APK</a></div></div>`;
+  <div class="rangee"><button class="btn" data-annonce="carnet">Ouvrir Carnet IA</button><a class="btn" data-ab="playStore" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia" target="_blank" rel="noopener">▶ Google Play</a><a class="btn" data-ab="apk" href="${APK_CARNET}" target="_blank" rel="noopener">📦 APK</a></div></div>`;
 const annonceTap = () => `<div class="carte annonce tap"><h3>✂ Découvrez TAP</h3><p>Le traçage automatique des patrons : jupes, pantalons, chemises, vestes, robes… Avec les mesures de vos clients Carnet IA, le patron se trace tout seul.</p>
-  <div class="rangee"><button class="btn" data-annonce="tap">Ouvrir TAP</button><a class="btn" href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap" target="_blank" rel="noopener">▶ Google Play</a><a class="btn" href="${APK_TAP}" target="_blank" rel="noopener">📦 APK</a></div></div>`;
+  <div class="rangee"><button class="btn" data-annonce="tap">Ouvrir TAP</button><a class="btn" data-ab="playStore" href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap" target="_blank" rel="noopener">▶ Google Play</a><a class="btn" data-ab="apk" href="${APK_TAP}" target="_blank" rel="noopener">📦 APK</a></div></div>`;
 function brancherAnnonces() {
   document.querySelectorAll("[data-annonce]").forEach((b) => b.onclick = () => b.dataset.annonce === "tap" ? aller(page(ecranEspaceTap, "TAP"), "TAP") : aller(page(ecranEspaceCarnet, "Carnet IA"), "Carnet IA"));
 }
 async function ecranAnnonces() {
   ecran(`<div id="nouv"><div class="charge">Lecture des nouveautés…</div></div>
-    <div class="carte annonce pack"><h3>🎁 Pack TAP + Carnet IA</h3><p>Les deux abonnements pour 1 mois, 10 % moins cher : <b>4 500 F</b> au lieu de 5 000 F (ou <b>9 000 F</b> avec TAP Premium).</p><a class="btn principal" href="${PAYER_PACK}">Prendre le pack (${MOYENS})</a></div>
+    <div class="carte annonce pack"><h3>🎁 Pack TAP + Carnet IA</h3><p>Les deux abonnements pour 1 mois, 10 % moins cher : <b>4 500 F</b> au lieu de 5 000 F (ou <b>9 000 F</b> avec TAP Premium).</p><a class="btn principal" data-ab="payerMM" href="${PAYER_PACK}">Prendre le pack (${MOYENS})</a></div>
     ${annonceTap()}${annonceCarnet()}
     <div class="carte"><h3>📺 Wahab Couture</h3><p class="doux">Les formations du Centre de Formation Sékou Traoré, sur YouTube, Facebook et TikTok.</p><a class="btn" href="https://www.youtube.com/results?search_query=wahab+couture" target="_blank" rel="noopener">▶ La chaîne YouTube</a></div>`);
   brancherAnnonces();
@@ -2847,9 +2866,9 @@ async function ecranMontages() {
     ecran(`<div class="bandeau">🎬 Vidéos réelles des formations du Centre de Formation Sékou Traoré, filmées en cours. Payées une seule fois, à vie.${tout ? " <b>Vous avez toutes les vidéos.</b>" : ""}</div>
       <div class="grille cats">${[["Homme", "👨🏾", "homme"], ["Femme", "👩🏾", "femme"]].map(([c, ico, cl]) => `<button class="cat ${cl} ${cat === c ? "actif" : ""}" data-cm="${c}" aria-pressed="${cat === c}"><span class="ico" aria-hidden="true">${ico}</span>${c}</button>`).join("")}</div>
       ${Object.keys(groupes).length ? Object.entries(groupes).map(([g, vs]) => `<div class="carte liste"><h3>${esc(g)}</h3>${vs.map((v) => `<div class="client" style="cursor:default"><span>${ouvert(v) ? "▶" : "🔒"} ${esc(v.titre || v.modele)}</span>
-        ${ouvert(v) ? `<button class="btn petit" data-voir="${esc(v.id)}" style="width:auto;margin:0">Regarder</button>` : `<a class="btn petit" href="${PAYER_TAP}" style="width:auto;margin:0">Acheter</a>`}</div><div id="lect_${esc(v.id)}"></div>`).join("")}</div>`).join("")
+        ${ouvert(v) ? `<button class="btn petit" data-voir="${esc(v.id)}" style="width:auto;margin:0">Regarder</button>` : `<a class="btn petit" data-ab="payerMM" href="${PAYER_TAP}" style="width:auto;margin:0">Acheter</a>`}</div><div id="lect_${esc(v.id)}"></div>`).join("")}</div>`).join("")
         : '<div class="carte"><p class="doux">Pas encore de vidéo dans cette catégorie. Elles arrivent bientôt.</p></div>'}
-      ${tout ? "" : `<a class="btn principal" href="${PAYER_TAP}">💳 Acheter des vidéos de montage (${MOYENS})</a><button class="btn" data-actu="1">J'ai payé : actualiser</button>`}`);
+      ${tout ? "" : `<a class="btn principal" data-ab="payerMM" href="${PAYER_TAP}">💳 Acheter des vidéos de montage (${MOYENS})</a><button class="btn" data-actu="1">J'ai payé : actualiser</button>`}`);
     document.querySelectorAll("[data-cm]").forEach((b) => b.onclick = () => { cat = b.dataset.cm; dessiner(); });
     document.querySelectorAll("[data-voir]").forEach((b) => b.onclick = async () => {
       b.disabled = true; b.textContent = "…";
@@ -3143,7 +3162,7 @@ function ecranFormules() {
     <div class="carte liste">${GROUPES_FORMULES.map(([id, ico, nom, contenu, prix]) => `<div class="client" style="cursor:default"><span class="rangee"><span style="font-size:30px;flex:0 0 auto">${ico}</span><span><b>${nom}</b><br><span class="doux">${contenu}</span></span></span>
       <span style="flex:0 0 auto;text-align:right">${achetes.has(id) ? `<button class="btn principal f-voir" data-voir="${id}">▶ Regarder</button>` : id === "pantalon" ? `<button class="btn principal f-voir" data-voir="${id}">🎁 Gratuit ▶</button>` : `🔒 ${fcfa(prix)}`}</span></div>`).join("")}</div>
     ${achetes.has("pantalon") ? "" : `<p class="doux">🎁 GRATUIT : la formule du pantalon (homme : devant et dos ; femme, garçon, fille : le devant), pour tout le monde, pour toujours.</p>`}
-    ${n < 8 ? `<a class="btn principal" href="${PAYER_CARNET}">💳 Acheter des formules (${MOYENS})</a><button class="btn" data-actu="1">J'ai payé : actualiser</button>` : ""}
+    ${n < 8 ? `<a class="btn principal" data-ab="payerMM" href="${PAYER_CARNET}">💳 Acheter des formules (${MOYENS})</a><button class="btn" data-actu="1">J'ai payé : actualiser</button>` : ""}
     <p class="doux" style="text-align:center">Les mêmes vidéos que dans l'application Carnet IA, avec le même compte. Dans TAP, il n'y a jamais de formule.</p>`);
   document.querySelectorAll("[data-voir]").forEach((b) => b.onclick = () => { const g = GROUPES_FORMULES.find((x) => x[0] === b.dataset.voir); aller(page(() => ecranFormulesGroupe(g[0]), "Formules — " + g[2]), "Formules — " + g[2]); });
   brancherActualiser(ecranFormules);
@@ -3166,7 +3185,7 @@ async function ecranFormulesGroupe(g, choixCat) {
   ecran('<div class="carte charge">Chargement des vidéos…</div>');
   let d; try { d = await chargerFormules(g); } catch (e) { d = { erreur: "Le serveur ne répond pas. Vérifiez Internet." }; }
   if (!d || d.erreur || d.bloque || !d.categories) {
-    ecran(d && d.bloque ? `<div class="carte voile"><h3>🔒 Groupe « ${esc(nomG)} » non acheté</h3><p class="doux">Les vidéos s'ouvrent dès que le paiement est reçu.</p><a class="btn principal" href="${PAYER_CARNET}">💳 Acheter</a><button class="btn" data-actu="1">J'ai payé : actualiser</button></div>`
+    ecran(d && d.bloque ? `<div class="carte voile"><h3>🔒 Groupe « ${esc(nomG)} » non acheté</h3><p class="doux">Les vidéos s'ouvrent dès que le paiement est reçu.</p><a class="btn principal" data-ab="payerMM" href="${PAYER_CARNET}">💳 Acheter</a><button class="btn" data-actu="1">J'ai payé : actualiser</button></div>`
       : `<div class="bandeau erreur">${esc((d && d.erreur) || "Les vidéos n'ont pas pu être chargées.")}</div><button class="btn" id="fRe">Réessayer</button>`);
     brancherActualiser(() => ecranFormulesGroupe(g)); if ($("#fRe")) $("#fRe").onclick = () => ecranFormulesGroupe(g); return;
   }

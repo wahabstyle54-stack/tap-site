@@ -184,7 +184,7 @@ async function accesEmploye(emp, zone) {
       ${a.role === "assistant" ? `<label class="caseLigne"><input type="checkbox" data-pp="${esc(a.uid)}" ${a.peutPayer ? "checked" : ""}> Peut payer les employés <span class="doux">(voir et enregistrer les paiements des employés)</span></label>` : ""}
       <button class="btn" data-ret="${esc(a.uid)}" style="color:#b71c1c">Retirer l'accès</button></div>`).join("")
       : `<p class="doux">Donnez à ${esc(emp.nom || "cet employé")} un code pour qu'il voie son travail dans son application (employé), ou pour qu'il gère l'atelier sans voir vos comptes (assistant). Le nom et le téléphone de vos clients ne sont jamais envoyés à l'employé.</p>`}
-    <p style="margin:10px 0 4px"><b>Quel accès ?</b></p><div class="rangee"><button class="btn" id="acEmp">🧵 Code employé</button><button class="btn" id="acAss">🧑‍💼 Code assistant</button></div>
+    <p style="margin:10px 0 4px"><b>Quel accès ?</b></p><div class="rangee"><button class="btn" id="acEmp" data-ab="codeAcces">🧵 Code employé</button><button class="btn" id="acAss" data-ab="codeAcces">🧑‍💼 Code assistant</button></div>
     <div id="acCode"></div><div id="acMsg" class="cache"></div></div>`;
   const creer = async (role) => {
     const code = nouveauCode();

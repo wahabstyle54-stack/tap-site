@@ -48,15 +48,15 @@ ol.etapes{margin:6px 0 0;padding-left:22px;font-size:14px;color:#333}
 
 <section id="installer">
   <h2>📲 Installer l'application</h2>
-  <a class="telecharger carnet" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">📒 Carnet IA sur le Play Store</a>
-  <a class="telecharger" href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap">✂ TAP sur le Play Store</a>
+  <a class="telecharger carnet" data-ab="playStore" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">📒 Carnet IA sur le Play Store</a>
+  <a class="telecharger" data-ab="playStore" href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap">✂ TAP sur le Play Store</a>
   <p class="note">Ou cherchez <b>« Wahab Couture »</b> dans le Play Store. Créez ensuite votre compte dans l'application. Dans Carnet IA, vos clients et leurs mesures restent gratuits, pour toujours ; le reste demande un abonnement.</p>
 </section>
 
 <section style="background:#E8F5E9">
   <h2>💳 Payer par Orange Money, Moov ou Wave</h2>
   <p class="note" style="margin-top:0">Le déblocage est automatique, quelques minutes après le paiement.</p>
-  <a class="telecharger" style="background:var(--vert)" href="../payer/">💳 Payer mon abonnement</a>
+  <a class="telecharger" style="background:var(--vert)" data-ab="payerMM" href="../payer/">💳 Payer mon abonnement</a>
   <p class="note" id="noteCarte">Par carte bancaire : payez directement dans l'application (installée depuis le Play Store).</p>
 </section>
 
@@ -64,12 +64,12 @@ ol.etapes{margin:6px 0 0;padding-left:22px;font-size:14px;color:#333}
   <h2>📥 Pas de Play Store sur votre téléphone ?</h2>
   <p class="note" style="margin-top:0">Téléchargez l'application directement (fichier APK) :</p>
   <div>
-    <a id="lienCarnet" class="telecharger carnet" href="#" hidden>📒 Télécharger Carnet IA (APK)</a>
+    <a id="lienCarnet" class="telecharger carnet" data-ab="apk" href="#" hidden>📒 Télécharger Carnet IA (APK)</a>
     <span id="bientotCarnet" class="bientot">📒 Carnet IA : lien bientôt disponible</span>
     <div class="note" id="versionCarnet"></div>
   </div>
   <div style="margin-top:10px">
-    <a id="lienTap" class="telecharger" href="#" hidden>✂ Télécharger TAP (APK)</a>
+    <a id="lienTap" class="telecharger" data-ab="apk" href="#" hidden>✂ Télécharger TAP (APK)</a>
     <span id="bientotTap" class="bientot">✂ TAP : lien bientôt disponible</span>
     <div class="note" id="versionTap"></div>
   </div>
@@ -126,5 +126,6 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "Mac
   var nc = document.getElementById("noteCarte"); if (nc) nc.remove();
 }
 </script>
+<script src="../aide/panneaux.js" data-page="s:paiement"></script>
 </body>
 </html>

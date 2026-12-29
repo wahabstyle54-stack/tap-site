@@ -365,3 +365,12 @@ Object.assign(window.DICO_EN, {
   "Votre compte a déjà un mot de passe.": "Your account already has a password.", "Cette adresse a déjà un autre compte avec mot de passe.": "This address already has another account with a password.",
   "La fenêtre Google ne s'est pas ouverte. Réessayez, ou autorisez les fenêtres.": "The Google window did not open. Try again, or allow pop-ups.", "Ce n'est pas enregistré. Réessayez.": "It is not saved. Try again."
 });
+// 29 déc. 2026 : panneaux d'aide (Réglages)
+Object.assign(window.DICO_EN, {
+  "❓ Panneaux d'aide": "❓ Help panels",
+  "Un panneau explique chaque page et certains boutons : ce que vous pouvez faire, ce que vous devez faire et ce qui est obligatoire. Le bouton ❓ en haut le rouvre.": "A panel explains each page and some buttons: what you can do, what you must do and what is required. The ❓ button at the top opens it again.",
+  "Afficher les panneaux tout seuls": "Show the panels by themselves",
+  "Oui": "Yes", "Non": "No",
+  "↺ Revoir tous les panneaux": "↺ See all the panels again",
+  "Aide de cette page": "Help for this page"
+});

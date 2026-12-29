@@ -208,7 +208,7 @@ function ecranVente2(cmd) {
     <p class="doux">Les pièces (ou les mètres de tissu) sortent du stock quand la commande est Confirmée, En préparation ou Livrée.</p>
     <label for="vNote">Note</label><textarea id="vNote" rows="2">${esc(c.note || "")}</textarea>
     <p class="doux" id="vTotal"></p><div id="err" class="bandeau erreur cache"></div><button class="btn principal" id="vOk">Enregistrer</button>
-    ${cmd ? `<div class="rangee">${c.telephone ? `<a class="btn" href="${esc(lienTel(c.telephone))}">📞 Appeler le client</a>` : ""}<button class="btn" id="vPoint">💬 Envoyer le point au client (WhatsApp)</button></div>` : ""}
+    ${cmd ? `<div class="rangee">${c.telephone ? `<a class="btn" href="${esc(lienTel(c.telephone))}">📞 Appeler le client</a>` : ""}<button class="btn" id="vPoint" data-ab="partager">💬 Envoyer le point au client (WhatsApp)</button></div>` : ""}
     ${cmd ? `<button class="btn" id="vArch">${c.archive ? "📂 Sortir des archives" : "🗄 Archiver"}</button>` : ""}</div>
     ${cmd && (c.historique || []).length ? `<div class="carte"><h3>Historique de la commande</h3>${c.historique.slice().reverse().map((l) => { const [q, t] = lireHist(l); return `<div class="ligne"><span>${esc(t)}</span><span class="doux">${q ? new Date(q).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : ""}</span></div>`; }).join("")}</div>` : ""}`);
   const montrer = () => { $("#vZoneMod").classList.toggle("cache", tissu()); $("#vZoneTis").classList.toggle("cache", !tissu()); majTotal(); };

@@ -100,7 +100,7 @@ function ecranProposer(ids) {
         <div class="liste">${B.articles.map((a) => `<label class="caseLigne"><input type="checkbox" data-ch="${esc(a.id)}" ${choisis.has(a.id) ? "checked" : ""}> <img class="vignette cache" alt="" data-photo="${esc((a.photos || [])[0] || "")}"> ${esc(a.nom)} · ${fcfa(a.prix)}</label>`).join("")}
         ${B.tissus.map((t) => `<label class="caseLigne"><input type="checkbox" data-ch="t:${esc(t.id)}" ${choisis.has("t:" + t.id) ? "checked" : ""}> <img class="vignette cache" alt="" data-photo="${esc((t.photos || [])[0] || "")}"> 🧵 ${esc(t.nom)} · ${fcfa(t.prixMetre)} le mètre</label>`).join("")}</div></div>
       <div class="carte"><h3>📣 Partager à plusieurs</h3><p class="doux">WhatsApp s'ouvre avec ${fichiersOk ? "les photos et le texte" : "le texte"} : c'est vous qui choisissez les conversations, puis touchez « Envoyer ».</p>
-        <button class="btn principal" id="prPlusieurs">📤 Partager à plusieurs</button></div>
+        <button class="btn principal" id="prPlusieurs" data-ab="partager">📤 Partager à plusieurs</button></div>
       <div class="carte"><h3>👥 Vos clients</h3><p class="doux">Un par un : WhatsApp s'ouvre, c'est vous qui envoyez. ${fichiersOk ? "« Avec photos » joint la photo de chaque modèle ; « Texte » ouvre directement la conversation du client." : "Ce navigateur n'envoie que le texte."}</p>
         <input id="prCherche" placeholder="Chercher un client (nom ou numéro)" value="${esc(mot)}" aria-label="Chercher un client">
         <div class="liste" style="margin-top:8px">${clients.map((c) => `<div class="client" style="cursor:default"><span>${ouverts.has(c.id) ? "✔ " : ""}<b>${esc(c.nom)}</b><br><span class="doux">${esc(c.telephone)}</span></span>
