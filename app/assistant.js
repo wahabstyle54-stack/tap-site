@@ -710,8 +710,10 @@ function bornes(p) {
 const NOM_PER = { AUJOURDHUI: ["aujourd'hui", "today"], HIER: ["hier", "yesterday"], DEMAIN: ["demain", "tomorrow"], SEMAINE: ["cette semaine", "this week"], SEMAINE_PROCHAINE: ["la semaine prochaine", "next week"], MOIS: ["ce mois", "this month"], MOIS_DERNIER: ["le mois dernier", "last month"], ANNEE: ["cette année", "this year"] };
 async function question(x) {
   if (x.quoi === "NB_CLIENTS") { const n = E.clients.length; return repondre(`Vous avez ${n} client${n > 1 ? "s" : ""} dans votre carnet.`, `You have ${n} client${n > 1 ? "s" : ""} in your notebook.`); }
-  if (x.quoi === "ABONNEMENT") { const cj = carnetJours(); const t = tapAbonne() ? dateFr(finMs(E.tap.fin)) : null;
-    return repondre(`TAP : ${t ? "abonné jusqu'au " + t : "pas d'abonnement"}. Carnet IA : ${cj && cj.jours > 0 ? cj.jours + " jours restants" : "pas d'abonnement"}.`, `TAP: ${t ? "subscribed until " + t : "no subscription"}. Carnet IA: ${cj && cj.jours > 0 ? cj.jours + " days left" : "no subscription"}.`); }
+  if (x.quoi === "ABONNEMENT") { const cj = carnetJours(); const t = tapAbonne() ? dateFr(finMs(E.tap.fin)) : null, essaiC = typeof carnetEnEssai === "function" && carnetEnEssai();
+    const tapFr = t ? "abonné jusqu'au " + t : tapEssai() ? "essai, 1 tracé gratuit par modèle" : "pas d'abonnement", tapEn = t ? "subscribed until " + t : tapEssai() ? "trial, 1 free draft per model" : "no subscription";
+    const carFr = cj && cj.jours > 0 ? (essaiC ? "essai gratuit, " : "") + cj.jours + " jours restants" : "pas d'abonnement", carEn = cj && cj.jours > 0 ? (essaiC ? "free trial, " : "") + cj.jours + " days left" : "no subscription";
+    return repondre(`TAP : ${tapFr}. Carnet IA : ${carFr}.`, `TAP: ${tapEn}. Carnet IA: ${carEn}.`); }
   if (!(await carnetPret())) return;
   const t = aujourdHui(), np = (p) => tr(NOM_PER[p][0], NOM_PER[p][1]);
   if (x.quoi === "NB_EMPLOYES") return repondre(`Vous avez ${C.employes.length} employé(s).`, `You have ${C.employes.length} employee(s).`);

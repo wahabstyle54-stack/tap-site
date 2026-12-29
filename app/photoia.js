@@ -268,9 +268,10 @@ function etatAcces() {
   const email = (auth.currentUser && auth.currentUser.email) || "";
   if (email.toLowerCase() === ADMIN) return { statut: "ADMIN" };
   const f = E.carnet; if (!f) return { statut: "INCONNU" };
-  const debut = msDe(f.debut), finM = msDe(f.fin), carte = msDe(f.carteFin), mode = f.mode || "essai";
+  // 29 déc. 2026 (Carnet IA 2.1.13) : essai de 3 jours, compté depuis « essai3 » (3 jours offerts aux anciens ateliers) ou l'inscription
+  const debut = msDe(f.essai3) != null ? msDe(f.essai3) : msDe(f.debut), finM = msDe(f.fin), carte = msDe(f.carteFin), mode = f.mode || "essai";
   if (debut == null && finM == null && carte == null) return { statut: "INCONNU" };
-  const fixee = finM != null ? finM : debut + 14 * 86400000;
+  const fixee = finM != null ? finM : debut != null ? debut + 3 * 86400000 : null;
   const parCarte = carte != null && (fixee == null || carte > fixee), fin = parCarte ? carte : fixee, modeEff = parCarte ? "carte" : mode;
   if (Date.now() >= fin) return { statut: "TERMINE" };
   const abonne = parCarte || (finM != null && (modeEff === "mobile" || modeEff === "carte"));

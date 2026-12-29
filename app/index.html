@@ -376,6 +376,13 @@ const depuisSaisie = (t) => { const n = parseFloat(String(t ?? "").replace(",", 
 const uniteTxt = () => POUCES() ? "in" : "cm";
 // la traduction : le dictionnaire (en.js), les phrases qui changent (règles), puis les mots des titres et des valeurs
 const REGLES_EN = [
+  // 29 déc. 2026 : essais (TAP 1 tracé gratuit par modèle, Carnet IA 3 jours)
+  [/^(\d+) jours? restants?$/, (m, n) => n + (n === "1" ? " day left" : " days left")], [/^se termine aujourd'hui$/, "ends today"],
+  [/^🎁 Essai gratuit : (\d+) jours? restants?$/, (m, n) => "🎁 Free trial: " + n + (n === "1" ? " day left" : " days left")], [/^🎁 Essai gratuit : se termine aujourd'hui$/, "🎁 Free trial: ends today"],
+  [/^🎁 Essai : 1 tracé gratuit par modèle · Modèles déjà essayés : (\d+)$/, "🎁 Trial: 1 free draft per model · Models already tried: $1"],
+  [/^\(jusqu'au ([\d/]+)\)\. Tout est ouvert, sauf les vidéos des formules\. Ensuite, les clients et leurs mesures restent gratuits\.$/, "(until $1). Everything is open, except the formula videos. After that, clients and their measurements stay free."],
+  [/^Abonnement TAP terminé le ([\d/]+)\. Tout est bloqué : renouvelez l'abonnement pour tracer\.$/, "TAP subscription ended on $1. Everything is locked: renew the subscription to draft."],
+  [/^Abonnement terminé le ([\d/]+)$/, "Subscription ended on $1"],
   [/^(\d+)\/(\d+) — ([\s\S]*)$/, (m, a, b, r) => a + "/" + b + " — " + traduireEN(r)],
   [/^Étape (\d+) \/ (\d+)$/, "Step $1 / $2"],
   [/^Segment de (.+) à (.+)\.$/, "Straight line from $1 to $2."],
@@ -484,6 +491,10 @@ const API = {
     if (at && at.exists) { try { E.atelier = JSON.parse(at.get("j")); } catch (e) {} }
     E.carnet = ab && ab.exists ? ab.data() : null;
     E.tap = tab && tab.exists ? tab.data() : null;
+    // 29 déc. 2026 : les modèles déjà tracés gratuitement (essai TAP), gardés en ligne par le serveur
+    E.tapGratuits = new Set();
+    if (!tapAbonne()) { try { const g = await db.collection("utilisateurs").doc(E.uid).collection("tapApercus").get(); g.docs.forEach((d) => { if (d.id.startsWith("g_") && d.get("k")) E.tapGratuits.add(d.get("k")); }); } catch (e) {} }
+    await preparerEssaiCarnet();
   },
   async ecrire(liste, id, objet) {      // comme la sauvegarde de Carnet IA : texte JSON + date, puis le jeton change
     const r = API.racine(), b = db.batch(), now = firebase.firestore.FieldValue.serverTimestamp();
@@ -502,8 +513,52 @@ const API = {
 // ---------------- abonnements ----------------
 const finMs = (v) => v ? (v.toMillis ? v.toMillis() : (v.seconds ? v.seconds * 1000 : Number(v))) : 0;
 function tapAbonne() { const t = E.tap; return !!t && t.formule && t.formule !== "essai" && finMs(t.fin) > Date.now(); }
-function carnetJours() { const c = E.carnet; if (!c) return null; const f = Math.max(finMs(c.fin), finMs(c.carteFin));   // payé par mobile money (fin) ou par carte Google Play (carteFin)
-  return f > Date.now() ? { jours: Math.ceil((f - Date.now()) / 86400000), fin: f } : { jours: 0, fin: f }; }
+// 29 déc. 2026 (comme TAP 2.0.19) : essai = compte qui n'a jamais payé : 1 tracé gratuit par modèle, en entier.
+// Abonnement terminé : tout est bloqué (sauf « Mes abonnements »).
+function tapTermine() { const t = E.tap; return !!t && !!t.formule && t.formule !== "essai" && finMs(t.fin) <= Date.now(); }
+const tapEssai = () => !tapAbonne() && !tapTermine();
+const tapCle = (st) => st.categorie + "|" + st.modele;
+const tapDejaEssaye = (st) => !!(E.tapGratuits && E.tapGratuits.has(tapCle(st)));
+const tapNbEssayes = () => (E.tapGratuits ? E.tapGratuits.size : 0);
+// 29 déc. 2026 (comme Carnet IA 2.1.13) : ESSAI GRATUIT DE 3 JOURS depuis la création de l'atelier (heure du serveur,
+// gardée en ligne : « debut », ou « essai3 » pour les ateliers inscrits avant le 29 déc. et jamais abonnés).
+// Pendant l'essai tout est ouvert sauf les vidéos des formules (le pantalon reste gratuit). Ensuite : clients et mesures gratuits.
+const ESSAI_CARNET_JOURS = 3, AVANT_ESSAI_3J = 1798502400000, UN_JOUR = 86400000;
+const jourCal = (ms) => Math.floor((ms - new Date(ms).getTimezoneOffset() * 60000) / UN_JOUR);
+function etatCarnet() {
+  const email = ((auth && auth.currentUser && auth.currentUser.email) || "").toLowerCase();
+  if (email === "wahabstyle54@gmail.com") return { statut: "ADMIN" };
+  const c = E.carnet; if (!c) return { statut: "INCONNU" };
+  const debut = finMs(c.essai3) || finMs(c.debut) || null, fin = finMs(c.fin) || null, carte = finMs(c.carteFin) || null, mode = c.mode || "essai";
+  if (debut == null && fin == null && carte == null) return { statut: "INCONNU" };
+  const fixee = fin != null ? fin : debut != null ? debut + ESSAI_CARNET_JOURS * UN_JOUR : null;
+  const parCarte = carte != null && (fixee == null || carte > fixee), f = parCarte ? carte : fixee, modeEff = parCarte ? "carte" : mode;
+  if (Date.now() >= f) return { statut: "TERMINE", fin: f, jours: 0 };
+  const abonne = parCarte || (fin != null && (modeEff === "mobile" || modeEff === "carte"));
+  return { statut: abonne ? "ABONNE" : "ESSAI", fin: f, jours: Math.max(0, jourCal(f) - jourCal(Date.now())) };
+}
+const carnetEnEssai = () => etatCarnet().statut === "ESSAI";
+function carnetJours() { const e = etatCarnet(); return e.fin ? { jours: e.jours || 0, fin: e.fin } : null; }
+const joursRestants = (n) => n <= 0 ? "se termine aujourd'hui" : n + " jour" + (n > 1 ? "s" : "") + " restant" + (n > 1 ? "s" : "");
+// La fiche en ligne de l'atelier, comme l'application : créée la première fois (date du serveur) ;
+// atelier inscrit avant le 29 déc. et jamais abonné : 3 jours offerts UNE SEULE FOIS (« essai3 »). Si la base refuse, rien ne casse.
+async function preparerEssaiCarnet() {
+  if (E.atelierOuvert || !E.uid) return;            // assistant dans l'atelier d'un autre : on lit seulement
+  const ref = db.collection("abonnements").doc(E.uid), FV = firebase.firestore.FieldValue;
+  try {
+    const c = E.carnet;
+    if (!c) {
+      const d = await ref.get({ source: "server" });
+      if (d.exists) { E.carnet = d.data(); return preparerEssaiCarnet(); }
+      await ref.set({ debut: FV.serverTimestamp(), vuLe: FV.serverTimestamp(), nom: (E.atelier && (E.atelier.nom || E.atelier.nomAtelier)) || "", contact: E.compte || "" });
+    } else {
+      const inscrit = finMs(c.debut);
+      if (!("essai3" in c) && !c.fin && !c.carteFin && inscrit && inscrit < AVANT_ESSAI_3J) await ref.update({ essai3: FV.serverTimestamp() });
+      else return;
+    }
+    const r = await ref.get({ source: "server" }); if (r.exists) E.carnet = r.data();
+  } catch (e) { /* règles ou réseau : on garde ce qu'on a */ }
+}
 
 // ---------------- navigation ----------------
 function aller(fn, titre) {
@@ -602,12 +657,15 @@ function ecranAbonnements() {
   const t = E.tap, cj = carnetJours(), jours = (ms) => Math.max(0, Math.ceil((ms - Date.now()) / 86400000));
   const tapLigne = tapAbonne()
     ? `<div class="bandeau ok">⭐ Abonnement ${esc(t.formule === "premium" ? "Premium" : "TAP")} actif jusqu'au <b>${dateFr(finMs(t.fin))}</b> (${jours(finMs(t.fin))} jours restants).</div>`
-    : `<div class="bandeau essai">${t && t.formule && t.formule !== "essai" ? "Abonnement TAP terminé le " + dateFr(finMs(t.fin)) + "." : "Essai : le début du devant de 3 patrons."} Aperçus restants : <b>${Math.max(3 - ((t && t.utilises) || 0), 0)} / 3</b>.</div>`;
-  const carLigne = carnetAbonne()
+    : tapTermine() ? `<div class="bandeau essai">Abonnement TAP terminé le ${dateFr(finMs(t.fin))}. Tout est bloqué : renouvelez l'abonnement pour tracer.</div>`
+    : `<div class="bandeau essai">🎁 Essai : chaque modèle peut être tracé 1 fois gratuitement, en entier (devant, dos, pièces, vidéo et 3D). La 2e fois : abonnement. Modèles déjà essayés : <b>${tapNbEssayes()}</b></div>`;
+  const carLigne = carnetEnEssai()
+    ? `<div class="bandeau ok">🎁 Essai gratuit de Carnet IA : <b>${joursRestants(cj.jours)}</b> (jusqu'au ${dateFr(cj.fin)}). Tout est ouvert, sauf les vidéos des formules. Ensuite, les clients et leurs mesures restent gratuits.</div>`
+    : carnetAbonne() && cj
     ? `<div class="bandeau ok">⭐ Abonnement Carnet IA actif jusqu'au <b>${dateFr(cj.fin)}</b> (${cj.jours} jours restants).</div>`
-    : `<div class="bandeau essai">${cj && cj.fin ? "Abonnement Carnet IA terminé le " + dateFr(cj.fin) + "." : "Pas d'abonnement Carnet IA."} Clients et mesures restent gratuits.</div>`;
+    : `<div class="bandeau essai">${cj && cj.fin ? (E.carnet && (E.carnet.fin || E.carnet.carteFin) ? "Abonnement Carnet IA terminé le " : "Essai gratuit de Carnet IA terminé le ") + dateFr(cj.fin) + "." : "Pas d'abonnement Carnet IA."} Clients et mesures restent gratuits.</div>`;
   ecran(`<div class="carte"><h3>✂ TAP</h3>${tapLigne}<a class="btn principal" href="${PAYER_TAP}">📱 ${tapAbonne() ? "Renouveler" : "Payer"} l'abonnement TAP (${MOYENS})</a>${boutonCarte("tap")}</div>
-    <div class="carte"><h3>📒 Carnet IA</h3>${carLigne}<a class="btn principal" href="${PAYER_CARNET}">📱 ${carnetAbonne() ? "Renouveler" : "Payer"} l'abonnement Carnet IA (${MOYENS})</a>${boutonCarte("carnet")}</div>
+    <div class="carte"><h3>📒 Carnet IA</h3>${carLigne}<a class="btn principal" href="${PAYER_CARNET}">📱 ${carnetPaye() ? "Renouveler" : "Payer"} l'abonnement Carnet IA (${MOYENS})</a>${boutonCarte("carnet")}</div>
     <div class="carte"><h3>🎁 Pack TAP + Carnet IA</h3><p class="doux">Les deux abonnements pour 1 mois, 10 % moins cher : Abonnement TAP + Carnet IA <b>4 500 F</b> (au lieu de 5 000 F), ou TAP Premium + Carnet IA <b>9 000 F</b> (au lieu de 10 000 F).</p><a class="btn principal" href="${PAYER_PACK}">🎁 Prendre le pack (${MOYENS})</a></div>
     <button class="btn guide" data-guide="telech" data-chap="Payer par mobile money">🎬 Vidéo : comment payer (mobile money et carte)</button>
     <button class="btn" data-actu="1">↻ Actualiser après un paiement</button>`);
@@ -716,14 +774,15 @@ function ecranConnexion() {
 function ecranAccueil() {
   const nomAt = (E.atelier && (E.atelier.nom || E.atelier.nomAtelier)) || "Mon atelier";
   const cj = carnetJours();
-  const etatTap = tapAbonne() ? `⭐ Abonné jusqu'au ${dateFr(finMs(E.tap.fin))}` : "Non abonné · essai : le début de 3 patrons";
-  const etatCarnet = carnetAbonne() ? `⭐ Abonné jusqu'au ${dateFr(cj.fin)}` : "Non abonné · clients et mesures gratuits";
+  const etatTap = tapAbonne() ? `⭐ Abonné jusqu'au ${dateFr(finMs(E.tap.fin))}` : tapTermine() ? `Abonnement terminé le ${dateFr(finMs(E.tap.fin))}` : `🎁 Essai : 1 tracé gratuit par modèle · Modèles déjà essayés : ${tapNbEssayes()}`;
+  const ec = etatCarnet();
+  const texteCarnet = ec.statut === "ESSAI" ? `🎁 Essai gratuit : ${joursRestants(ec.jours)}` : carnetAbonne() && cj ? `⭐ Abonné jusqu'au ${dateFr(cj.fin)}` : ec.statut === "ADMIN" ? "⭐ Administrateur : tout est ouvert" : "Non abonné · clients et mesures gratuits";
   ecran(`<p style="margin:0 0 14px"><b>${esc(nomAt)}</b><br><span class="doux">${esc(E.compte)}</span></p>
     ${blocRecherche()}
     ${bandeauDurees()}
     <div class="gros-boutons">
       <button class="gros tap" id="espTap"><span class="ico">✂</span><span class="nom">TAP</span><span class="sous">Traçage des patrons</span><span class="etat">${etatTap}</span></button>
-      <button class="gros carnet" id="espCarnet"><span class="ico">📒</span><span class="nom">Carnet IA</span><span class="sous">Gestion de l'atelier</span><span class="etat">${etatCarnet}</span></button>
+      <button class="gros carnet" id="espCarnet"><span class="ico">📒</span><span class="nom">Carnet IA</span><span class="sous">Gestion de l'atelier</span><span class="etat">${texteCarnet}</span></button>
       <button class="gros pack" id="espPack"><span class="ico">🎁</span><span class="nom">TAP + Carnet IA</span><span class="sous">Les deux applications ensemble</span><span class="etat">−10 % · dès 4 500 F / mois</span></button>
       <button class="gros video" id="espGuidePay"><span class="ico">🎬</span><span class="nom">Télécharger et payer</span><span class="sous">Vidéo : l'APK pour chaque téléphone, le mobile money et la carte</span><span class="etat">▶ Regarder la vidéo</span></button>
     </div>
@@ -814,7 +873,8 @@ const ouvrirEcran = (fn, titre) => () => aller(page(fn, titre), titre);
 
 function ecranEspaceTap() {
   const ab = tapAbonne();
-  const bandeau = ab ? "" : `<div class="bandeau essai">Sans abonnement TAP, vous voyez seulement le début du devant de 3 patrons, puis tout est bloqué.</div>${boutonsPayer("tap")}`;
+  const bandeau = ab ? "" : tapTermine() ? `<div class="bandeau essai">Votre abonnement TAP est terminé : tout est bloqué. Renouvelez-le pour tracer.</div>${boutonsPayer("tap")}`
+    : `<div class="bandeau ok">🎁 Essai : chaque modèle peut être tracé 1 fois gratuitement (devant, dos, pièces et vidéo). La 2e fois : abonnement.</div>${boutonsPayer("tap")}`;
   ecran(`<div class="espace tap"><button class="btn guide" data-guide="tap">🎬 Guide vidéo TAP (la voix explique tout)</button>${bandeauDurees()}${bandeau}
     ${rubrique("Tracer un patron", [
       ["tracer", "✂️", "Nouveau patron", "Taper les mesures", false, true],
@@ -843,7 +903,9 @@ function ecranEspaceTap() {
 
 function ecranEspaceCarnet() {
   const ab = carnetAbonne(), nb = E.astucesNouvelles;
-  const bandeau = ab ? "" : `<div class="bandeau essai">Sans abonnement, les clients et leurs mesures restent gratuits. Les tuiles 🔒 sont réservées aux abonnés Carnet IA.</div>${boutonsPayer("carnet")}`;
+  const ec = etatCarnet();
+  const bandeau = ec.statut === "ESSAI" ? `<div class="bandeau ok">🎁 Essai gratuit : <b>${joursRestants(ec.jours)}</b>. Tout est ouvert, sauf les vidéos des formules (la formule du pantalon est gratuite).</div>${boutonsPayer("carnet")}`
+    : ab ? "" : `<div class="bandeau essai">Sans abonnement, les clients et leurs mesures restent gratuits. Les tuiles 🔒 sont réservées aux abonnés Carnet IA.</div>${boutonsPayer("carnet")}`;
   ecran(`<div class="espace carnet"><button class="btn guide" data-guide="carnet">🎬 Guide vidéo Carnet IA (la voix explique tout)</button>${bandeauDurees()}${bandeau}
     ${rubrique("Clients et mesures", [
       ["mesClients", "👥", "Mes clients", `${E.clients.length} clients`],
@@ -1010,7 +1072,9 @@ const nomClient = (id) => { const c = E.clients.find((x) => x.id === id); return
 const nomEmploye = (id) => { const e = C.employes.find((x) => x.id === id); return e ? e.nom : ""; };
 const paye = (cid) => C.versements.filter((v) => v.commandeId === cid).reduce((s, v) => s + (v.montant || 0), 0);
 const reste = (c) => Math.max((c.prix || 0) - paye(c.id), 0);
-const carnetAbonne = () => { const c = carnetJours(); return !!c && c.jours > 0; };
+// Carnet IA ouvert : abonné, essai de 3 jours en cours, ou administrateur
+const carnetAbonne = () => ["ABONNE", "ESSAI", "ADMIN"].includes(etatCarnet().statut);
+const carnetPaye = () => etatCarnet().statut === "ABONNE";
 function reserveCarnet() {
   ecran(`<div class="bandeau essai">Les commandes, l'agenda, les reçus, le personnel, la boutique et les statistiques sont réservés aux abonnés <b>Carnet IA</b>.</div>
     <div class="carte"><p>Payez l'abonnement ici, par mobile money : il s'active tout seul, avec les mêmes données que l'application.</p>
@@ -1574,6 +1638,13 @@ function ecranDeclarer(ac, cf, travail) {
   };
 }
 
+// 29 déc. 2026 : la ligne de l'essai sous les mesures (comme TAP 2.0.19)
+function noteEssaiTap(st) {
+  if (tapAbonne()) return "";
+  if (tapTermine()) return `<div class="bandeau essai">Votre abonnement TAP est terminé : abonnez-vous pour tracer.</div>`;
+  return tapDejaEssaye(st) ? `<div class="bandeau essai">Tracé gratuit déjà utilisé pour ce modèle : pour le tracer encore, abonnez-vous. Les mêmes mesures rouvrent votre tracé gratuit.</div>`
+    : `<div class="bandeau ok">🎁 1 tracé gratuit pour ce modèle : devant, dos, pièces et vidéo, une seule fois.</div>`;
+}
 function ecranTap(st) {
   st.categorie = st.categorie || (st.client ? categorieDuClient(st.client) : "Femme");
   if (!st.vetement || (st.vetement === "Jupe" && !jupesOk(st.categorie))) st.vetement = jupesOk(st.categorie) ? "Jupe" : "Pantalon";
@@ -1590,6 +1661,7 @@ function ecranTap(st) {
       <div class="grille cats">${[["Homme", "👨🏾", "homme"], ["Femme", "👩🏾", "femme"], ["Garçon", "👦🏾", "garcon"], ["Fille", "👧🏾", "fille"]].map(([c, ico, cl]) => `<button class="cat ${cl} ${st.categorie === c ? "actif" : ""}" data-cat="${c}" aria-pressed="${st.categorie === c}"><span class="ico" aria-hidden="true">${ico}</span>${c}</button>`).join("")}</div>
     </div>
     <div class="carte"><h3>Vêtement</h3>
+      ${tapEssai() ? `<p class="doux" style="margin:0 0 8px;color:var(--vert);font-weight:600">🎁 Essai : chaque modèle peut être tracé 1 fois gratuitement (devant, dos, pièces et vidéo). La 2e fois : abonnement.</p>` : ""}
       <div class="grille">${vetementsDe(st.categorie).map(([v, lot]) => lot
         ? `<button class="choix bientot" disabled>${v}<small>bientôt (lot ${lot})</small></button>`
         : `<button class="choix ${st.vetement === v ? "actif" : ""}" data-vet="${v}" aria-pressed="${st.vetement === v}">${v}</button>`).join("")}</div>
@@ -1602,6 +1674,7 @@ function ecranTap(st) {
       ${mesuresDe(st).map(([k, n, fac]) => `<div class="ligne"><span>${n}${fac ? " (facultatif)" : ""}</span><input placeholder="${uniteTxt()}" inputmode="decimal" id="m_${k}" value="${val(k)}"></div>`).join("")}
     </div>
     ${st.montrerStd ? "" : `<button class="btn colore bleu" id="ouvrirStd">📐 Mesure standard (client absent)</button>`}
+    ${noteEssaiTap(st)}
     <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
     <button class="btn principal" id="calc">Voir le patron</button>`);
   if ($("#ouvrirStd")) $("#ouvrirStd").onclick = () => { lireMesures(); st.montrerStd = true; ecranTap(st); setTimeout(() => $("#panStd") && $("#panStd").scrollIntoView({ behavior: "smooth" }), 50); };
@@ -1649,13 +1722,18 @@ async function ecranPatron(st) {
     brancherActualiser(() => ecranPatron(st)); return;
   }
   if (r && r.bloque && !r.pages) {
-    ecran(`<div class="carte voile"><h3>🔒 Vos ${(r.essai && r.essai.total) || 3} aperçus gratuits sont utilisés</h3>
-      <p class="doux">Sans abonnement, TAP montre le début du devant de 3 patrons seulement. Abonnez-vous pour ouvrir tous les patrons en entier : devant, dos, manches, pièces, vidéos et 3D.</p>
-      ${boutonsPayer("tap")}</div>`);
+    // 29 déc. 2026 : 2e fois pour ce modèle, tracés gratuits épuisés, ou abonnement terminé
+    if (r.dejaUtilise && E.tapGratuits) E.tapGratuits.add(tapCle(st));
+    const titre = r.termine ? "🔒 Votre abonnement TAP est terminé" : r.epuise ? "🔒 Vos tracés gratuits sont utilisés" : "🔒 Tracé gratuit déjà utilisé";
+    const texte = r.termine ? "Tout est bloqué, sauf « Mes abonnements ». Renouvelez l'abonnement TAP pour tracer de nouveau."
+      : r.epuise ? "Pendant l'essai, chaque modèle se trace 1 fois gratuitement, et vous avez essayé tous les modèles. Abonnez-vous pour tracer encore."
+      : "Vous avez déjà tracé ce modèle gratuitement. Pour le tracer encore avec d'autres mesures, abonnez-vous. Votre tracé gratuit se rouvre avec les mêmes mesures, ou dans « Patrons enregistrés ».";
+    ecran(`<div class="carte voile"><h3>${titre}</h3><p class="doux">${texte}</p>${boutonsPayer("tap")}</div>`);
     brancherActualiser(() => ecranPatron(st)); return;
   }
   if (!r || r.erreur) { ecran(`<div class="bandeau erreur">${esc((r && r.erreur) || "Erreur")}</div><button class="btn" id="re">Réessayer</button>`); $("#re").onclick = () => ecranPatron(st); return; }
   st.resultat = r; st.onglet = Math.min(st.onglet || 0, r.pages.length - 1);
+  if (r.gratuit && E.tapGratuits) E.tapGratuits.add(tapCle(st));
   if (st.tourne == null) st.tourne = window.innerWidth > window.innerHeight * 1.2 && r.pages[0].pieces.length === 1;
   afficherPatron(st);
 }
@@ -1670,7 +1748,7 @@ function afficherPatron(st) {
   const corps = $("#corps");
   if (!ouvert) {
     corps.innerHTML = `<div class="carte voile"><h3>🔒 Réservé aux abonnés TAP</h3>
-      <p class="doux">Pendant l'essai, seul le début du devant de 3 patrons s'affiche. Pour voir cette partie, payez l'abonnement TAP ici, par mobile money : il s'active tout seul.</p>
+      <p class="doux">Cette partie est réservée aux abonnés TAP. Payez l'abonnement ici, par mobile money : il s'active tout seul.</p>
       ${boutonsPayer("tap")}</div>`;
     brancherActualiser(() => ecranPatron(st));
     return;
@@ -1681,8 +1759,9 @@ function afficherPatron(st) {
       <button class="btn petit" id="moins" aria-label="Moins">−</button><b style="flex:none">${st.traine == null ? 15 : st.traine} cm</b><button class="btn petit" id="plus" aria-label="Plus">+</button></div>`;
   }
   const z = st.zoom || 1;
+  if (r.gratuit) html += `<div class="bandeau ok">🎁 Votre tracé gratuit de ce modèle : devant, dos, pièces et vidéo.</div>`;
   if (p.apercu) {
-    html += `<div class="bandeau essai">👀 Aperçu gratuit : seulement le début du devant. Aperçus restants : <b>${r.essai ? r.essai.restants : 0} / ${r.essai ? r.essai.total : 3}</b>.</div>`;
+    html += `<div class="bandeau essai">👀 Aperçu : la suite est réservée aux abonnés TAP.</div>`;
     st.mode = null;
   }
   const avecPan = st.vetement === "PiecesTap";
@@ -1702,7 +1781,7 @@ function afficherPatron(st) {
       ${consigneCoutureSite(st.modele) ? `<p class="doux" style="margin-top:8px;color:#b71c1c;font-weight:600">${esc(consigneCoutureSite(st.modele))}</p>` : ""}
       ${p.apercu ? `<div class="voile" style="margin-top:10px"><h3>🔒 La suite est réservée aux abonnés TAP</h3>${boutonsPayer("tap")}</div>` : `<button class="btn" onclick="window.print()">🖨 Imprimer</button>
       <button class="btn" id="reelle">📏 Imprimer à taille réelle (pages A4)</button>
-      ${tapAbonne() ? `<button class="btn principal" id="sauverPatron">${st.enregistre ? "✔ Patron enregistré" : "📁 Enregistrer ce patron"}</button>` : ""}`}</div></div>`;
+      ${tapAbonne() || r.gratuit ? `<button class="btn principal" id="sauverPatron">${st.enregistre ? "✔ Patron enregistré" : "📁 Enregistrer ce patron"}</button>` : ""}`}</div></div>`;
   const sep = st.mode === "pieces" ? p.pieces.filter((pc) => pc.parties).map((pc) => `<div class="carte"><h3>✂ ${esc(pc.titre)} — ${pc.parties.length} pièces séparées</h3><p class="doux">Les surfaces hachurées sont à retirer.</p><div class="separees">` + pc.parties.map((q, i) => `<div class="piece"><h4><span class="pastille" style="background:${COUL_PIECE[q.coul]}">${i + 1}</span> ${esc(q.nom)} <span class="doux" style="font-weight:400">· ${esc(pc.coupe)}</span></h4>
       <div class="cadre">${svgPiece({ ...pc, titre: q.nom, contour: q.contour, lignes: [], traits: [], gris: [], fond: null, ref: null, pince: null, fente: null }, 1, false, { pieces: true, seule: true, coul: q.coul })}</div></div>`).join("") + "</div></div>").join("") : "";
   corps.innerHTML = html + sep + '<div id="zone3d"></div>';
@@ -1945,7 +2024,7 @@ function lancerVideo(st, p) {
 // Le serveur envoie la grille des points de chaque pièce ; le site la dessine (WebGL, sans bibliothèque).
 async function ouvrir3D(st) {
   const zone = $("#zone3d"); if (!zone) return;
-  if (!tapAbonne()) { zone.innerHTML = `<div class="carte voile"><h3>🔒 La 3D est réservée aux abonnés TAP</h3>${boutonsPayer("tap")}</div>`; brancherActualiser(() => afficherPatron(st)); return; }
+  if (!tapAbonne() && !(st.resultat && st.resultat.gratuit)) { zone.innerHTML = `<div class="carte voile"><h3>🔒 La 3D est réservée aux abonnés TAP</h3>${boutonsPayer("tap")}</div>`; brancherActualiser(() => afficherPatron(st)); return; }
   zone.innerHTML = '<div class="carte charge">Assemblage des pièces en 3D…</div>';
   const mes = {}; mesuresDe(st).forEach(([k]) => mes[k] = nombre(st.m[k])); mes.traine = st.traine == null ? 15 : st.traine;
   let r; try { r = await API.calculer({ modele: st.modele, categorie: st.categorie, mesures: mes, vue3d: true }); } catch (e) { r = { erreur: "Le serveur ne répond pas." }; }
@@ -2410,14 +2489,16 @@ const lecteurYoutube = (u) => { const id = youtubeId(u); return id ? `<div class
 // ----- le bandeau de durée des abonnements (dans chaque espace) -----
 function bandeauDurees() {
   const t = E.tap, cj = carnetJours(), j = (ms) => Math.max(0, Math.ceil((ms - Date.now()) / 86400000));
-  const tap = tapAbonne() ? `✂ TAP ${t.formule === "premium" ? "Premium" : ""} : <b>${j(finMs(t.fin))} j</b> (fin le ${dateFr(finMs(t.fin))})${t.quota ? ` · patrons ${t.utilises || 0}/${t.quota}` : ""}` : `✂ TAP : essai`;
-  const car = carnetAbonne() ? `📒 Carnet IA : <b>${cj.jours} j</b> (fin le ${dateFr(cj.fin)})` : `📒 Carnet IA : gratuit (clients et mesures)`;
+  const tap = tapAbonne() ? `✂ TAP ${t.formule === "premium" ? "Premium" : ""} : <b>${j(finMs(t.fin))} j</b> (fin le ${dateFr(finMs(t.fin))})${t.quota ? ` · patrons ${t.utilises || 0}/${t.quota}` : ""}` : tapTermine() ? `✂ TAP : abonnement terminé` : `✂ TAP : essai (1 tracé gratuit par modèle)`;
+  const ec = etatCarnet();
+  const car = ec.statut === "ESSAI" ? `📒 Carnet IA : essai gratuit, <b>${cj.jours} j</b> (fin le ${dateFr(cj.fin)})` : carnetAbonne() && cj ? `📒 Carnet IA : <b>${cj.jours} j</b> (fin le ${dateFr(cj.fin)})` : `📒 Carnet IA : gratuit (clients et mesures)`;
   // 26 déc. 2026 : l'alerte 5 jours avant la fin (comme dans les applications), sauf renouvellement automatique par carte
   const quand = (n) => n <= 0 ? "aujourd'hui" : n === 1 ? "demain" : "dans " + n + " jours";
   const alertes = [];
   if (tapAbonne() && j(finMs(t.fin)) <= 5 && !(t.cartePeriode && t.carteAuto)) alertes.push(`⏳ Votre abonnement TAP se termine <b>${quand(j(finMs(t.fin)))}</b>.`);
-  if (carnetAbonne() && cj.jours <= 5 && !(finMs(E.carnet.carteFin) >= cj.fin && E.carnet.renouvellement)) alertes.push(`⏳ Votre abonnement Carnet IA se termine <b>${quand(cj.jours)}</b>.`);
-  const alerte = alertes.length ? `<div class="bandeau essai" style="margin-top:6px">${alertes.join("<br>")} Touchez ici pour renouveler.</div>` : "";
+  if (ec.statut === "ESSAI" && cj.jours <= 1) alertes.push(`⏳ Votre essai gratuit Carnet IA se termine <b>${quand(cj.jours)}</b>.`);   // essai de 3 jours : on prévient seulement la veille
+  else if (ec.statut === "ABONNE" && cj.jours <= 5 && !(finMs(E.carnet.carteFin) >= cj.fin && E.carnet.renouvellement)) alertes.push(`⏳ Votre abonnement Carnet IA se termine <b>${quand(cj.jours)}</b>.`);
+  const alerte = alertes.length ? `<div class="bandeau essai" style="margin-top:6px">${alertes.join("<br>")} Touchez ici pour ${ec.statut === "ESSAI" && !(tapAbonne() && j(finMs(t.fin)) <= 5) ? "vous abonner" : "renouveler"}.</div>` : "";
   return `<div class="durees" role="button" tabindex="0" id="durees">${tap}<br>${car}${alerte}</div>`;
 }
 function brancherDurees() { const d = $("#durees"); if (d) d.onclick = () => aller(page(ecranAbonnements, "Mes abonnements"), "Mes abonnements"); }
@@ -2721,7 +2802,7 @@ async function enregistrerPatron(st) {
   await API.racine().collection("tapPatrons").doc(id).set({ json: JSON.stringify(p), maj: Date.now() });
 }
 async function ecranPatronsEnregistres() {
-  if (!tapAbonne()) { ecran(`<div class="bandeau essai">Les patrons enregistrés sont réservés aux abonnés TAP.</div>${boutonsPayer("tap")}`); brancherActualiser(ecranPatronsEnregistres); return; }
+  if (tapTermine()) { ecran(`<div class="bandeau essai">Votre abonnement TAP est terminé : les patrons enregistrés s'ouvrent de nouveau dès qu'il est renouvelé.</div>${boutonsPayer("tap")}`); brancherActualiser(ecranPatronsEnregistres); return; }
   ecran('<div class="charge">Lecture de vos patrons…</div>');
   let l; try { const s = await API.racine().collection("tapPatrons").get(); l = s.docs.map((d) => { try { return { ...JSON.parse(d.get("json")), _doc: d.id }; } catch (e) { return null; } }).filter(Boolean); }
   catch (e) { ecran('<div class="bandeau erreur">Lecture impossible. Vérifiez Internet.</div>'); return; }
@@ -3058,7 +3139,8 @@ function ecranFormules() {
   const achetes = new Set((E.carnet && E.carnet.formules) || []), n = GROUPES_FORMULES.filter(([id]) => achetes.has(id)).length;
   ecran(`<div class="bandeau ${n ? "ok" : "essai"}">${n ? `Vous avez <b>${n}</b> groupe(s) de formules sur 8. Ils sont à vous pour toujours.` : "Chaque groupe de formules se paie une seule fois et reste à vous pour toujours."}</div>
     <div class="carte liste">${GROUPES_FORMULES.map(([id, ico, nom, contenu, prix]) => `<div class="client" style="cursor:default"><span class="rangee"><span style="font-size:30px;flex:0 0 auto">${ico}</span><span><b>${nom}</b><br><span class="doux">${contenu}</span></span></span>
-      <span style="flex:0 0 auto;text-align:right">${achetes.has(id) ? `<button class="btn principal f-voir" data-voir="${id}">▶ Regarder</button>` : `🔒 ${fcfa(prix)}`}</span></div>`).join("")}</div>
+      <span style="flex:0 0 auto;text-align:right">${achetes.has(id) ? `<button class="btn principal f-voir" data-voir="${id}">▶ Regarder</button>` : id === "pantalon" ? `<button class="btn principal f-voir" data-voir="${id}">🎁 Gratuit ▶</button>` : `🔒 ${fcfa(prix)}`}</span></div>`).join("")}</div>
+    ${achetes.has("pantalon") ? "" : `<p class="doux">🎁 GRATUIT : la formule du pantalon (homme : devant et dos ; femme, garçon, fille : le devant), pour tout le monde, pour toujours.</p>`}
     ${n < 8 ? `<a class="btn principal" href="${PAYER_CARNET}">💳 Acheter des formules (${MOYENS})</a><button class="btn" data-actu="1">J'ai payé : actualiser</button>` : ""}
     <p class="doux" style="text-align:center">Les mêmes vidéos que dans l'application Carnet IA, avec le même compte. Dans TAP, il n'y a jamais de formule.</p>`);
   document.querySelectorAll("[data-voir]").forEach((b) => b.onclick = () => { const g = GROUPES_FORMULES.find((x) => x[0] === b.dataset.voir); aller(page(() => ecranFormulesGroupe(g[0]), "Formules — " + g[2]), "Formules — " + g[2]); });
@@ -3071,9 +3153,10 @@ function ecranFormules() {
 const FDONNEES = {};
 async function chargerFormules(g) {
   const cleF = (EN() ? "en:" : "") + g;
-  if (FDONNEES[cleF]) return FDONNEES[cleF];
+  // la version gratuite (pantalon) est relue une fois le groupe acheté
+  if (FDONNEES[cleF] && !(FDONNEES[cleF].gratuit && ((E.carnet && E.carnet.formules) || []).includes(g))) return FDONNEES[cleF];
   const r = await API.calculer({ formules: g, en: EN() });
-  if (r && r.ok && r.donnees) FDONNEES[cleF] = r.donnees;
+  if (r && r.ok && r.donnees) { r.donnees.gratuit = !!r.gratuit; FDONNEES[cleF] = r.donnees; }
   return r && r.ok ? r.donnees : r;
 }
 async function ecranFormulesGroupe(g, choixCat) {
@@ -3091,8 +3174,8 @@ async function ecranFormulesGroupe(g, choixCat) {
     document.querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { const c = cats[+b.dataset.c]; aller(page(() => ecranFormulesGroupe(g, +b.dataset.c), nomG + " — " + c.nom), nomG + " — " + c.nom); });
     return;
   }
-  const c = cats[ic], blocs = c.modeles && c.modeles.length ? c.modeles.map((m) => ({ nom: m.nom, videos: m.videos })) : [{ nom: "", videos: c.videos }];
-  ecran(blocs.map((b, k) => `<div class="carte">${b.nom ? `<h3>${esc(b.nom)}</h3>` : ""}<div class="liste">${b.videos.map((iv, j) => `<button class="client f-video" data-b="${k}" data-j="${j}"><span>▶ ${esc(d.videos[iv].titre)}</span><span class="doux">${d.videos[iv].etapes.length} étapes</span></button>`).join("")}</div></div>`).join(""));
+  const c = cats[ic], noteG = d.gratuit ? `<div class="bandeau ok">🎁 Gratuit pour tout le monde : le pantalon homme (devant et dos) et le devant du pantalon femme, garçon et fille. Le reste du groupe Pantalon : ${fcfa(2000)}, une seule fois.</div>` : "", blocs = c.modeles && c.modeles.length ? c.modeles.map((m) => ({ nom: m.nom, videos: m.videos })) : [{ nom: "", videos: c.videos }];
+  ecran(noteG + blocs.map((b, k) => `<div class="carte">${b.nom ? `<h3>${esc(b.nom)}</h3>` : ""}<div class="liste">${b.videos.map((iv, j) => `<button class="client f-video" data-b="${k}" data-j="${j}"><span>▶ ${esc(d.videos[iv].titre)}</span><span class="doux">${d.videos[iv].etapes.length} étapes</span></button>`).join("")}</div></div>`).join(""));
   document.querySelectorAll(".f-video").forEach((b) => b.onclick = () => { const bl = blocs[+b.dataset.b], t = (bl.nom || c.nom); aller(page(() => ecranLecteurFormule(d, bl.videos, +b.dataset.j), t), t); });
 }
 

@@ -324,3 +324,31 @@ Object.assign(window.DICO_EN, {
   "Google ne s'ouvre pas depuis l'icône de l'iPhone. Écrivez votre adresse Gmail et votre mot de passe, ou ouvrez le site dans Safari.": "Google does not open from the iPhone icon. Write your Gmail address and your password, or open the site in Safari.",
   "La connexion Google a échoué. Sur iPhone, autorisez les fenêtres : Réglages, Safari, décochez « Bloquer les fenêtres ».": "Google sign-in failed. On iPhone, allow pop-ups: Settings, Safari, turn off « Block Pop-ups »."
 });
+
+// ---------- free trials (29 Dec. 2026): TAP 1 free draft per model, Carnet IA 3 days ----------
+Object.assign(window.DICO_EN, {
+  "🎁 Essai : chaque modèle peut être tracé 1 fois gratuitement (devant, dos, pièces et vidéo). La 2e fois : abonnement.": "🎁 Trial: each model can be drafted once for free (front, back, pieces and video). The 2nd time: subscription.",
+  "🎁 Essai : chaque modèle peut être tracé 1 fois gratuitement, en entier (devant, dos, pièces, vidéo et 3D). La 2e fois : abonnement. Modèles déjà essayés :": "🎁 Trial: each model can be drafted once for free, complete (front, back, pieces, video and 3D). The 2nd time: subscription. Models already tried:",
+  "🎁 1 tracé gratuit pour ce modèle : devant, dos, pièces et vidéo, une seule fois.": "🎁 1 free draft for this model: front, back, pieces and video, only once.",
+  "Tracé gratuit déjà utilisé pour ce modèle : pour le tracer encore, abonnez-vous. Les mêmes mesures rouvrent votre tracé gratuit.": "Free draft already used for this model: subscribe to draft it again. The same measurements open your free draft again.",
+  "Votre abonnement TAP est terminé : abonnez-vous pour tracer.": "Your TAP subscription has ended: subscribe to draft.",
+  "Votre abonnement TAP est terminé : tout est bloqué. Renouvelez-le pour tracer.": "Your TAP subscription has ended: everything is locked. Renew it to draft.",
+  "Votre abonnement TAP est terminé : les patrons enregistrés s'ouvrent de nouveau dès qu'il est renouvelé.": "Your TAP subscription has ended: saved patterns open again as soon as it is renewed.",
+  "🎁 Votre tracé gratuit de ce modèle : devant, dos, pièces et vidéo.": "🎁 Your free draft of this model: front, back, pieces and video.",
+  "👀 Aperçu : la suite est réservée aux abonnés TAP.": "👀 Preview: the rest is for TAP subscribers.",
+  "🔒 Votre abonnement TAP est terminé": "🔒 Your TAP subscription has ended", "🔒 Vos tracés gratuits sont utilisés": "🔒 Your free drafts are used up", "🔒 Tracé gratuit déjà utilisé": "🔒 Free draft already used",
+  "Tout est bloqué, sauf « Mes abonnements ». Renouvelez l'abonnement TAP pour tracer de nouveau.": "Everything is locked, except « My subscriptions ». Renew the TAP subscription to draft again.",
+  "Pendant l'essai, chaque modèle se trace 1 fois gratuitement, et vous avez essayé tous les modèles. Abonnez-vous pour tracer encore.": "During the trial, each model can be drafted once for free, and you have tried all the models. Subscribe to draft again.",
+  "Vous avez déjà tracé ce modèle gratuitement. Pour le tracer encore avec d'autres mesures, abonnez-vous. Votre tracé gratuit se rouvre avec les mêmes mesures, ou dans « Patrons enregistrés ».": "You already drafted this model for free. To draft it again with other measurements, subscribe. Your free draft opens again with the same measurements, or in « Saved patterns ».",
+  "Cette partie est réservée aux abonnés TAP. Payez l'abonnement ici, par mobile money : il s'active tout seul.": "This part is for TAP subscribers. Pay the subscription here, by mobile money: it turns on by itself.",
+  "✂ TAP : essai (1 tracé gratuit par modèle)": "✂ TAP: trial (1 free draft per model)", "✂ TAP : abonnement terminé": "✂ TAP: subscription ended",
+  "⭐ Administrateur : tout est ouvert": "⭐ Administrator: everything is open",
+  "🎁 Essai gratuit de Carnet IA :": "🎁 Carnet IA free trial:", "🎁 Essai gratuit :": "🎁 Free trial:",
+  ". Tout est ouvert, sauf les vidéos des formules (la formule du pantalon est gratuite).": ". Everything is open, except the formula videos (the trousers formula is free).",
+  "📒 Carnet IA : essai gratuit,": "📒 Carnet IA: free trial,", "⏳ Votre essai gratuit Carnet IA se termine": "⏳ Your Carnet IA free trial ends",
+  "Touchez ici pour vous abonner.": "Tap here to subscribe.",
+  "Essai gratuit de Carnet IA terminé le": "Carnet IA free trial ended on",
+  "🎁 GRATUIT : la formule du pantalon (homme : devant et dos ; femme, garçon, fille : le devant), pour tout le monde, pour toujours.": "🎁 FREE: the trousers formula (men: front and back; women, boy, girl: the front), for everyone, forever.",
+  "🎁 Gratuit ▶": "🎁 Free ▶",
+  "🎁 Gratuit pour tout le monde : le pantalon homme (devant et dos) et le devant du pantalon femme, garçon et fille. Le reste du groupe Pantalon : 2 000 F, une seule fois.": "🎁 Free for everyone: men's trousers (front and back) and the front of women's, boy's and girl's trousers. The rest of the Trousers group: 2 000 F, only once."
+});
