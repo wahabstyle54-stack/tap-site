@@ -315,3 +315,12 @@ window.PHRASES_EN = [
   [/Manche grand côté/g, "Sleeve big side"], [/Manche petit côté/g, "Sleeve small side"], [/Devant col classique/g, "Front classic collar"], [/Devant croisé/g, "Double-breasted front"], [/Devant col châle/g, "Front shawl collar"],
   [/Haut corset/g, "Corset top"], [/Haut bustier/g, "Bustier top"], [/Robe corset/g, "Corset dress"], [/Robe bustier/g, "Bustier dress"], [/Droite devant/g, "Straight front"], [/Droite dos/g, "Straight back"]
 ];
+
+// ---------- iPhone (29 Dec. 2026) ----------
+Object.assign(window.DICO_EN, {
+  "Sur iPhone, si Google ne s'ouvre pas : écrivez votre adresse Gmail et votre mot de passe ci-dessus. Pas encore de mot de passe ? Touchez « Mot de passe oublié ? » avec votre adresse Gmail.": "On iPhone, if Google does not open: write your Gmail address and your password above. No password yet? Tap « Forgot password? » with your Gmail address.",
+  "Pas encore de compte ? Touchez « ➕ Créer un compte ».": "No account yet? Tap « ➕ Create an account ».",
+  "Mot de passe oublié ?": "Forgot password?", "➕ Créer un compte": "➕ Create an account",
+  "Google ne s'ouvre pas depuis l'icône de l'iPhone. Écrivez votre adresse Gmail et votre mot de passe, ou ouvrez le site dans Safari.": "Google does not open from the iPhone icon. Write your Gmail address and your password, or open the site in Safari.",
+  "La connexion Google a échoué. Sur iPhone, autorisez les fenêtres : Réglages, Safari, décochez « Bloquer les fenêtres ».": "Google sign-in failed. On iPhone, allow pop-ups: Settings, Safari, turn off « Block Pop-ups »."
+});

@@ -7,12 +7,45 @@
 (function () {
 "use strict";
 
+// ---------------- iPhone (29 déc. 2026) ----------------
+// Les iPhone d'avant iOS 16.4 refusent « (?<! … ) » (regarder le caractère d'avant) :
+// tout ce fichier s'arrêtait. Quand le téléphone le permet, on garde exactement la même
+// recherche ; sinon on vérifie nous-mêmes le caractère d'avant.
+const LB_OK = (() => { try { return "ab".replace(new RegExp("(?<=a)b"), "c") === "ac"; } catch (e) { return false; } })();
+const LB_CACHE = new Map();
+function rempPasApres(str, interdit, motif, flags, f) {
+  const cle = interdit + "\u0001" + motif + "\u0001" + flags;
+  let r = LB_CACHE.get(cle);
+  if (!r) { r = { re: new RegExp(LB_OK ? "(?<!" + interdit + ")(?:" + motif + ")" : motif, flags), avant: new RegExp(interdit + "$", flags.includes("u") ? "u" : "") }; LB_CACHE.set(cle, r); }
+  if (LB_OK) return str.replace(r.re, f);
+  return remplacerPasApres(str, r.re, r.avant, () => true, null, f);
+}
+// même résultat que str.replace avec « (?<!…) » : une place refusée n'avale pas le texte qui suit
+// (on recherche de nouveau à partir du caractère suivant). reAutres : les autres choix possibles
+// à la même place (ceux qui n'ont pas besoin du caractère d'avant), dans le même ordre.
+function remplacerPasApres(str, re, avant, besoin, reAutres, f) {
+  let out = "", fin = 0, i = 0;
+  while (i <= str.length) {
+    re.lastIndex = i; let m = re.exec(str); if (!m) break;
+    const pl = m.index;
+    if (pl > 0 && besoin(m[0]) && avant.test(str.slice(Math.max(0, pl - 2), pl))) {
+      let m2 = null; if (reAutres) { reAutres.lastIndex = pl; m2 = reAutres.exec(str); }
+      if (!m2) { i = pl + 1; continue; }
+      m = m2;
+    }
+    const a = Array.prototype.slice.call(m); a.push(pl, str);
+    out += str.slice(fin, pl) + (typeof f === "function" ? f.apply(null, a) : f);
+    fin = pl + m[0].length; i = m[0].length ? fin : fin + 1;
+  }
+  return out + str.slice(fin);
+}
+
 // ---------------- texte simplifié ----------------
 function simple(s) {
   return String(s || "").normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase()
     .replace(/[’']/g, " ").replace(/-/g, " ")
     .replace(/[;:!?«»"()]/g, " ")
-    .replace(/(?<!\d)[.,]|[.,](?!\d)/g, " ")
+    .replace(/[.,]/g, (c, i, t) => (/\d/.test(t.charAt(i - 1)) && /\d/.test(t.charAt(i + 1)) ? c : " "))
     .replace(/\s+/g, " ").trim();
 }
 
@@ -26,7 +59,7 @@ const Phon = {
       .replace(/eau/g, "o").replace(/au/g, "o").replace(/ou/g, "u").replace(/oi/g, "wa")
       .replace(/(ai|ei)(?![n])/g, "e").replace(/[ae]i?n(?![aeiou])|[ae]m(?=[bp])/g, "an")
       .replace(/(ai|ei|i|u)n(?![aeiou])/g, "in").replace(/om(?=[bp])/g, "on")
-      .replace(/y/g, "i").replace(/w/g, "v").replace(/(?<![csp])h/g, "").replace(/x/g, "ks")
+      .replace(/y/g, "i").replace(/w/g, "v").replace(/h/g, (c, i, t) => (i > 0 && /[csp]/.test(t.charAt(i - 1)) ? c : "")).replace(/x/g, "ks")
       .replace(/(.)\1+/g, "$1");
     s = s.replace(/(e|es|ent)$/, "").replace(/[stdpgz]$/, "").replace(/(er|ez|et)$/, "e");
     return s || simple(mot);
@@ -837,7 +870,7 @@ function comprendre(phrase, champs, ctx) {
 // ---------------- anglais → français (comme Anglais.kt) ----------------
 const T = window.ASS_TABLES || { rep: [], ang: [], aideEn: "" };
 const ANG = T.ang.slice().sort((a, b) => b[0].length - a[0].length), ANG_TABLE = new Map(ANG);
-const ANG_MOTIF = new RegExp("(?<![a-z0-9])(" + ANG.map((x) => x[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?![a-z])", "g");
+const ANG_MOTIF = "(" + ANG.map((x) => x[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?![a-z])";
 const U_EN = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
 const D_EN = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const nomEn = (m) => m in U_EN || m in D_EN || m === "hundred" || m === "thousand";
@@ -858,7 +891,7 @@ function nombresEn(p) {
 const EN_TAP = [["save the order of", "enregistre la commande de"], ["save the order", "enregistre la commande"], ["new order for", "nouvelle commande pour"], ["an order for", "une commande pour"], ["what is missing", "qu est ce qui manque"], ["shop expense", "depense boutique"], ["sold", "vendu"], ["sewn", "cousues"], ["bought", "achat"], ["purchase", "achat"], ["are left", "reste"], ["is left", "reste"], ["trace", "trace"], ["draw", "trace"], ["trousers", "pantalon"], ["trouser", "pantalon"], ["pattern", "patron"], ["skirt", "jupe"], ["boy", "garcon"], ["girl", "fille"], ["man", "homme"], ["woman", "femme"], ["men", "homme"], ["women", "femme"], ["front", "devant"], ["back piece", "dos"], ["sleeve piece", "manche"], ["on the fabric", "sur le tissu"], ["fabric", "tissu"], ["pieces", "pieces"], ["print", "imprimer"], ["zoom in", "agrandir"], ["zoom out", "reduire"], ["where am i", "ou suis je"], ["what can i do here", "qu est ce que je peux faire ici"], ["read the page", "lis la page"], ["take measurements of", "prends les mesures de"], ["next", "suivant"], ["skip", "passe"], ["finished", "termine"], ["delivered", "livree"], ["is delivered", "est livree"], ["paid", "a paye"], ["expense", "depense"], ["pay", "paie"], ["undo", "annule ce que tu viens d enregistrer"], ["remove", "enleve"]];
 function versFrancais(phrase) {
   let p = String(phrase).toLowerCase().replace(/’/g, "'").replace(/[,;:!?]/g, " ").replace(/\.(?!\d)/g, " ");
-  p = p.replace(/(?<![a-z])([a-z]+(?: [a-z]+)?)'s (orders?|measurements?|file|profile|appointments?)/g, (m, nom, quoi) => {
+  p = rempPasApres(p, "[a-z]", /([a-z]+(?: [a-z]+)?)'s (orders?|measurements?|file|profile|appointments?)/.source, "g", (m, nom, quoi) => {
     const STOP = new Set(["me", "show", "open", "display", "find", "the", "my", "of", "all", "see"]), w = nom.split(" ");
     const avant = w.filter((x) => STOP.has(x)).join(" "), n2 = w.filter((x) => !STOP.has(x)).join(" ");
     if (!n2) return m;
@@ -867,22 +900,25 @@ function versFrancais(phrase) {
   });
   p = p.replace(/'/g, " ").replace(/(\d+)(st|nd|rd|th)(?![a-z])/g, "$1").replace(/(\d{1,2})\s*pm(?![a-z])/g, (_, h) => (+h < 12 ? +h + 12 : +h) + " h");
   p = nombresEn(p.replace(/\s+/g, " ").trim());
-  p = p.replace(/(?<![a-z])at (\d{1,2})(?![\d]| ?h(?![a-z]))/g, (m, h) => +h <= 23 ? "at " + h + " h" : m);
-  p = p.replace(/(?<![a-z])(the )?(first|second|third|fourth|fifth)(?![a-z])/g, (m, _, o) => ({ first: "le premier", second: "le deuxieme", third: "le troisieme", fourth: "le quatrieme" }[o] || "le cinquieme"));
-  for (const [en, fr] of EN_TAP) p = p.replace(new RegExp("(?<![a-z])" + en + "(?![a-z])", "g"), fr);
-  p = p.replace(ANG_MOTIF, (m) => ANG_TABLE.has(m) ? ANG_TABLE.get(m) : m);
+  p = rempPasApres(p, "[a-z]", /at (\d{1,2})(?![\d]| ?h(?![a-z]))/.source, "g", (m, h) => +h <= 23 ? "at " + h + " h" : m);
+  p = rempPasApres(p, "[a-z]", /(the )?(first|second|third|fourth|fifth)(?![a-z])/.source, "g", (m, _, o) => ({ first: "le premier", second: "le deuxieme", third: "le troisieme", fourth: "le quatrieme" }[o] || "le cinquieme"));
+  for (const [en, fr] of EN_TAP) p = rempPasApres(p, "[a-z]", en + "(?![a-z])", "g", fr);
+  p = rempPasApres(p, "[a-z0-9]", ANG_MOTIF, "g", (m) => ANG_TABLE.has(m) ? ANG_TABLE.get(m) : m);
   return p.replace(/\s+/g, " ").trim();
 }
 
 // ---------------- réponses en anglais (comme Reponses.kt) ----------------
 const REP = T.rep.slice().sort((a, b) => b[0].length - a[0].length), REP_TABLE = new Map(REP);
 const echap = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const REP_MOTIF = new RegExp(REP.map(([fr]) => /^\p{L}/u.test(fr) && /\p{L}$/u.test(fr) ? "(?<!\\p{L})" + echap(fr) + "(?!\\p{L})" : echap(fr)).join("|"), "gu");
+const REP_MOT = (fr) => /^\p{L}/u.test(fr) && /\p{L}$/u.test(fr), REP_MOTS = new Set(REP.filter(([fr]) => REP_MOT(fr)).map(([fr]) => fr));
+const REP_MOTIF = new RegExp(REP.map(([fr]) => REP_MOT(fr) ? (LB_OK ? "(?<!\\p{L})" : "") + echap(fr) + "(?!\\p{L})" : echap(fr)).join("|"), "gu");
+const REP_AUTRES = LB_OK ? null : new RegExp(REP.filter(([fr]) => !REP_MOT(fr)).map(([fr]) => echap(fr)).join("|") || "(?!)", "uy");
 function traduireReponse(fr) {
   if (!fr) return fr;
   if (fr.startsWith("Vous pouvez dire :")) return T.aideEn;
   const t = (window.DICO_EN && window.DICO_EN[fr]) || null; if (t) return t;
-  return fr.replace(/ à (\d{1,2} h)/g, " at $1").replace(REP_MOTIF, (m) => REP_TABLE.has(m) ? REP_TABLE.get(m) : m);
+  const t2 = fr.replace(/ à (\d{1,2} h)/g, " at $1"), rf = (m) => REP_TABLE.has(m) ? REP_TABLE.get(m) : m;
+  return LB_OK ? t2.replace(REP_MOTIF, rf) : remplacerPasApres(t2, REP_MOTIF, /\p{L}$/u, (m) => REP_MOTS.has(m), REP_AUTRES, rf);
 }
 
 window.ASS_CERVEAU = { lireBoutique, simple, Phon, comprendre, lireMesures, champDe, suggestions, apprendre, nettoyerNom, retirerMotDeFin, versFrancais, traduireReponse, lireDate, montant, preparerNombres, enChiffres, SYNONYMES, VET_TAP, CATEGORIES, trouverDans, majuscules };

@@ -98,7 +98,7 @@ function ouvrir() {
   if (!A.ouvert) { dessinerPanneau(); A.ouvert = true; pan.classList.remove("cache");
     ajouterBulle("lui", tr("Bonjour ! Je vous écoute. Dites par exemple « trace un pantalon homme », « nouveau client », « combien j'ai encaissé ce mois ? », « où suis-je ? ». Touchez « Aide » pour tout voir.",
       "Hello! I'm listening. Say for example « draw trousers for a man », « new client », « how much did I earn this month? », « where am I? ». Tap « Help » to see everything."));
-    if (!Reco) ajouterBulle("lui", tr("Ce navigateur ne sait pas écouter la voix : écrivez votre demande en bas (ou ouvrez le site dans Chrome).", "This browser cannot listen to speech: type your request below (or open the site in Chrome)."));
+    if (!Reco) ajouterBulle("lui", (window.SUR_IOS ? tr("Cet iPhone ne peut pas écouter la voix ici : écrivez votre demande en bas, ou ouvrez le site dans Safari (iOS 14.5 ou plus récent).", "This iPhone cannot listen to speech here: type your request below, or open the site in Safari (iOS 14.5 or newer).") : tr("Ce navigateur ne sait pas écouter la voix : écrivez votre demande en bas (ou ouvrez le site dans Chrome).", "This browser cannot listen to speech: type your request below (or open the site in Chrome).")));
   }
 }
 function fermer() { arreterEcoute(); try { speechSynthesis.cancel(); } catch (e) {} A.ouvert = false; pan.classList.add("cache"); btn.classList.remove("ecoute"); }
@@ -178,7 +178,7 @@ function ecouter() {
     if (d) A.minuteur = setTimeout(() => { if (prov) A.tampon = vu; envoyerTampon(); }, d);
   };
   r.onerror = (ev) => {
-    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { A.conversation = false; repondre("Le micro n'est pas autorisé. Autorisez le micro pour ce site (le cadenas à côté de l'adresse), puis réessayez.", "The microphone is not allowed. Allow the microphone for this site (the padlock next to the address), then try again."); }
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { A.conversation = false; if (window.SUR_IOS) repondre("Le micro n'est pas autorisé. Sur iPhone : Réglages, Safari, Microphone, Autoriser. Activez aussi la dictée : Réglages, Général, Clavier, Activer la dictée. Puis réessayez.", "The microphone is not allowed. On iPhone: Settings, Safari, Microphone, Allow. Also turn on dictation: Settings, General, Keyboard, Enable Dictation. Then try again."); else repondre("Le micro n'est pas autorisé. Autorisez le micro pour ce site (le cadenas à côté de l'adresse), puis réessayez.", "The microphone is not allowed. Allow the microphone for this site (the padlock next to the address), then try again."); }
     else if (ev.error === "network") repondre("La reconnaissance vocale a besoin d'internet. Vérifiez la connexion, puis réessayez.", "Speech recognition needs internet. Check the connection, then try again.");
     else if (ev.error === "audio-capture") repondre("Aucun micro trouvé sur cet appareil.", "No microphone found on this device.");
   };

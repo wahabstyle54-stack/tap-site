@@ -61,7 +61,8 @@ window.GUIDES_DATA = {"tap": {"titre": "Guide vidéo de TAP", "titreEn": "TAP vi
     try {
       const v = await chargerVoixBM(), id = await idVoix(fr); if (!v[id]) return false;
       const d = await (typeof db !== "undefined" ? db : window.db).collection("guide_voix").doc(id).get(); const a = d.exists && d.data().audio; if (!a) return false;
-      audioBM = new Audio("data:audio/mp4;base64," + a); audioBM.onended = fin; audioBM.onerror = fin; await audioBM.play(); return true;
+      // iPhone : on réutilise le lecteur de son débloqué au premier toucher (ios.js)
+      audioBM = window.AUDIO_DEBLOQUE || new Audio(); audioBM.volume = 1; audioBM.src = "data:audio/mp4;base64," + a; audioBM.onended = fin; audioBM.onerror = fin; await audioBM.play(); return true;
     } catch (e) { return false; }
   }
   function direTTS(texte, lg, vitesse, fin) {

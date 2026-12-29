@@ -48,7 +48,7 @@ ol.etapes{margin:6px 0 0;padding-left:22px;font-size:14px;color:#333}
 
 <section style="background:#E8F5E9">
   <p style="margin:0">Payez votre abonnement <b>par Orange Money, Moov ou Wave</b>. Votre compte est débloqué <b>automatiquement</b>, quelques minutes après le paiement.</p>
-  <p class="note" style="margin:6px 0 0">Vous n'avez pas encore l'application ? Installez-la depuis le Play Store :
+  <p class="note" style="margin:6px 0 0" id="pasAppli">Vous n'avez pas encore l'application ? Installez-la depuis le Play Store :
     <a href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">Carnet IA</a> ·
     <a href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap">TAP</a>, puis créez votre compte.</p>
 </section>
@@ -445,6 +445,13 @@ try {
 }
 $("identifiant").addEventListener("input", majTelephone);
 majTelephone();
+}
+</script>
+<script>
+// iPhone (29 déc. 2026) : pas de Play Store ; le compte se crée dans le site
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+  var pa = document.getElementById("pasAppli");
+  if (pa) pa.innerHTML = 'Pas encore de compte ? Sur iPhone, créez-le dans le site : <a href="../app/">TAP et Carnet IA</a> (« ➕ Créer un compte »).';
 }
 </script>
 </body>

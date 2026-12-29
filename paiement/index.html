@@ -46,7 +46,7 @@ ol.etapes{margin:6px 0 0;padding-left:22px;font-size:14px;color:#333}
 </header>
 <main>
 
-<section>
+<section id="installer">
   <h2>📲 Installer l'application</h2>
   <a class="telecharger carnet" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">📒 Carnet IA sur le Play Store</a>
   <a class="telecharger" href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap">✂ TAP sur le Play Store</a>
@@ -57,7 +57,7 @@ ol.etapes{margin:6px 0 0;padding-left:22px;font-size:14px;color:#333}
   <h2>💳 Payer par Orange Money, Moov ou Wave</h2>
   <p class="note" style="margin-top:0">Le déblocage est automatique, quelques minutes après le paiement.</p>
   <a class="telecharger" style="background:var(--vert)" href="../payer/">💳 Payer mon abonnement</a>
-  <p class="note">Par carte bancaire : payez directement dans l'application (installée depuis le Play Store).</p>
+  <p class="note" id="noteCarte">Par carte bancaire : payez directement dans l'application (installée depuis le Play Store).</p>
 </section>
 
 <section id="telechargement">
@@ -116,6 +116,14 @@ try {
     }).catch(() => {});
   });
 } catch (e) {}
+}
+</script>
+<script>
+// iPhone (29 déc. 2026) : pas de Play Store ; TAP et Carnet IA s'utilisent dans le site
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+  document.getElementById("installer").innerHTML = '<h2>📱 Sur iPhone</h2><a class="telecharger carnet" href="../app/">📒✂ Ouvrir TAP et Carnet IA dans le site</a>'
+    + '<p class="note">Sur iPhone, TAP et Carnet IA marchent dans le site, sans rien installer. Créez votre compte dans le site (« ➕ Créer un compte »). Pour l\'avoir comme une application : dans Safari, touchez <b>Partager</b> (le carré avec une flèche ↑), puis <b>« Sur l\'écran d\'accueil »</b>.</p>';
+  var nc = document.getElementById("noteCarte"); if (nc) nc.remove();
 }
 </script>
 </body>
