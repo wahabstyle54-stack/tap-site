@@ -320,7 +320,7 @@ window.PHRASES_EN = [
 Object.assign(window.DICO_EN, {
   "Sur iPhone, si Google ne s'ouvre pas : écrivez votre adresse Gmail et votre mot de passe ci-dessus. Pas encore de mot de passe ? Touchez « Mot de passe oublié ? » avec votre adresse Gmail.": "On iPhone, if Google does not open: write your Gmail address and your password above. No password yet? Tap « Forgot password? » with your Gmail address.",
   "Pas encore de compte ? Touchez « ➕ Créer un compte ».": "No account yet? Tap « ➕ Create an account ».",
-  "Mot de passe oublié ?": "Forgot password?", "➕ Créer un compte": "➕ Create an account",
+  "Mot de passe oublié ?": "Forgot password?", "Choisir le pays": "Choose the country", "Chercher (nom ou indicatif)": "Search (name or code)", "Touchez le drapeau pour choisir votre pays.": "Tap the flag to choose your country.", "➕ Créer un compte": "➕ Create an account",
   "Google ne s'ouvre pas depuis l'icône de l'iPhone. Écrivez votre adresse Gmail et votre mot de passe, ou ouvrez le site dans Safari.": "Google does not open from the iPhone icon. Write your Gmail address and your password, or open the site in Safari.",
   "La connexion Google a échoué. Sur iPhone, autorisez les fenêtres : Réglages, Safari, décochez « Bloquer les fenêtres ».": "Google sign-in failed. On iPhone, allow pop-ups: Settings, Safari, turn off « Block Pop-ups »."
 });

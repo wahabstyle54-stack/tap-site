@@ -132,11 +132,16 @@ function connexionPlus() {
 }
 function ecranOubli() {
   ecran(`<div class="carte"><h3>Mot de passe oublié</h3><p class="doux">Indiquez le numéro de téléphone de votre compte. Un lien pour créer un nouveau mot de passe sera envoyé à votre e-mail de secours.</p>
-    <label for="ouT">Numéro de téléphone ou e-mail</label><input id="ouT" inputmode="tel"><div id="ouM" class="cache"></div><button class="btn principal" id="ouOk">Recevoir le lien</button></div>`);
+    <label for="ouT">Numéro de téléphone ou e-mail</label><input id="ouT" inputmode="tel" placeholder="70 00 00 00"><div id="ouM" class="cache"></div><button class="btn principal" id="ouOk">Recevoir le lien</button></div>`);
+  if (window.PAYS) PAYS.equiper("ouT");
   $("#ouOk").onclick = async () => {
     const s = $("#ouT").value.trim(); if (!s) return msgZ($("#ouM"), "Indiquez votre numéro de téléphone ou votre e-mail.");
     let email = s.includes("@") ? s.toLowerCase() : "";
-    if (!email) { const n = telephone10(s); email = n + "@" + DOMAINE_TECHNIQUE; try { const f = await db.collection("identifiants").doc(n).get(); if (f.exists && f.data().email) email = f.data().email; } catch (e) {} }
+    if (!email) {
+      // 30 déc. 2026 (comme TAP) : le numéro avec l'indicatif du pays choisi, puis tel qu'il est tapé (anciens comptes)
+      const formes = window.PAYS ? PAYS.formes($("#ouT")) : [telephone10(s)];
+      for (const n of formes) { email = await API.emailDuNumero(n); if (!email.endsWith("@" + DOMAINE_TECHNIQUE)) break; }
+    }
     if (email.endsWith("@" + DOMAINE_TECHNIQUE)) return msgZ($("#ouM"), "Ce compte n'a pas d'e-mail de secours. Connectez-vous avec Google, ou contactez Wahab Couture pour retrouver l'accès.");
     $("#ouOk").disabled = true;
     try { await auth.sendPasswordResetEmail(email); msgZ($("#ouM"), `Un lien a été envoyé à ${masquer(email)}. Ouvrez ce message pour créer un nouveau mot de passe.`, true); }
@@ -146,12 +151,13 @@ function ecranOubli() {
 }
 function ecranCreerCompte() {
   ecran(`<div class="carte"><h3>Créer un compte</h3><p class="doux">Le compte protège vos données et permet de les retrouver dans l'application Carnet IA et dans TAP.</p>
-    <label for="ccN">Nom de l'atelier</label><input id="ccN"><label for="ccT">Votre numéro de téléphone</label><input id="ccT" inputmode="tel" placeholder="70 00 00 00">
+    <label for="ccN">Nom de l'atelier</label><input id="ccN"><label for="ccT">Votre numéro de téléphone</label><input id="ccT" inputmode="tel" placeholder="70 00 00 00"><p class="doux" style="margin:4px 0 0">Touchez le drapeau pour choisir votre pays.</p>
     <label for="ccM">Mot de passe (6 caractères au moins)</label><input id="ccM" type="password" autocomplete="new-password">
     <label for="ccE">E-mail de secours (facultatif)</label><input id="ccE" inputmode="email"><p class="doux">L'e-mail de secours sert seulement à retrouver l'accès si vous oubliez le mot de passe.</p>
     <div id="ccMsg" class="cache"></div><button class="btn principal" id="ccOk">Créer mon compte</button></div>`);
+  if (window.PAYS) PAYS.equiper("ccT");
   $("#ccOk").onclick = async () => {
-    const nom = $("#ccN").value.trim(), num = telephone10($("#ccT").value), mdp = $("#ccM").value, sec = $("#ccE").value.trim().toLowerCase();
+    const nom = $("#ccN").value.trim(), num = window.PAYS ? PAYS.numero($("#ccT")) : telephone10($("#ccT").value), mdp = $("#ccM").value, sec = $("#ccE").value.trim().toLowerCase();
     const err = !nom ? "Indiquez le nom de votre atelier." : !(num.length >= 9 && num.length <= 15) ? "Numéro de téléphone incorrect." : mdp.length < 6 ? "Le mot de passe doit avoir au moins 6 caractères."
       : sec && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(sec) ? "E-mail de secours incorrect." : "";
     if (err) return msgZ($("#ccMsg"), err);
@@ -263,8 +269,9 @@ function ecranNumeroMotDePasse() {
     <label for="nmM">Mot de passe (6 caractères au moins)</label><input id="nmM" type="password" autocomplete="new-password">
     <label for="nmM2">Retapez le mot de passe</label><input id="nmM2" type="password" autocomplete="new-password">
     <div id="nmMsg" class="cache"></div><button class="btn principal" id="nmOk">Ajouter</button></div>`);
+  if (window.PAYS) PAYS.equiper("nmT");
   $("#nmOk").onclick = async () => {
-    const num = telephone10($("#nmT").value), mdp = $("#nmM").value, mdp2 = $("#nmM2").value;
+    const num = window.PAYS ? PAYS.numero($("#nmT")) : telephone10($("#nmT").value), mdp = $("#nmM").value, mdp2 = $("#nmM2").value;
     const err = !(num.length >= 9 && num.length <= 15) ? "Numéro de téléphone incorrect." : mdp.length < 6 ? "Le mot de passe doit avoir au moins 6 caractères." : mdp !== mdp2 ? "Les deux mots de passe ne sont pas les mêmes." : "";
     if (err) return msgZ($("#nmMsg"), err);
     const b = $("#nmOk"); b.disabled = true; b.textContent = "Enregistrement…";

@@ -286,6 +286,7 @@ html.sans-plein-ecran #lvEcran,html.sans-plein-ecran #gEcran{display:none!import
 </footer>
 
 <script src="ios.js"></script>
+<script src="pays.js"></script>
 <script src="polygon-clipping.min.js"></script>
 <script src="en.js"></script>
 <script src="guides.js"></script>
@@ -463,17 +464,23 @@ const API = {
     auth = firebase.auth(); db = firebase.firestore();
     auth.onAuthStateChanged((u) => quandCompte(u));
   },
-  async connecterTel(saisie, mdp) {
+  async emailDuNumero(num) {
+    let email = num + "@" + DOMAINE_TECHNIQUE;
+    try { const f = await db.collection("identifiants").doc(num).get(); if (f.exists && f.data().email) email = f.data().email; } catch (e) { /* adresse technique */ }
+    return email;
+  },
+  // 30 déc. 2026 (comme TAP) : « formes » = le numéro avec l'indicatif du pays choisi, puis tel qu'il est tapé (anciens comptes)
+  async connecterTel(saisie, mdp, formes) {
     const s = saisie.trim();
-    let email;
-    if (s.includes("@")) email = s.toLowerCase();
-    else {
-      const num = telephone(s);
-      if (num.length < 9 || num.length > 15) throw new Error("Numéro de téléphone incorrect.");
-      email = num + "@" + DOMAINE_TECHNIQUE;
-      try { const f = await db.collection("identifiants").doc(num).get(); if (f.exists && f.data().email) email = f.data().email; } catch (e) { /* adresse technique */ }
+    if (s.includes("@")) return auth.signInWithEmailAndPassword(s.toLowerCase(), mdp);
+    const liste = formes && formes.length ? formes : [telephone(s)];
+    if (liste[0].length < 9 || liste[0].length > 15) throw new Error("Numéro de téléphone incorrect.");
+    let derniere = null;
+    for (const num of liste) {
+      try { return await auth.signInWithEmailAndPassword(await API.emailDuNumero(num), mdp); }
+      catch (e) { const c = e.code || ""; if (!/invalid-credential|wrong-password|user-not-found|invalid-login|invalid-email/.test(c)) throw e; derniere = e; }
     }
-    await auth.signInWithEmailAndPassword(email, mdp);
+    throw derniere;
   },
   async connecterGoogle() { const g = new firebase.auth.GoogleAuthProvider(); g.setCustomParameters({ prompt: "select_account" }); await auth.signInWithPopup(g); },
   async deconnecter() { await auth.signOut(); },
@@ -744,6 +751,7 @@ function ecranConnexion() {
     <p class="doux">Utilisez le même compte que dans l'application Carnet IA ou TAP.</p>
     <label for="tel">Numéro de téléphone (ou e-mail)</label>
     <input id="tel" inputmode="tel" autocomplete="username" placeholder="70 00 00 00">
+    <p class="doux" style="margin:4px 0 0">Touchez le drapeau pour choisir votre pays.</p>
     <label for="mdp">Mot de passe</label>
     <input id="mdp" type="password" autocomplete="current-password">
     <div id="err" class="bandeau erreur cache" aria-live="polite"></div>
@@ -754,6 +762,7 @@ function ecranConnexion() {
       <a data-ab="playStore" href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">Carnet IA</a>.</p>`}
   </div>${boutonsTelecharger()}`);
   brancherTelecharger();
+  if (window.PAYS) PAYS.equiper("tel");
   if (window.CARNET_PLUS2) CARNET_PLUS2.connexionPlus(); else window.addEventListener("load", () => { if (window.CARNET_PLUS2) CARNET_PLUS2.connexionPlus(); }, { once: true });
   const err = (m) => { const e = $("#err"); e.textContent = m; e.classList.toggle("cache", !m); };
   $("#go").onclick = async () => {
@@ -762,7 +771,7 @@ function ecranConnexion() {
     if (!t.trim()) return err("Indiquez votre numéro de téléphone.");
     if (!m) return err("Indiquez votre mot de passe.");
     $("#go").disabled = true; $("#go").textContent = "Connexion…";
-    try { await API.connecterTel(t, m); }
+    try { await API.connecterTel(t, m, window.PAYS ? PAYS.formes($("#tel")) : null); }
     catch (e) {
       const c = e.code || "";
       err(c.includes("wrong-password") || c.includes("invalid-credential") || c.includes("user-not-found") || c.includes("invalid-login")
