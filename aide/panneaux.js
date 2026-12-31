@@ -840,7 +840,7 @@ A La suppression est définitive. | Deletion is final.
     d.innerHTML = `<div class="ap-fond"></div><div class="ap-carte">
       <h2>${esc(t.T || "")}</h2><p class="ap-sous">${M.sous}</p>
       ${liste("P")}${liste("C")}${liste("D")}${liste("O")}${liste("A")}
-      ${opts.sansCase ? "" : `<label class="ap-case"><input type="checkbox" class="ap-cb"${cache(cle) ? " checked" : ""}> ${bouton ? M.nePlusBtn : M.nePlusPage}</label>`}
+      ${true ? "" : `<label class="ap-case"><input type="checkbox" class="ap-cb"${cache(cle) ? " checked" : ""}> ${bouton ? M.nePlusBtn : M.nePlusPage}</label>`}
       <div class="ap-btns">${bouton ? `<button class="ap-non">${M.annuler}</button><button class="ap-ok">${M.continuer}</button>` : `<button class="ap-ok">${M.compris}</button>`}</div>
     </div>`;
     document.body.appendChild(d); ouvert = d;
