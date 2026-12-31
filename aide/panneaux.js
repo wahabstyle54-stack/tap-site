@@ -106,8 +106,10 @@ A Un abonnement payé par carte dans Google Play s'arrête dans Google Play, pas
   // ------------------------------------------------------------------
   def("accueil", `
 T 🏠 L'accueil | 🏠 Home
+P Payer vos abonnements (gros bouton vert) : Orange Money, Moov Money ou Wave. | Pay your subscriptions (big green button): Orange Money, Moov Money or Wave.
 P Ouvrir TAP pour tracer vos patrons. | Open TAP to draw your patterns.
 P Ouvrir Carnet IA pour gérer l'atelier : clients, mesures, commandes, agenda, personnel, boutique et argent. | Open Carnet IA to run the workshop: clients, measurements, orders, calendar, staff, shop and money.
+P Télécharger (gros bouton bleu) : TAP et Carnet IA, par le Play Store ou par APK. | Download (big blue button): TAP and Carnet IA, from the Play Store or as an APK.
 P Regarder le guide vidéo de TAP ou de Carnet IA : une voix explique tout. | Watch the video guide of TAP or Carnet IA: a voice explains everything.
 P Ouvrir le menu ☰ : abonnements, réglages, langue, téléchargement des applications. | Open the ☰ menu: subscriptions, settings, language, app download.
 P Parler à l'assistant vocal (bouton rond en bas à droite). | Talk to the voice assistant (round button at the bottom right).
@@ -669,15 +671,14 @@ A S'il manque de l'argent, envoyez le reste : depuis le même téléphone, le d�
   // ------------------------------------------------------------------
   def("s:payer", `
 T 📱 Payer l'abonnement | 📱 Pay the subscription
-P Payer TAP, Carnet IA ou le pack TAP + Carnet IA par Orange Money, Moov ou Wave. | Pay TAP, Carnet IA or the TAP + Carnet IA pack with Orange Money, Moov or Wave.
+P Payer TAP, Carnet IA ou le pack TAP + Carnet IA par Orange Money, Moov Money ou Wave. | Pay TAP, Carnet IA or the TAP + Carnet IA pack with Orange Money, Moov Money or Wave.
 D 1. Choisir l'application, puis la formule : le total s'affiche. | 1. Choose the app, then the plan: the total is shown.
-D 2. Envoyer exactement le total au numéro affiché, et garder le SMS de confirmation. | 2. Send exactly the total to the number shown, and keep the confirmation SMS.
-D 3. Écrire le numéro de votre compte, l'opérateur et la référence du SMS (ID de transaction). | 3. Write your account number, the operator and the SMS reference (transaction ID).
-D 4. Toucher « J'ai payé, débloquer ». | 4. Tap « I have paid, unlock ».
-O Le numéro (ou l'e-mail) de votre compte TAP / Carnet IA. | The number (or e-mail) of your TAP / Carnet IA account.
-O L'opérateur et la référence du paiement. | The operator and the payment reference.
-A Le numéro qui a payé est à écrire seulement s'il est différent de celui du compte. | Write the number that paid only if it is different from the account number.
-A Le compte se débloque tout seul, quelques minutes après. Une question ? WhatsApp. | The account unlocks by itself, a few minutes later. A question? WhatsApp.
+D 2. Écrire le numéro qui va payer. | 2. Write the number that will pay.
+D 3. Toucher Orange Money, Moov Money ou Wave. Orange : le code s'ouvre déjà rempli, tapez seulement votre code secret puis #. Moov et Wave : le numéro est copié, collez-le dans le transfert. | 3. Tap Orange Money, Moov Money or Wave. Orange: the code opens already filled in, just type your secret code then #. Moov and Wave: the number is copied, paste it in the transfer.
+D 4. Envoyer exactement le total. Le compte se débloque tout seul. | 4. Send exactly the total. The account unlocks by itself.
+O Le numéro qui paie. | The number that pays.
+A Payé depuis le téléphone d'un proche ? Tapez la référence du SMS en bas de la page. | Paid from a relative's phone? Type the SMS reference at the bottom of the page.
+A Une question ? WhatsApp. | A question? WhatsApp.
 `);
   def("s:paiement", `
 T 📲 Installer et payer | 📲 Install and pay
