@@ -1897,8 +1897,8 @@ function etapesVideoPiece(p, kp) {
     }
   } else if (ct.length) segs.push({ l: [...ct, ct[0]], a: null, b: null, txt: "Tracez le contour." });
   const traits = (pc.traits || []).map((tr, i) => { const a = nomPres(tr[0]), b = nomPres(tr[tr.length - 1]), tous = [...new Set(tr.map(nomPres).filter(Boolean))]; return { i, a, b, tous, txt: prefixeRegle(typeRegle(tr)) + (tr.length > 3 ? "Courbe" : "Ligne") + (a && b && a !== b ? " de " + a + " à " + b : " intérieure") + "." }; });
-  const lignesVues = new Set(); let v1Vu = false, ligneNouvelle = null;
-  const segsFaits = new Set(), traitsFaits = new Set(), copie = () => { const c = { segsFaits: new Set(segsFaits), traitsFaits: new Set(traitsFaits), lignesVues: new Set(lignesVues), v1Vu, ligneNouvelle }; ligneNouvelle = null; return c; };
+  const lignesVues = new Set(); let v1Vu = false, ligneNouvelle = null, pinceVue = false, fenteVue = false;
+  const segsFaits = new Set(), traitsFaits = new Set(), copie = () => { const c = { segsFaits: new Set(segsFaits), traitsFaits: new Set(traitsFaits), lignesVues: new Set(lignesVues), v1Vu, ligneNouvelle, pinceVue, fenteVue }; ligneNouvelle = null; return c; };
   const toutesLignes = () => { (pc.lignes || []).forEach(([n]) => lignesVues.add(n)); if (!pc.sansV1) v1Vu = true; };
   const pret = (x) => (!x.a || vus.has(x.a)) && (!x.b || vus.has(x.b));
   // dès que les 2 points d'un morceau sont placés, on le trace (le contour d'abord, puis les lignes intérieures)
@@ -1951,6 +1951,14 @@ function etapesVideoPiece(p, kp) {
   // ce qui reste (morceaux sans point nommé au bout)
   segs.forEach((sg, k) => { if (segsFaits.has(k)) return; segsFaits.add(k); et.push({ txt: sg.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "c", k }, ...copie() }); });
   traits.forEach((tr) => { if (traitsFaits.has(tr.i)) return; traitsFaits.add(tr.i); et.push({ txt: tr.txt, pts: [], traits: 0, contour: false, lst: segs, anime: { t: "t", i: tr.i }, ...copie() }); });
+  // 31 déc. : comme dans TAP, la pince (et la fente) se tracent APRÈS le contour, pas dès le début
+  if (pc.pince && pc.pince.length >= 3) {
+    const d = (u, v) => Math.hypot(u[0] - v[0], u[1] - v[1]), pp = pc.pince.filter((q, i, A) => A.findIndex((r) => d(r, q) < 0.05) === i);
+    let lg = Infinity, lo = 0; for (let i = 0; i < pp.length; i++) for (let j = i + 1; j < pp.length; j++) { const dd = d(pp[i], pp[j]); if (dd < lg) { lg = dd; const mi = [(pp[i][0] + pp[j][0]) / 2, (pp[i][1] + pp[j][1]) / 2]; lo = Math.max(...pp.map((q) => d(q, mi))); } }
+    const nb = (x) => (Math.round(x * 2) / 2).toString().replace(".", ",");
+    pinceVue = true; et.push({ txt: "La pince : " + nb(lg) + " centimètres de large et " + nb(lo) + " centimètres de long.", pts: [], traits: 0, contour: false, lst: segs, anime: { t: "p" }, ...copie() });
+  }
+  if (pc.fente && pc.fente.length >= 2) { fenteVue = true; et.push({ txt: "La fente, en pointillé rouge.", pts: [], traits: 0, contour: false, lst: segs, anime: { t: "f" }, ...copie() }); }
   if (pc.contour.length) et.push({ txt: decoupesPiece(pc).length > 1 ? "Voici le contour de la pièce. On découpe aux ciseaux le tour, sans la partie hachurée : de F2 à M, B, O et P. Puis on repasse les ciseaux de F2 à R, D, O et B, pour séparer la pièce M-B-D-R-F2. Puis on soulève la pièce." : "Voici le contour de la pièce. Maintenant, on découpe aux ciseaux, en suivant le contour. Puis on soulève la pièce.", ciseaux: true, pts: [], traits: (pc.traits || []).length, contour: true, lst: segs, ...copie() });
   et.push({ txt: pc.contour.length ? "Voici le contour de la pièce. " + pc.coupe.charAt(0).toUpperCase() + pc.coupe.slice(1) + "." : "Le schéma est terminé.", pts: [], traits: (pc.traits || []).length, contour: true, souleve: !!pc.contour.length, lst: segs, ...copie() });
   return et;
@@ -1995,7 +2003,7 @@ function lancerVideo(st, p) {
     const e = et[v.i], kp = e.piece || 0, pc = p.pieces[kp], visibles = new Set(et.slice(0, v.i + 1).filter((x) => (x.piece || 0) === kp).flatMap((x) => x.pts));
     $("#lvTitre").textContent = "🎬 " + pc.titre;
     if (e.pliage) toile.innerHTML = `<div class="pliage"><div class="tissuP"><span>tissu</span></div><div class="rabatP"></div><p>Pli en biais = V1</p></div>`;
-    else toile.innerHTML = svgPiece(pc, 1, couchee(pc), { video: { tissu: regleTissu(pc), points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime, segsFaits: e.segsFaits, traitsFaits: e.traitsFaits, ciseaux: e.ciseaux, lignesVues: e.lignesVues, v1Vu: e.v1Vu, ligneNouvelle: e.ligneNouvelle, fleche: e.fleche, souleve: e.souleve } });
+    else toile.innerHTML = svgPiece(pc, 1, couchee(pc), { video: { tissu: regleTissu(pc), points: visibles, traits: e.traits, contour: e.contour, surligne: e.surligne, segs: e.segs || 0, lst: e.lst, anime: e.anime, segsFaits: e.segsFaits, traitsFaits: e.traitsFaits, ciseaux: e.ciseaux, lignesVues: e.lignesVues, v1Vu: e.v1Vu, ligneNouvelle: e.ligneNouvelle, pinceVue: e.pinceVue, fenteVue: e.fenteVue, fleche: e.fleche, souleve: e.souleve } });
     $("#phrase").textContent = (v.i + 1) + "/" + et.length + " — " + e.txt;
     $("#lvNum").textContent = "Étape " + (v.i + 1) + " / " + et.length;
     const pct = et.length > 1 ? v.i / (et.length - 1) * 100 : 100; $("#lvPlein").style.width = pct + "%"; $("#lvRond").style.left = pct + "%";
@@ -2422,7 +2430,7 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   resv.forEach((r) => { s += `<polygon points="${poly(r.zone)}" fill="#e53935" fill-opacity=".33" stroke="#c62828" stroke-width="${fs(1.6)}" stroke-dasharray="7 5"/>`;
     const cx = r.zone.reduce((a, p) => a + p[0], 0) / r.zone.length, cy = r.zone.reduce((a, p) => a + p[1], 0) / r.zone.length;
     s += `<text x="${X(cx)}" y="${Y(cy)}" font-size="${fs(13)}" font-weight="700" fill="#b71c1c" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="${fs(3)}">${r.txt}</text>`; });
-  if (pc.pince && !parts) s += `<polyline points="${poly(pc.pince.map(T))}" fill="none" stroke="#16237d" stroke-width="${fs(1.5)}"/>`;
+  if (pc.pince && !parts && (!video || video.pinceVue || video.contour)) s += `<polyline points="${poly(pc.pince.map(T))}" fill="none" stroke="#16237d" stroke-width="${fs(1.5)}"${video && video.anime && video.anime.t === "p" ? ' pathLength="1" class="trace"' : ""}/>`;
   if (!pieceSeule && !video) (pc.gris || []).forEach((tr) => { s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#9e9e9e" stroke-width="${fs(1.4)}" stroke-dasharray="6 4"/>`; });
   if (video && !video.contour && video.lst) video.lst.forEach((sg, k) => { if (!(video.segsFaits ? video.segsFaits.has(k) : k < video.segs)) return; const an = video.anime && video.anime.t === "c" && video.anime.k === k; s += `<polyline points="${poly(sg.l.map(T))}" fill="none" stroke="#c62828" stroke-width="${fs(2.6)}" stroke-linejoin="round"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
   (pc.traits || []).forEach((tr, i) => { if (video ? !(video.traitsFaits ? video.traitsFaits.has(i) : i < video.traits) : i >= (pieceSeule ? (ct.length ? 0 : 999) : 999)) return; const an = video && video.anime && video.anime.t === "t" && video.anime.i === i; s += `<polyline points="${poly(tr.map(T))}" fill="none" stroke="#1565c0" stroke-width="${fs(1.6)}"${an ? ' pathLength="1" class="trace"' : ""}/>`; });
@@ -2449,7 +2457,7 @@ function svgPiece(pc, z = 1, tourne = false, opt = {}) {
   }
   // la pièce coupée se SOULÈVE (une ombre dessous), comme TAP ; elle reste soulevée à la dernière étape
   if (video && video.souleve && ct.length) s += pieceSoulevee(null);
-  if (pc.fente) s += `<polyline points="${poly(pc.fente.map(T))}" fill="none" stroke="#b71c1c" stroke-width="${fs(2.4)}" stroke-dasharray="7 5"/>`;
+  if (pc.fente && (!video || video.fenteVue || video.contour)) s += `<polyline points="${poly(pc.fente.map(T))}" fill="none" stroke="#b71c1c" stroke-width="${fs(2.4)}" stroke-dasharray="7 5"/>`;
   // Les lettres des points : chaque nom est placé autour de son point, à l'endroit libre
   // (sans toucher un autre nom ni un autre point). Trait fin vers le point si le nom a dû s'éloigner.
   const taillePolice = 17 * f, hT = taillePolice * 0.85, boites = [];
