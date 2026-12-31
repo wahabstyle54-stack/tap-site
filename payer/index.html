@@ -603,7 +603,7 @@ document.querySelectorAll(".reseau").forEach(b => b.onclick = () => { reseau = b
 $("paysRetour").onclick = () => montrerEcran(1);
 $("offres").addEventListener("change", () => majBoutons());
 ["bTap","bCarnet","bPack"].forEach(id => $(id).addEventListener("click", () => setTimeout(majBoutons, 0)));
-$("versNumero").onclick = () => { if (calculer() > 0) { $("labelPayeur").textContent = pays === "ML" ? "Le numéro Orange, Moov ou Wave qui va payer" : "Le numéro qui va payer, avec l'indicatif de votre pays (" + paysChoisi().nom + ")"; montrerEcran(3); $("payeur").focus(); } };
+$("versNumero").onclick = () => { if (calculer() > 0) { $("labelPayeur").textContent = pays === "ML" ? "Le numéro Orange, Moov ou Wave qui va payer" : "Le numéro qui va payer, avec l'indicatif de votre pays (" + paysChoisi().nom + ")"; $("payeur").placeholder = pays === "ML" ? "ex. 76 00 00 00" : "ex. " + ({BF:"+226 70 00 00 00",CI:"+225 07 00 00 00 00",SN:"+221 77 000 00 00",BJ:"+229 01 00 00 00 00",TG:"+228 90 00 00 00"}[pays] || "+226 70 00 00 00"); montrerEcran(3); $("payeur").focus(); } };
 $("changerReseau").onclick = () => montrerEcran(5);
 $("retourAbo").onclick = () => montrerEcran(2);
 $("payerFinal").onclick = () => { payerAvec(reseau); if (!$("erreurPayer").hidden) { $("erreurNumero").textContent = $("erreurPayer").textContent; $("erreurNumero").hidden = false; } else $("erreurNumero").hidden = true; };
