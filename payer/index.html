@@ -109,6 +109,7 @@ details.secours{margin-bottom:14px}details.secours summary{font-size:15px;backgr
 <section id="apres" hidden>
   <h2 id="apresTitre">Terminez le paiement</h2>
   <div class="etapeApres" id="apresTexte"></div>
+  <button class="envoyer" id="jaiPayeOrange" type="button" style="margin-bottom:10px">✔ J'ai payé</button>
   <button class="envoyer" id="refaire" type="button" style="background:var(--bleu);margin-bottom:10px">↻ Rouvrir le paiement</button>
   <p class="note" style="margin-bottom:4px"><b>Quand vous recevez le SMS de confirmation</b>, tapez sa référence ici pour débloquer tout de suite :</p>
   <input id="refApres" type="text" placeholder="Référence du SMS (ex. CI241204.1530.A12345)" autocomplete="off">
@@ -408,6 +409,7 @@ function suivre(){
     const note = d.note || "";
     const manque = Number(d.manque || 0);
     const T = {
+      attente_sms:["⏳","Paiement en cours de vérification","Dès que Wahab Couture reçoit la confirmation d'Orange Money, Moov ou Wave, votre compte est débloqué tout seul, en quelques minutes. Gardez cette page ouverte ou revenez plus tard. Pas encore payé ? Touchez « Faire un autre paiement »."],
       en_attente: ["⏳","Vérification du paiement…","Dès que le paiement est reçu, votre compte est débloqué tout seul. Gardez cette page ouverte ou revenez plus tard."],
       validee:    ["✅","C'est débloqué !","Ouvrez l'application (ou fermez-la et rouvrez-la). Merci pour votre confiance." + (note ? " " + note : "")],
       incomplet:  ["⚠️","Il manque " + francs(manque), note + " Envoyez " + francs(manque) + " au même numéro pour terminer."],
@@ -472,7 +474,12 @@ try { const q = new URLSearchParams(location.search).get("app"); if (q === "carn
 //    (numéro qui a payé + montant). L'ancienne saisie de la référence reste en secours.
 // =====================================================================
 const local8 = v => String(v || "").replace(/\D/g, "").slice(-8);
-let attenteId = null, dernierOp = null;
+let attenteId = null, dernierOp = null, retourAttendu = false;
+// 31 déc. (Abdou) : après le paiement dans Orange Money, Moov ou Wave, le client revient sur la page :
+// elle montre tout de suite où en est son paiement (et le garde même si la page se recharge).
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && retourAttendu && demandeId && db) { retourAttendu = false; suivre(); }
+});
 const erreurP = (id, t) => { $(id).textContent = t; $(id).hidden = !t; };
 function ouvrirPaiement(op, total){
   const num = local8(NUMEROS[op]);
@@ -500,7 +507,12 @@ function payerAvec(op){
   if (db) db.collection("demandesPaiement").add({
     app, identifiant: compte.slice(0,79), telephone: payeur, operateur: op, reference: "", articles: a, montant: Math.round(total),
     date: firebase.firestore.FieldValue.serverTimestamp(), statut: "attente_sms", mode: "numero_montant"
-  }).then(d => { attenteId = d.id; }).catch(() => {});
+  }).then(d => {
+    attenteId = d.id; demandeId = d.id;
+    try { localStorage.setItem("demandePaiement", d.id); } catch(e) {}
+    if (retourAttendu && document.visibilityState === "visible") { retourAttendu = false; suivre(); }
+  }).catch(() => {});
+  retourAttendu = true;
   // la saisie de secours est préremplie
   $("identifiant").value = compte; $("telephone").value = payeur; $("operateur").value = op;
   $("apresTitre").textContent = "Terminez le paiement · " + (op === "Orange" ? "Orange Money" : op === "Moov" ? "Moov Money" : "Wave");
@@ -533,6 +545,7 @@ $("retourAbo").onclick = () => montrerEcran(2);
 $("payerFinal").onclick = () => { payerAvec(reseau); if (!$("erreurPayer").hidden) { $("erreurNumero").textContent = $("erreurPayer").textContent; $("erreurNumero").hidden = false; } else $("erreurNumero").hidden = true; };
 $("refaire").onclick = () => { if (dernierOp) $("apresTexte").innerHTML = ouvrirPaiement(dernierOp, calculer()); };
 $("autreChoix").onclick = () => montrerEcran(1);
+$("jaiPayeOrange").onclick = () => { if (demandeId && db) { retourAttendu = false; suivre(); } else erreurP("erreurApres", "Un instant… la demande s'enregistre. Réessayez dans quelques secondes, ou tapez la référence du SMS ci-dessous."); };
 $("envoyerApres").onclick = async () => {
   erreurP("erreurApres", "");
   if (extraireRef($("refApres").value).length < 5) return erreurP("erreurApres", "Écrivez la référence du SMS de confirmation.");
