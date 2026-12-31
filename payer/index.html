@@ -420,7 +420,7 @@ function suivre(){
     const manque = Number(d.manque || 0);
     const T = {
       attente_sms:["⏳","Paiement en cours de vérification","Dès que Wahab Couture reçoit la confirmation d'Orange Money, Moov ou Wave, votre compte est débloqué tout seul, en quelques minutes. Gardez cette page ouverte ou revenez plus tard. Pas encore payé ? Touchez « Faire un autre paiement »."],
-      en_attente: ["⏳","Vérification du paiement…","Dès que le paiement est reçu, votre compte est débloqué tout seul. Gardez cette page ouverte ou revenez plus tard."],
+      en_attente: ["⏳","Paiement en cours de vérification","Dès que Wahab Couture reçoit la confirmation d'Orange Money, Moov ou Wave, votre compte est débloqué tout seul, en quelques minutes. Gardez cette page ouverte ou revenez plus tard. Pas encore payé ? Touchez « Faire un autre paiement »."],
       validee:    ["✅","C'est débloqué !","Ouvrez l'application (ou fermez-la et rouvrez-la). Merci pour votre confiance." + (note ? " " + note : "")],
       incomplet:  ["⚠️","Il manque " + francs(manque), note + " Envoyez " + francs(manque) + " au même numéro pour terminer."],
       a_verifier: ["🔎","Wahab Couture vérifie votre paiement","Vous serez débloqué après vérification. Une question : WhatsApp " + WHATSAPP + "."],
@@ -480,7 +480,7 @@ try { const q = new URLSearchParams(location.search).get("app"); if (q === "carn
 //  - Orange Money : le code officiel d'Orange Mali (orangemali.com, transfert national)
 //    #144#1*1*NUMÉRO*MONTANT*1# s'ouvre ; le client touche Appeler, puis Orange demande son code secret.
 //  - Moov Money et Wave : pas de code de transfert officiel trouvé ; le numéro est copié (sans l'afficher).
-//  - La demande est gardée (statut « attente_sms ») : le Vérificateur la rapprochera du SMS reçu
+//  - La demande est gardée (statut « en_attente », référence vide) : le Vérificateur la rapproche du SMS reçu
 //    (numéro qui a payé + montant). L'ancienne saisie de la référence reste en secours.
 // =====================================================================
 const local8 = v => String(v || "").replace(/\D/g, "").slice(-8);
@@ -568,15 +568,19 @@ function payerAvec(op){
   // hors du Mali : si le client a oublié l'indicatif de son pays, on l'ajoute
   const indPays = {BF:"226",CI:"225",SN:"221",BJ:"229",TG:"228"}[pays];
   if (indPays && payeur.length >= 8 && !payeur.startsWith(indPays)) payeur = indPays + payeur;
-  const compte = $("compte").value.trim() || $("payeur").value.trim();
+  // le compte : celui tapé, sinon le numéro qui paie (avec son indicatif hors du Mali)
+  const compte = $("compte").value.trim() || (pays === "ML" ? $("payeur").value.trim() : "+" + payeur);
+
   if (!a.length || total <= 0) return erreurP("erreurPayer", "Choisissez ce que vous voulez (étape 2).");
   if (payeur.length < (pays === "ML" ? 8 : 11)) { $("payeur").focus(); return erreurP("erreurPayer", "Écrivez le numéro qui va payer."); }
   if (compte.length < 4) return erreurP("erreurPayer", "Écrivez le numéro ou l'e-mail de votre compte.");
   dernierOp = op;
   // on garde la demande, sans attendre : l'écran d'appel s'ouvre tout de suite
   if (db) db.collection("demandesPaiement").add({
-    app, identifiant: compte.slice(0,79), telephone: payeur, operateur: op, pays: paysChoisi().id, reference: "", articles: a, montant: Math.round(total),
-    date: firebase.firestore.FieldValue.serverTimestamp(), statut: "attente_sms", mode: "numero_montant"
+    // format exact du Vérificateur (Donnees.kt) et des règles Firebase : sans référence, il débloque
+    // avec le numéro qui a payé et le montant (un seul paiement de ce numéro, à 2 h près)
+    app, identifiant: compte.slice(0,79), telephone: payeur.slice(0,40), operateur: op, reference: "", articles: a, montant: Math.round(total),
+    date: firebase.firestore.FieldValue.serverTimestamp(), statut: "en_attente"
   }).then(d => {
     attenteId = d.id; demandeId = d.id;
     try { localStorage.setItem("demandePaiement", d.id); } catch(e) {}
