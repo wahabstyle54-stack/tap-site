@@ -118,10 +118,13 @@ details.secours{margin-bottom:14px}details.secours summary{font-size:15px;backgr
   <div class="etapeApres" id="apresTexte"></div>
   <button class="envoyer" id="jaiPayeOrange" type="button" style="margin-bottom:10px">✔ J'ai payé</button>
   <button class="envoyer" id="refaire" type="button" hidden style="background:var(--bleu);margin-bottom:10px">↻ Rouvrir le paiement</button>
-  <p class="note" style="margin-bottom:4px"><b>Quand vous recevez le SMS de confirmation</b>, tapez sa référence ici pour débloquer tout de suite :</p>
+  <p class="note" id="merciApres" hidden style="background:#e8f5e9;border-radius:10px;padding:10px;color:#1b5e20;font-size:15px">Merci ! Votre paiement va être vérifié et votre compte débloqué automatiquement. Vous pouvez fermer cette page.</p>
+  <details style="margin:6px 0 10px"><summary class="note" style="cursor:pointer">Pas débloqué après 15 minutes ?</summary>
+  <p class="note" style="margin-bottom:4px">Tapez la référence du SMS de confirmation :</p>
   <input id="refApres" type="text" placeholder="Référence du SMS (ex. CI241204.1530.A12345)" autocomplete="off">
   <p class="err" id="erreurApres" hidden></p>
-  <button class="envoyer" id="envoyerApres" type="button" data-ab="jaiPaye">✔ Débloquer maintenant</button>
+  <button class="envoyer" id="envoyerApres" type="button" data-ab="jaiPaye">✔ Débloquer</button>
+  </details>
   <button class="envoyer" id="autreChoix" type="button" style="background:#757575;margin-top:8px">← Changer d'abonnement ou de réseau</button>
 </section>
 <details class="secours" id="secours"><summary>Déjà payé, ou payé depuis le téléphone d'un proche ? Tapez la référence du SMS</summary>
@@ -524,12 +527,12 @@ function lancerUssd(op, total){
 function ouvrirPaiement(op, total){
   const num = local8(NUMEROS[op]);
   const P = paysChoisi();
-  const aCopier = (P.id !== "ML" && P.inter) ? "223" + num : num;
+  const aCopier = P.id !== "ML" ? "223" + num : num;
   const copie = copier(aCopier);
   const appli = (APPLIS[op] || {})[P.id];
   paiementCourant = { op, total, aCopier, appli };
   const nomReseau = NOMS_RESEAU[op] || op;
-  const affiche = (P.id !== "ML" && P.inter) ? "+223 " + num.replace(/(\d\d)(?=\d)/g, "$1 ") : num.replace(/(\d\d)(?=\d)/g, "$1 ");
+  const affiche = P.id !== "ML" ? "+223 " + num.replace(/(\d\d)(?=\d)/g, "$1 ") : num.replace(/(\d\d)(?=\d)/g, "$1 ");
   // étapes dans l'application, ou dans le menu du pays
   let etapes, menuPays = "";
   if (P.id !== "ML" && !(appli && P.code)) etapes = P.etapes.map(e => e.replace("{M}", francs(total)));
@@ -549,20 +552,19 @@ function ouvrirPaiement(op, total){
     `Vérifiez que le nom affiché est <b>${BENEFICIAIRE}</b>, puis tapez votre code secret.`];
   const liste = etapes.map((e, k) => `<b>${k + 1}.</b> ${e}`).join("<br>");
   const boutonAppli = appli
-    ? `<a class="envoyer" id="ouvrirAppli" href="${lienAppli(appli[1])}" style="display:block;text-align:center;text-decoration:none;background:${op === "Orange" ? "#FF7900" : op === "Moov" ? "#0057B8" : "#1DC8F2"};color:${op === "Wave" ? "#06263a" : "#fff"};margin:12px 0 8px">Ouvrir ${esc(appli[0])}</a>`
+    ? `<a class="envoyer" id="ouvrirAppli" href="${lienAppli(appli[1])}" style="display:block;text-align:center;text-decoration:none;background:${op === "Orange" ? "#FF7900" : op === "Moov" ? "#0057B8" : "#1DC8F2"};color:${op === "Wave" ? "#06263a" : "#fff"};margin:0 0 8px">2. Payer avec ${esc(appli[0])}</a>`
     : "";
   const codeSecours = (P.id !== "ML") ? P.code : (op === "Orange" ? "#144#" : "");
   const boutonUssd = codeSecours
-    ? `<button class="envoyer" id="ouvrirUssd" type="button" style="background:${appli ? "#757575" : (op === "Orange" ? "#FF7900" : "#0057B8")};margin-bottom:8px">${appli ? "Pas l'application ? Utiliser le code " : "Ouvrir le menu "}${esc(codeSecours)}</button>`
+    ? `<button class="envoyer" id="ouvrirUssd" type="button" style="background:${appli ? "#757575" : (op === "Orange" ? "#FF7900" : "#0057B8")};margin-bottom:8px">${appli ? "Pas l'application ? Utiliser le code " : "2. Payer avec le code "}${esc(codeSecours)}</button>`
     : "";
   return `<div style="background:#e8f5e9;border:2px solid #2e7d32;border-radius:14px;padding:14px;text-align:center;margin-bottom:10px">
       <div style="font-size:14px;color:#555">Vous envoyez à</div>
       <div style="font-size:22px;font-weight:800;color:#1b5e20;margin:4px 0">${BENEFICIAIRE}</div>
       <div style="font-size:24px;font-weight:800;letter-spacing:1px">${affiche}</div>
       <div style="font-size:15px;margin-top:6px">Montant : <b>${francs(total)}</b> · ${esc(nomReseau)}</div>
-      <div style="font-size:15px;margin-top:6px;color:#2e7d32">${copie ? "✅ Le numéro est copié." : ""}</div>
-      <button type="button" id="recopier" style="margin-top:6px;border:0;background:#2e7d32;color:#fff;border-radius:10px;padding:8px 14px;font-size:15px;font-weight:700">📋 Copier le numéro</button>
     </div>
+    <button type="button" class="envoyer" id="recopier" style="background:#2e7d32;margin-bottom:8px">${copie ? "✅ Numéro copié · toucher pour recopier" : "📋 1. Copier le numéro"}</button>
     ${boutonAppli}${boutonUssd}
     <div class="etapesPays">${liste}<br><b>${etapes.length + 1}.</b> Revenez sur cette page : votre compte sera débloqué après la vérification.${menuPays}</div>`;
 }
@@ -570,17 +572,20 @@ function ouvrirPaiement(op, total){
 document.addEventListener("click", ev => {
   const t = ev.target.closest && ev.target.closest("#recopier,#ouvrirAppli,#ouvrirUssd");
   if (!t || !paiementCourant) return;
-  if (t.id === "recopier") { const ok = copier(paiementCourant.aCopier); t.textContent = ok ? "✅ Copié" : "Appui long sur le numéro pour le copier"; }
+  if (t.id === "recopier") { const ok = copier(paiementCourant.aCopier); t.textContent = ok ? "✅ Numéro copié · toucher pour recopier" : "Appui long sur le numéro pour le copier"; }
   if (t.id === "ouvrirAppli") { copier(paiementCourant.aCopier); retourAttendu = true; }
   if (t.id === "ouvrirUssd") { copier(paiementCourant.aCopier); lancerUssd(paiementCourant.op, paiementCourant.total); }
 });
 function payerAvec(op){
   erreurP("erreurPayer", "");
   const a = articles(), total = calculer();
-  const payeur = pays === "ML" ? local8($("payeur").value) : String($("payeur").value || "").replace(/\D/g, "").slice(0, 15);
+  let payeur = pays === "ML" ? local8($("payeur").value) : String($("payeur").value || "").replace(/\D/g, "").slice(0, 15);
+  // hors du Mali : si le client a oublié l'indicatif de son pays, on l'ajoute
+  const indPays = {BF:"226",CI:"225",SN:"221",BJ:"229",TG:"228"}[pays];
+  if (indPays && payeur.length >= 8 && !payeur.startsWith(indPays)) payeur = indPays + payeur;
   const compte = $("compte").value.trim() || $("payeur").value.trim();
   if (!a.length || total <= 0) return erreurP("erreurPayer", "Choisissez ce que vous voulez (étape 2).");
-  if (payeur.length < 8) { $("payeur").focus(); return erreurP("erreurPayer", "Écrivez le numéro qui va payer."); }
+  if (payeur.length < (pays === "ML" ? 8 : 11)) { $("payeur").focus(); return erreurP("erreurPayer", "Écrivez le numéro qui va payer."); }
   if (compte.length < 4) return erreurP("erreurPayer", "Écrivez le numéro ou l'e-mail de votre compte.");
   dernierOp = op;
   // on garde la demande, sans attendre : l'écran d'appel s'ouvre tout de suite
@@ -662,13 +667,14 @@ document.querySelectorAll(".reseau").forEach(b => b.onclick = () => { reseau = b
 $("paysRetour").onclick = () => montrerEcran(1);
 $("offres").addEventListener("change", () => majBoutons());
 ["bTap","bCarnet","bPack"].forEach(id => $(id).addEventListener("click", () => setTimeout(majBoutons, 0)));
-$("versNumero").onclick = () => { if (calculer() > 0) { $("labelPayeur").textContent = pays === "ML" ? "Le numéro Orange, Moov ou Wave qui va payer" : "Le numéro qui va payer, avec l'indicatif de votre pays (" + paysChoisi().nom + ")"; $("payeur").placeholder = pays === "ML" ? "ex. 76 00 00 00" : "ex. " + ({BF:"+226 70 00 00 00",CI:"+225 07 00 00 00 00",SN:"+221 77 000 00 00",BJ:"+229 01 00 00 00 00",TG:"+228 90 00 00 00"}[pays] || "+226 70 00 00 00"); montrerEcran(3); $("payeur").focus(); } };
+$("versNumero").onclick = () => { if (calculer() > 0) { $("labelPayeur").textContent = pays === "ML" ? "Le numéro Orange, Moov ou Wave qui va payer" : "Le numéro qui va payer, avec l'indicatif de votre pays (" + paysChoisi().nom + ")"; { const ind = {BF:"+226 ",CI:"+225 ",SN:"+221 ",BJ:"+229 ",TG:"+228 "}[pays]; const v = $("payeur").value.trim(); if (ind && (!v || /^\+\d{3}\s?$/.test(v) || (v.startsWith("+") && !v.startsWith(ind.trim())))) $("payeur").value = ind; if (!ind && /^\+\d{3}\s?$/.test(v)) $("payeur").value = ""; }
+  $("payeur").placeholder = pays === "ML" ? "ex. 76 00 00 00" : "ex. " + ({BF:"+226 70 00 00 00",CI:"+225 07 00 00 00 00",SN:"+221 77 000 00 00",BJ:"+229 01 00 00 00 00",TG:"+228 90 00 00 00"}[pays] || "+226 70 00 00 00"); montrerEcran(3); $("payeur").focus(); } };
 $("changerReseau").onclick = () => montrerEcran(5);
 $("retourAbo").onclick = () => montrerEcran(2);
 $("payerFinal").onclick = () => { payerAvec(reseau); if (!$("erreurPayer").hidden) { $("erreurNumero").textContent = $("erreurPayer").textContent; $("erreurNumero").hidden = false; } else $("erreurNumero").hidden = true; };
 $("refaire").onclick = () => { if (dernierOp) $("apresTexte").innerHTML = ouvrirPaiement(dernierOp, calculer()); };
 $("autreChoix").onclick = () => montrerEcran(1);
-$("jaiPayeOrange").onclick = () => { if (demandeId && db) { retourAttendu = false; suivre(); } else erreurP("erreurApres", "Un instant… la demande s'enregistre. Réessayez dans quelques secondes, ou tapez la référence du SMS ci-dessous."); };
+$("jaiPayeOrange").onclick = () => { if (demandeId && db) { retourAttendu = false; parti = false; suivre(); } else { $("merciApres").hidden = false; $("jaiPayeOrange").hidden = true; } };
 $("envoyerApres").onclick = async () => {
   erreurP("erreurApres", "");
   if (extraireRef($("refApres").value).length < 5) return erreurP("erreurApres", "Écrivez la référence du SMS de confirmation.");
