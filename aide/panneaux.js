@@ -675,7 +675,7 @@ P Payer TAP, Carnet IA ou le pack TAP + Carnet IA par Orange Money, Moov Money o
 D 1. Toucher Orange Money, Moov Money ou Wave, puis votre pays (Mali en premier). | 1. Tap Orange Money, Moov Money or Wave, then your country (Mali first).
 D 2. Choisir l'application et l'abonnement, puis toucher « Payer ». | 2. Choose the app and the plan, then tap « Pay ».
 D 3. Écrire le numéro qui paie, puis toucher « Payer ». | 3. Write the number that pays, then tap « Pay ».
-D 4. Le numéro de Wahab Couture est copié et la page montre à qui vous envoyez. Touchez « Ouvrir Max it », « Ouvrir Moov Money » ou « Ouvrir Wave », collez le numéro, tapez le montant et votre code secret. Sans l'application : utilisez le bouton du code. | 4. Wahab Couture's number is copied and the page shows who you are sending to. Tap « Open Max it », « Open Moov Money » or « Open Wave », paste the number, type the amount and your secret code. Without the app: use the code button.
+D 4. Touchez « Copier le numéro », puis « Payer avec Max it », « Moov Money » ou « Wave ». Dans l'application : Transfert (au Mali) ou Transfert international puis Mali (ailleurs), collez le numéro, tapez le montant et votre code secret. | 4. Tap « Copy the number », then « Pay with Max it », « Moov Money » or « Wave ». In the app: Transfer (in Mali) or International transfer then Mali (elsewhere), paste the number, type the amount and your secret code.
 O Le numéro qui paie. | The number that pays.
 A Payé depuis le téléphone d'un proche ? Tapez la référence du SMS en bas de la page. | Paid from a relative's phone? Type the SMS reference at the bottom of the page.
 A Une question ? WhatsApp. | A question? WhatsApp.

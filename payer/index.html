@@ -518,12 +518,6 @@ function lienAppli(pkg){
   if (!/Android/i.test(navigator.userAgent)) return store;
   return "intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=" + pkg + ";S.browser_fallback_url=" + encodeURIComponent(store) + ";end";
 }
-function lancerUssd(op, total){
-  const num = local8(NUMEROS[op]), P = paysChoisi();
-  retourAttendu = true;
-  if (P.id !== "ML") { if (P.code) location.href = "tel:" + encodeURIComponent(P.code); return; }
-  if (op === "Orange") location.href = "tel:" + encodeURIComponent("#144#1*1*" + num + "*" + Math.round(total) + "*1#");
-}
 function ouvrirPaiement(op, total){
   const num = local8(NUMEROS[op]);
   const P = paysChoisi();
@@ -534,30 +528,22 @@ function ouvrirPaiement(op, total){
   const nomReseau = NOMS_RESEAU[op] || op;
   const affiche = P.id !== "ML" ? "+223 " + num.replace(/(\d\d)(?=\d)/g, "$1 ") : num.replace(/(\d\d)(?=\d)/g, "$1 ");
   // étapes dans l'application, ou dans le menu du pays
-  let etapes, menuPays = "";
-  if (P.id !== "ML" && !(appli && P.code)) etapes = P.etapes.map(e => e.replace("{M}", francs(total)));
-  else if (P.id !== "ML") {
-    // une application existe dans ce pays : étapes de l'application, et celles du code en dessous
-    etapes = [
-      `Dans ${appli[0]}, choisissez <b>Transfert international</b> (ou <b>Envoyer à l'étranger</b>), puis le <b>Mali</b>.`,
-      `Touchez la case du numéro, puis collez le numéro (le clavier le propose souvent tout seul, ou appui long puis <b>Coller</b>).`,
-      `Tapez le montant : <b>${francs(total)}</b>.`,
-      `Vérifiez que le nom affiché est <b>${BENEFICIAIRE}</b>, puis tapez votre code secret.`];
-    menuPays = `<details style="margin-top:8px"><summary><b>Étapes avec le code ${esc(P.code)}</b></summary>${P.etapes.map((e, k) => `<b>${k + 1}.</b> ${e.replace("{M}", francs(total))}`).join("<br>")}</details>`;
-  }
-  else etapes = [
-    `Dans ${appli ? appli[0] : nomReseau}, choisissez <b>Transfert</b> (ou <b>Envoyer</b>).`,
+  // 31 déc. (Abdou) : plus aucun code # ou * sur la page (ils font penser aux arnaques).
+  // Le client copie le numéro, ouvre l'application de son réseau et choisit lui-même le transfert.
+  const nomAppli = appli ? appli[0] : (op === "Orange" ? "Max it" : op === "Moov" ? "Moov Money" : "Wave");
+  const etapes = [
+    P.id === "ML"
+      ? `Dans ${esc(nomAppli)}, choisissez <b>Transfert</b> (ou <b>Envoyer</b>).`
+      : `Dans ${esc(nomAppli)}, choisissez <b>Transfert international</b>, puis le <b>Mali</b>.`,
     `Touchez la case du numéro, puis collez le numéro (le clavier le propose souvent tout seul, ou appui long puis <b>Coller</b>).`,
     `Tapez le montant : <b>${francs(total)}</b>.`,
     `Vérifiez que le nom affiché est <b>${BENEFICIAIRE}</b>, puis tapez votre code secret.`];
-  const liste = etapes.map((e, k) => `<b>${k + 1}.</b> ${e}`).join("<br>");
+  const liste = `<b>Dans l'application :</b><br>` + etapes.map(e => `• ${e}`).join("<br>");
+  const couleur = op === "Orange" ? "#FF7900" : op === "Moov" ? "#0057B8" : "#1DC8F2", texteC = op === "Wave" ? "#06263a" : "#fff";
   const boutonAppli = appli
-    ? `<a class="envoyer" id="ouvrirAppli" href="${lienAppli(appli[1])}" style="display:block;text-align:center;text-decoration:none;background:${op === "Orange" ? "#FF7900" : op === "Moov" ? "#0057B8" : "#1DC8F2"};color:${op === "Wave" ? "#06263a" : "#fff"};margin:0 0 8px">2. Payer avec ${esc(appli[0])}</a>`
-    : "";
-  const codeSecours = (P.id !== "ML") ? P.code : (op === "Orange" ? "#144#" : "");
-  const boutonUssd = codeSecours
-    ? `<button class="envoyer" id="ouvrirUssd" type="button" style="background:${appli ? "#757575" : (op === "Orange" ? "#FF7900" : "#0057B8")};margin-bottom:8px">${appli ? "Pas l'application ? Utiliser le code " : "2. Payer avec le code "}${esc(codeSecours)}</button>`
-    : "";
+    ? `<a class="envoyer" id="ouvrirAppli" href="${lienAppli(appli[1])}" style="display:block;text-align:center;text-decoration:none;background:${couleur};color:${texteC};margin:0 0 8px">2. Payer avec ${esc(appli[0])}</a>`
+    : `<p class="note" style="margin:0 0 8px">2. Ouvrez l'application ${esc(NOMS_RESEAU[op] || op)} de votre pays. Vous ne l'avez pas ? <a href="https://play.google.com/store/search?q=${encodeURIComponent((op === "Orange" ? "Orange Max it " : op === "Moov" ? "Moov Money " : "Wave ") + P.nom)}&c=apps">Cherchez-la sur le Play Store</a>.</p>`;
+  const boutonUssd = "", menuPays = "";
   return `<div style="background:#e8f5e9;border:2px solid #2e7d32;border-radius:14px;padding:14px;text-align:center;margin-bottom:10px">
       <div style="font-size:14px;color:#555">Vous envoyez à</div>
       <div style="font-size:22px;font-weight:800;color:#1b5e20;margin:4px 0">${BENEFICIAIRE}</div>
@@ -566,15 +552,14 @@ function ouvrirPaiement(op, total){
     </div>
     <button type="button" class="envoyer" id="recopier" style="background:#2e7d32;margin-bottom:8px">${copie ? "✅ Numéro copié · toucher pour recopier" : "📋 1. Copier le numéro"}</button>
     ${boutonAppli}${boutonUssd}
-    <div class="etapesPays">${liste}<br><b>${etapes.length + 1}.</b> Revenez sur cette page : votre compte sera débloqué après la vérification.${menuPays}</div>`;
+    <div class="etapesPays">${liste}<br>• Revenez sur cette page : votre compte sera débloqué automatiquement.</div>`;
 }
 // boutons de l'écran « Terminez le paiement »
 document.addEventListener("click", ev => {
-  const t = ev.target.closest && ev.target.closest("#recopier,#ouvrirAppli,#ouvrirUssd");
+  const t = ev.target.closest && ev.target.closest("#recopier,#ouvrirAppli");
   if (!t || !paiementCourant) return;
   if (t.id === "recopier") { const ok = copier(paiementCourant.aCopier); t.textContent = ok ? "✅ Numéro copié · toucher pour recopier" : "Appui long sur le numéro pour le copier"; }
   if (t.id === "ouvrirAppli") { copier(paiementCourant.aCopier); retourAttendu = true; }
-  if (t.id === "ouvrirUssd") { copier(paiementCourant.aCopier); lancerUssd(paiementCourant.op, paiementCourant.total); }
 });
 function payerAvec(op){
   erreurP("erreurPayer", "");
@@ -714,6 +699,6 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "Mac
   if (pa) pa.innerHTML = 'Pas encore de compte ? Sur iPhone, créez-le dans le site : <a href="../app/">TAP et Carnet IA</a> (« ➕ Créer un compte »).';
 }
 </script>
-<script src="../aide/panneaux.js?v=20261231g" data-page="s:payer"></script>
+<script src="../aide/panneaux.js?v=20261231h" data-page="s:payer"></script>
 </body>
 </html>
