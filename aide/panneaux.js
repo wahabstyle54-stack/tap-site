@@ -892,6 +892,8 @@ A La suppression est définitive. | Deletion is final.
       b.setAttribute("aria-label", MOTS[en() ? "en" : "fr"].aide); b.title = b.getAttribute("aria-label");
       b.onclick = () => montrer(pageSimple);
       document.body.appendChild(b);
+      // 31 déc. 2026 : le bouton « ? Explication » ne cache pas le titre de la page
+      const st = document.createElement("style"); st.textContent = "body>header:first-of-type{padding-top:50px!important}.ap-flottant{position:absolute!important}"; document.head.appendChild(st);
       page(pageSimple, false);
     };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", lancer); else lancer();

@@ -28,5 +28,5 @@ function liste(){let a=JSON.parse(localStorage.getItem('tapFiches')||'[]');$('fi
 function enregistrer(){if(!$('client').value.trim()){$('msg').textContent='Entre le nom du client avant d’enregistrer.';return}let a=JSON.parse(localStorage.getItem('tapFiches')||'[]');a.unshift(donnees());localStorage.setItem('tapFiches',JSON.stringify(a));$('msg').textContent='Fiche enregistrée dans ce navigateur.';liste()}
 function exporter(){let blob=new Blob([JSON.stringify(donnees(),null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='tap-mensurations.json';a.click();URL.revokeObjectURL(u)}
 calculer();liste();
-</script><script src="../aide/panneaux.js?v=20261231d" data-page="s:tapWeb"></script>
+</script><script src="../aide/panneaux.js?v=20261231e" data-page="s:tapWeb"></script>
 </body></html>
