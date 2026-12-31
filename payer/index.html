@@ -108,7 +108,7 @@ details.secours{margin-bottom:14px}details.secours summary{font-size:15px;backgr
   <label class="note" for="compte">Le numéro (ou l'e-mail) de votre compte TAP / Carnet IA, s'il est différent</label>
   <input id="compte" type="text" placeholder="laissez vide si c'est le même numéro" autocomplete="off">
   <p class="err" id="erreurNumero" hidden></p>
-  <p class="note" id="avantOrange" style="background:#fff3e0;border-radius:10px;padding:10px;color:#333;font-size:15px"><b>Orange Money va s'ouvrir.</b> Touchez <b>Appeler</b>, puis tapez seulement <b>votre code secret</b> et touchez <b>OK</b>.</p>
+  <p class="note" id="avantOrange" style="background:#fff3e0;border-radius:10px;padding:10px;color:#333;font-size:15px">Après « Payer », le numéro de Wahab Couture est <b>copié</b> et la page vous montre à qui vous envoyez. Ensuite, ouvrez votre application et collez le numéro.</p>
   <button class="envoyer" id="payerFinal" type="button" data-ab="payerFinal">Payer</button>
   <button class="envoyer" id="retourAbo" type="button" style="background:#757575;margin-top:8px">← Changer d'abonnement</button>
 </section>
@@ -117,7 +117,7 @@ details.secours{margin-bottom:14px}details.secours summary{font-size:15px;backgr
   <h2 id="apresTitre">Terminez le paiement</h2>
   <div class="etapeApres" id="apresTexte"></div>
   <button class="envoyer" id="jaiPayeOrange" type="button" style="margin-bottom:10px">✔ J'ai payé</button>
-  <button class="envoyer" id="refaire" type="button" style="background:var(--bleu);margin-bottom:10px">↻ Rouvrir le paiement</button>
+  <button class="envoyer" id="refaire" type="button" hidden style="background:var(--bleu);margin-bottom:10px">↻ Rouvrir le paiement</button>
   <p class="note" style="margin-bottom:4px"><b>Quand vous recevez le SMS de confirmation</b>, tapez sa référence ici pour débloquer tout de suite :</p>
   <input id="refApres" type="text" placeholder="Référence du SMS (ex. CI241204.1530.A12345)" autocomplete="off">
   <p class="err" id="erreurApres" hidden></p>
@@ -484,8 +484,10 @@ const local8 = v => String(v || "").replace(/\D/g, "").slice(-8);
 let attenteId = null, dernierOp = null, retourAttendu = false;
 // 31 déc. (Abdou) : après le paiement dans Orange Money, Moov ou Wave, le client revient sur la page :
 // elle montre tout de suite où en est son paiement (et le garde même si la page se recharge).
+let parti = false;
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && retourAttendu && demandeId && db) { retourAttendu = false; suivre(); }
+  if (document.visibilityState === "hidden" && retourAttendu) parti = true;
+  if (document.visibilityState === "visible" && parti && demandeId && db) { parti = false; retourAttendu = false; suivre(); }
 });
 const erreurP = (id, t) => { $(id).textContent = t; $(id).hidden = !t; };
 function copier(t){
@@ -494,26 +496,84 @@ function copier(t){
   if (!ok) { try { const x = document.createElement("textarea"); x.value = t; x.style.position = "fixed"; x.style.opacity = "0"; document.body.appendChild(x); x.select(); ok = document.execCommand("copy"); x.remove(); } catch(e) {} }
   return ok;
 }
+// 31 déc. 2026 (Abdou) : « Payer » copie le numéro de Wahab Couture, montre en grand à qui on envoie,
+// puis un bouton ouvre l'application du réseau (Max it, Moov Money, Wave). Le code USSD reste en secours.
+// Applications vérifiées sur le Play Store (nom et éditeur) :
+//  Orange Max it – Mali com.oml.dsi.orangemobile (Orange Mali SA) ; Orange Max it – Côte d'Ivoire com.orange.myorange.oci ;
+//  Orange Max it Sénégal com.orange.myorange.osn (Orange Sénégal, fiche relevée sur appgoblin) ;
+//  Moov Money Mali ml.moovmoney.mmpayorg (Malitel) ; Moov Money CI ci.moovmoney.mmpayapi ; Wave com.wave.personal (tous pays).
+//  Pas d'application confirmée : Orange Burkina, Moov Bénin, Moov Togo -> code USSD seulement.
+const BENEFICIAIRE = "TRAORE ABDOU WAHABOU";
+const APPLIS = {
+  Orange: { ML: ["Max it", "com.oml.dsi.orangemobile"], CI: ["Max it", "com.orange.myorange.oci"], SN: ["Max it", "com.orange.myorange.osn"] },
+  Moov:   { ML: ["Moov Money", "ml.moovmoney.mmpayorg"], CI: ["Moov Money", "ci.moovmoney.mmpayapi"] },
+  Wave:   { ML: ["Wave", "com.wave.personal"], SN: ["Wave", "com.wave.personal"], CI: ["Wave", "com.wave.personal"] },
+};
+let paiementCourant = null;
+function lienAppli(pkg){
+  const store = "https://play.google.com/store/apps/details?id=" + pkg;
+  if (!/Android/i.test(navigator.userAgent)) return store;
+  return "intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=" + pkg + ";S.browser_fallback_url=" + encodeURIComponent(store) + ";end";
+}
+function lancerUssd(op, total){
+  const num = local8(NUMEROS[op]), P = paysChoisi();
+  retourAttendu = true;
+  if (P.id !== "ML") { if (P.code) location.href = "tel:" + encodeURIComponent(P.code); return; }
+  if (op === "Orange") location.href = "tel:" + encodeURIComponent("#144#1*1*" + num + "*" + Math.round(total) + "*1#");
+}
 function ouvrirPaiement(op, total){
   const num = local8(NUMEROS[op]);
   const P = paysChoisi();
-  if (P.id !== "ML") {
-    // depuis un autre pays : le numéro est copié (avec 223 si le réseau le demande), puis le menu officiel s'ouvre
-    const copie = copier(P.inter ? "223" + num : num);
-    const etapes = P.etapes.map((e, i) => `<b>${i + 2}.</b> ${e.replace("{M}", francs(total))}`).join("<br>");
-    const avant = `<div class="etapesPays"><b>1.</b> ${copie ? "✅ Le numéro de Wahab Couture est <b>copié</b>." : "Touchez le bouton ci-dessous pour copier le numéro de Wahab Couture."}${P.code ? " Touchez <b>Appeler</b> quand le code <code>" + P.code + "</code> s'affiche." : ""}<br>${etapes}<br><b>${P.etapes.length + 2}.</b> Revenez sur cette page : votre compte sera débloqué après la vérification.</div>`;
-    if (P.code) setTimeout(() => { location.href = "tel:" + encodeURIComponent(P.code); }, 400);
-    return avant;
+  const aCopier = (P.id !== "ML" && P.inter) ? "223" + num : num;
+  const copie = copier(aCopier);
+  const appli = (APPLIS[op] || {})[P.id];
+  paiementCourant = { op, total, aCopier, appli };
+  const nomReseau = NOMS_RESEAU[op] || op;
+  const affiche = (P.id !== "ML" && P.inter) ? "+223 " + num.replace(/(\d\d)(?=\d)/g, "$1 ") : num.replace(/(\d\d)(?=\d)/g, "$1 ");
+  // étapes dans l'application, ou dans le menu du pays
+  let etapes, menuPays = "";
+  if (P.id !== "ML" && !(appli && P.code)) etapes = P.etapes.map(e => e.replace("{M}", francs(total)));
+  else if (P.id !== "ML") {
+    // une application existe dans ce pays : étapes de l'application, et celles du code en dessous
+    etapes = [
+      `Dans ${appli[0]}, choisissez <b>Transfert international</b> (ou <b>Envoyer à l'étranger</b>), puis le <b>Mali</b>.`,
+      `Touchez la case du numéro, puis collez le numéro (le clavier le propose souvent tout seul, ou appui long puis <b>Coller</b>).`,
+      `Tapez le montant : <b>${francs(total)}</b>.`,
+      `Vérifiez que le nom affiché est <b>${BENEFICIAIRE}</b>, puis tapez votre code secret.`];
+    menuPays = `<details style="margin-top:8px"><summary><b>Étapes avec le code ${esc(P.code)}</b></summary>${P.etapes.map((e, k) => `<b>${k + 1}.</b> ${e.replace("{M}", francs(total))}`).join("<br>")}</details>`;
   }
-  if (op === "Orange") {
-    // 31 déc. (Abdou) : le code finit par « # » : le client touche seulement Appeler, puis Orange lui demande son code secret.
-    location.href = "tel:" + encodeURIComponent("#144#1*1*" + num + "*" + Math.round(total) + "*1#");
-    return `<b>1.</b> Le téléphone ouvre Orange Money (montant : <b>${francs(total)}</b>). Touchez <b>Appeler</b>.<br><b>2.</b> La fenêtre d'Orange Money demande <b>votre code secret</b> : tapez-le, puis touchez <b>OK</b>.<br><b>3.</b> Attendez le SMS d'Orange Money.`;
-  }
-  const appli = op === "Wave" ? "l'application Wave" : "Moov Money (votre menu Moov Money ou l'application Moov)";
-  const copie = copier(num);
-  return `<b>1.</b> ${copie ? "✅ Le numéro de Wahab Couture est <b>copié</b>." : "Touchez « Rouvrir le paiement » pour copier le numéro de Wahab Couture."}<br><b>2.</b> Ouvrez ${appli}, choisissez <b>Envoyer / Transfert</b>, puis <b>collez</b> le numéro (appui long dans la case).<br><b>3.</b> Envoyez <b>${francs(total)}</b> et validez avec votre code secret.`;
+  else etapes = [
+    `Dans ${appli ? appli[0] : nomReseau}, choisissez <b>Transfert</b> (ou <b>Envoyer</b>).`,
+    `Touchez la case du numéro, puis collez le numéro (le clavier le propose souvent tout seul, ou appui long puis <b>Coller</b>).`,
+    `Tapez le montant : <b>${francs(total)}</b>.`,
+    `Vérifiez que le nom affiché est <b>${BENEFICIAIRE}</b>, puis tapez votre code secret.`];
+  const liste = etapes.map((e, k) => `<b>${k + 1}.</b> ${e}`).join("<br>");
+  const boutonAppli = appli
+    ? `<a class="envoyer" id="ouvrirAppli" href="${lienAppli(appli[1])}" style="display:block;text-align:center;text-decoration:none;background:${op === "Orange" ? "#FF7900" : op === "Moov" ? "#0057B8" : "#1DC8F2"};color:${op === "Wave" ? "#06263a" : "#fff"};margin:12px 0 8px">Ouvrir ${esc(appli[0])}</a>`
+    : "";
+  const codeSecours = (P.id !== "ML") ? P.code : (op === "Orange" ? "#144#" : "");
+  const boutonUssd = codeSecours
+    ? `<button class="envoyer" id="ouvrirUssd" type="button" style="background:${appli ? "#757575" : (op === "Orange" ? "#FF7900" : "#0057B8")};margin-bottom:8px">${appli ? "Pas l'application ? Utiliser le code " : "Ouvrir le menu "}${esc(codeSecours)}</button>`
+    : "";
+  return `<div style="background:#e8f5e9;border:2px solid #2e7d32;border-radius:14px;padding:14px;text-align:center;margin-bottom:10px">
+      <div style="font-size:14px;color:#555">Vous envoyez à</div>
+      <div style="font-size:22px;font-weight:800;color:#1b5e20;margin:4px 0">${BENEFICIAIRE}</div>
+      <div style="font-size:24px;font-weight:800;letter-spacing:1px">${affiche}</div>
+      <div style="font-size:15px;margin-top:6px">Montant : <b>${francs(total)}</b> · ${esc(nomReseau)}</div>
+      <div style="font-size:15px;margin-top:6px;color:#2e7d32">${copie ? "✅ Le numéro est copié." : ""}</div>
+      <button type="button" id="recopier" style="margin-top:6px;border:0;background:#2e7d32;color:#fff;border-radius:10px;padding:8px 14px;font-size:15px;font-weight:700">📋 Copier le numéro</button>
+    </div>
+    ${boutonAppli}${boutonUssd}
+    <div class="etapesPays">${liste}<br><b>${etapes.length + 1}.</b> Revenez sur cette page : votre compte sera débloqué après la vérification.${menuPays}</div>`;
 }
+// boutons de l'écran « Terminez le paiement »
+document.addEventListener("click", ev => {
+  const t = ev.target.closest && ev.target.closest("#recopier,#ouvrirAppli,#ouvrirUssd");
+  if (!t || !paiementCourant) return;
+  if (t.id === "recopier") { const ok = copier(paiementCourant.aCopier); t.textContent = ok ? "✅ Copié" : "Appui long sur le numéro pour le copier"; }
+  if (t.id === "ouvrirAppli") { copier(paiementCourant.aCopier); retourAttendu = true; }
+  if (t.id === "ouvrirUssd") { copier(paiementCourant.aCopier); lancerUssd(paiementCourant.op, paiementCourant.total); }
+});
 function payerAvec(op){
   erreurP("erreurPayer", "");
   const a = articles(), total = calculer();
@@ -530,9 +590,8 @@ function payerAvec(op){
   }).then(d => {
     attenteId = d.id; demandeId = d.id;
     try { localStorage.setItem("demandePaiement", d.id); } catch(e) {}
-    if (retourAttendu && document.visibilityState === "visible") { retourAttendu = false; suivre(); }
+    if (parti && document.visibilityState === "visible") { parti = false; retourAttendu = false; suivre(); }
   }).catch(() => {});
-  retourAttendu = true;
   // la saisie de secours est préremplie
   $("identifiant").value = compte; $("telephone").value = payeur; $("operateur").value = op;
   $("apresTitre").textContent = "Terminez le paiement · " + (op === "Orange" ? "Orange Money" : op === "Moov" ? "Moov Money" : "Wave") + (paysChoisi().id !== "ML" ? " · " + paysChoisi().nom : "");
@@ -597,7 +656,7 @@ function majBoutons(){
   $("versNumero").textContent = t > 0 ? `Payer ${francs(t)} avec ${nom}` : "Choisissez un abonnement";
   $("versNumero").disabled = !(t > 0);
   $("payerFinal").textContent = `Payer ${francs(t)} avec ${nom}`;
-  if ($("avantOrange")) $("avantOrange").hidden = !(reseau === "Orange" && pays === "ML");
+  if ($("avantOrange")) $("avantOrange").hidden = false;
 }
 document.querySelectorAll(".reseau").forEach(b => b.onclick = () => { reseau = b.dataset.op; afficherPays(); montrerEcran(5); });
 $("paysRetour").onclick = () => montrerEcran(1);
@@ -649,6 +708,6 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "Mac
   if (pa) pa.innerHTML = 'Pas encore de compte ? Sur iPhone, créez-le dans le site : <a href="../app/">TAP et Carnet IA</a> (« ➕ Créer un compte »).';
 }
 </script>
-<script src="../aide/panneaux.js?v=20261231f" data-page="s:payer"></script>
+<script src="../aide/panneaux.js?v=20261231g" data-page="s:payer"></script>
 </body>
 </html>
