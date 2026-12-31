@@ -36,6 +36,13 @@ input[type=text],input[type=tel],select{width:100%;font-size:16px;padding:12px;b
 .telecharger.carnet{background:var(--violet)}
 .bientot{display:block;text-align:center;border-radius:14px;background:#E0E0E0;color:#555;font-weight:bold;padding:14px;margin:8px 0 4px}
 ol.etapes{margin:6px 0 0;padding-left:22px;font-size:14px;color:#333}
+.reseaux{display:grid;gap:10px}
+.reseau{display:flex;align-items:center;gap:14px;width:100%;border:0;border-radius:16px;color:#fff;font-size:20px;font-weight:bold;padding:16px 18px;text-align:left;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.15)}
+.reseau .r{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
+.reseau small{display:block;font-size:13px;font-weight:normal;opacity:.9}
+.reseau.orange{background:#FF7900}.reseau.moov{background:#0057B8}.reseau.wave{background:#1DC8F2;color:#06263a}
+.etapeApres{background:#FFF8E1;border-radius:12px;padding:12px;margin:8px 0;font-size:16px}
+details.secours{margin-bottom:14px}details.secours summary{font-size:15px;background:#fff;border-radius:14px;padding:12px 14px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -73,14 +80,36 @@ ol.etapes{margin:6px 0 0;padding-left:22px;font-size:14px;color:#333}
   <div class="note" id="detail"></div>
 </section>
 
-<section>
-  <h2><span class="n">4</span>Payez à ce numéro</h2>
-  <div id="numeros"></div>
-  <p class="note">Envoyez <b>exactement</b> le total. Gardez le SMS de confirmation : vous aurez besoin de sa <b>référence</b> (ID de transaction).</p>
+<section id="etapeNumero">
+  <h2><span class="n">4</span>Votre numéro</h2>
+  <label class="note" for="payeur">Le numéro Orange, Moov ou Wave qui va payer</label>
+  <input id="payeur" type="tel" placeholder="ex. 76 00 00 00" autocomplete="tel">
+  <label class="note" for="compte">Le numéro (ou l'e-mail) de votre compte TAP / Carnet IA, s'il est différent</label>
+  <input id="compte" type="text" placeholder="laissez vide si c'est le même numéro" autocomplete="off">
 </section>
-
-<section id="formulaire">
-  <h2><span class="n">5</span>Après avoir payé</h2>
+<section id="etapePayer">
+  <h2><span class="n">5</span>Payer avec</h2>
+  <div class="reseaux">
+    <button class="reseau orange" type="button" data-op="Orange" data-ab="payerOrange"><span class="r">🟠</span><span>Orange Money<small>le code s'ouvre tout seul, vous tapez seulement votre code secret</small></span></button>
+    <button class="reseau moov" type="button" data-op="Moov" data-ab="payerMoov"><span class="r">🔵</span><span>Moov Money<small>le numéro est copié pour vous</small></span></button>
+    <button class="reseau wave" type="button" data-op="Wave" data-ab="payerWave"><span class="r">🌊</span><span>Wave<small>le numéro est copié pour vous</small></span></button>
+  </div>
+  <p class="err" id="erreurPayer" hidden></p>
+  <p class="note">Envoyez <b>exactement</b> le total. Votre compte est débloqué automatiquement après le paiement.</p>
+</section>
+<section id="apres" hidden>
+  <h2 id="apresTitre">Terminez le paiement</h2>
+  <div class="etapeApres" id="apresTexte"></div>
+  <button class="envoyer" id="refaire" type="button" style="background:var(--bleu);margin-bottom:10px">↻ Rouvrir le paiement</button>
+  <p class="note" style="margin-bottom:4px"><b>Quand vous recevez le SMS de confirmation</b>, tapez sa référence ici pour débloquer tout de suite :</p>
+  <input id="refApres" type="text" placeholder="Référence du SMS (ex. CI241204.1530.A12345)" autocomplete="off">
+  <p class="err" id="erreurApres" hidden></p>
+  <button class="envoyer" id="envoyerApres" type="button" data-ab="jaiPaye">✔ Débloquer maintenant</button>
+  <button class="envoyer" id="autreChoix" type="button" style="background:#757575;margin-top:8px">← Changer d'abonnement ou de réseau</button>
+</section>
+<details class="secours" id="secours"><summary>Déjà payé, ou payé depuis le téléphone d'un proche ? Tapez la référence du SMS</summary>
+<section id="formulaire" style="margin-top:10px">
+  <h2>Après avoir payé</h2>
   <label class="note" for="identifiant">Le numéro (ou l'e-mail) de votre compte TAP / Carnet IA</label>
   <input id="identifiant" type="text" placeholder="ex. 76 00 00 00" autocomplete="off">
   <label class="note" for="telephone" id="labelTelephone">Le numéro qui a payé (si différent)</label>
@@ -93,6 +122,7 @@ ol.etapes{margin:6px 0 0;padding-left:22px;font-size:14px;color:#333}
   <button class="envoyer" id="envoyer" type="button" data-ab="jaiPaye">✔ J'ai payé, débloquer</button>
   <p class="note">Le déblocage est automatique : quelques minutes après votre paiement, ouvrez l'application.</p>
 </section>
+</details>
 
 <section id="etat" hidden>
   <div class="gros" id="etatIcone">⏳</div>
@@ -303,7 +333,8 @@ function calculer(){
 
 function afficherNumeros(){
   const ops = Object.keys(NUMEROS).filter(k => NUMEROS[k]);
-  $("numeros").innerHTML = ops.map(k => `<div class="num">${esc(k)} : <b>${esc(NUMEROS[k])}</b><br><span class="note">au nom de ${esc(NOM_BENEFICIAIRE)}</span></div>`).join("");
+  // 31 déc. 2026 : les numéros de Wahab Couture ne s'affichent plus ; un réseau sans numéro est caché
+  document.querySelectorAll(".reseau").forEach(b => { b.hidden = !NUMEROS[b.dataset.op]; });
   $("operateur").innerHTML = ops.map(k => `<option>${esc(k)}</option>`).join("");
   $("whatsapp").textContent = WHATSAPP;
 }
@@ -359,7 +390,7 @@ async function envoyer(){
 }
 
 function suivre(){
-  ["etape1","etape2","formulaire"].forEach(id => $(id).hidden = true);
+  ["etape1","etape2","etapeNumero","etapePayer","apres","secours"].forEach(id => $(id).hidden = true);
   $("etat").hidden = false;
   if (ecoute) ecoute();
   ecoute = db.collection("demandesPaiement").doc(demandeId).onSnapshot(s => {
@@ -410,19 +441,72 @@ $("envoyerComplement").onclick = async () => {
 $("corriger").onclick = () => {
   if (ecoute) ecoute(); demandeId = null;
   try { localStorage.removeItem("demandePaiement"); } catch(e) {}
-  ["etape1","etape2","formulaire"].forEach(id => $(id).hidden = false); $("etat").hidden = true;
+  ["etape1","etape2","etapeNumero","etapePayer","secours"].forEach(id => $(id).hidden = false); $("apres").hidden = true; $("etat").hidden = true;
   $("identifiant").focus();
   majTelephone();
 };
 $("nouveau").onclick = () => {
   if (ecoute) ecoute(); demandeId = null;
   try { localStorage.removeItem("demandePaiement"); } catch(e) {}
-  ["etape1","etape2","formulaire"].forEach(id => $(id).hidden = false); $("etat").hidden = true;
+  ["etape1","etape2","etapeNumero","etapePayer","secours"].forEach(id => $(id).hidden = false); $("apres").hidden = true; $("etat").hidden = true;
   $("reference").value = "";
 };
 
 // le lien peut choisir l'application d'avance : …/payer/?app=carnet ou …/payer/?app=tap
 try { const q = new URLSearchParams(location.search).get("app"); if (q === "carnet" || q === "pack") { app = q; [["tap","bTap"],["carnet","bCarnet"],["pack","bPack"]].forEach(([k,id]) => $(id).classList.toggle("on", k === q)); } } catch(e) {}
+// =====================================================================
+// 31 déc. 2026 : PAYER EN UN TOUCHER — le client tape son numéro, choisit Orange, Moov ou Wave.
+//  - Orange Money : le code officiel d'Orange Mali (orangemali.com, transfert national)
+//    #144#1*1*NUMÉRO*MONTANT*1*CODE SECRET# s'ouvre déjà rempli ; le client tape seulement son code secret et #.
+//  - Moov Money et Wave : pas de code de transfert officiel trouvé ; le numéro est copié (sans l'afficher).
+//  - La demande est gardée (statut « attente_sms ») : le Vérificateur la rapprochera du SMS reçu
+//    (numéro qui a payé + montant). L'ancienne saisie de la référence reste en secours.
+// =====================================================================
+const local8 = v => String(v || "").replace(/\D/g, "").slice(-8);
+let attenteId = null, dernierOp = null;
+const erreurP = (id, t) => { $(id).textContent = t; $(id).hidden = !t; };
+function ouvrirPaiement(op, total){
+  const num = local8(NUMEROS[op]);
+  if (op === "Orange") {
+    location.href = "tel:" + encodeURIComponent("#144#1*1*" + num + "*" + Math.round(total) + "*1*");
+    return `<b>1.</b> Le téléphone ouvre l'appel avec le code Orange Money déjà rempli (montant : <b>${francs(total)}</b>).<br><b>2.</b> Tapez à la fin <b>votre code secret</b>, puis <b>#</b>.<br><b>3.</b> Appelez, et attendez le SMS d'Orange Money.`;
+  }
+  const appli = op === "Wave" ? "l'application Wave" : "Moov Money (votre menu Moov Money ou l'application Moov)";
+  let copie = false;
+  try { if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(num).catch(() => {}); copie = true; } } catch(e) {}
+  if (!copie) { try { const t = document.createElement("textarea"); t.value = num; t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select(); copie = document.execCommand("copy"); t.remove(); } catch(e) {} }
+  return `<b>1.</b> ${copie ? "✅ Le numéro de Wahab Couture est <b>copié</b>." : "Touchez « Rouvrir le paiement » pour copier le numéro de Wahab Couture."}<br><b>2.</b> Ouvrez ${appli}, choisissez <b>Envoyer / Transfert</b>, puis <b>collez</b> le numéro (appui long dans la case).<br><b>3.</b> Envoyez <b>${francs(total)}</b> et validez avec votre code secret.`;
+}
+function payerAvec(op){
+  erreurP("erreurPayer", "");
+  const a = articles(), total = calculer();
+  const payeur = local8($("payeur").value);
+  const compte = $("compte").value.trim() || $("payeur").value.trim();
+  if (!a.length || total <= 0) return erreurP("erreurPayer", "Choisissez ce que vous voulez (étape 2).");
+  if (payeur.length < 8) { $("payeur").focus(); return erreurP("erreurPayer", "Écrivez le numéro qui va payer (étape 4)."); }
+  if (compte.length < 4) return erreurP("erreurPayer", "Écrivez le numéro ou l'e-mail de votre compte.");
+  dernierOp = op;
+  // on garde la demande, sans attendre : l'écran d'appel s'ouvre tout de suite
+  if (db) db.collection("demandesPaiement").add({
+    app, identifiant: compte.slice(0,79), telephone: payeur, operateur: op, reference: "", articles: a, montant: Math.round(total),
+    date: firebase.firestore.FieldValue.serverTimestamp(), statut: "attente_sms", mode: "numero_montant"
+  }).then(d => { attenteId = d.id; }).catch(() => {});
+  // la saisie de secours est préremplie
+  $("identifiant").value = compte; $("telephone").value = payeur; $("operateur").value = op;
+  $("apresTitre").textContent = "Terminez le paiement · " + (op === "Orange" ? "Orange Money" : op === "Moov" ? "Moov Money" : "Wave");
+  ["etapeNumero","etapePayer"].forEach(id => $(id).hidden = true); $("apres").hidden = false;
+  $("apresTexte").innerHTML = ouvrirPaiement(op, total);
+}
+document.querySelectorAll(".reseau").forEach(b => b.onclick = () => payerAvec(b.dataset.op));
+$("refaire").onclick = () => { if (dernierOp) $("apresTexte").innerHTML = ouvrirPaiement(dernierOp, calculer()); };
+$("autreChoix").onclick = () => { ["etapeNumero","etapePayer"].forEach(id => $(id).hidden = false); $("apres").hidden = true; };
+$("envoyerApres").onclick = async () => {
+  erreurP("erreurApres", "");
+  if (extraireRef($("refApres").value).length < 5) return erreurP("erreurApres", "Écrivez la référence du SMS de confirmation.");
+  $("reference").value = $("refApres").value; await envoyer();
+  if (!$("erreur").hidden) erreurP("erreurApres", $("erreur").textContent);
+};
+
 afficherNumeros();
 afficherOffres();
 // ?app=pack&f=premium : le pack Premium déjà choisi (bouton du site)

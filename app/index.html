@@ -130,7 +130,7 @@ a.btn{text-align:center;text-decoration:none;display:block}
 .btn.colore{color:#fff;border:0;font-weight:700}.btn.colore.vert{background:linear-gradient(135deg,#0F6B4F,#1E9A72)}.btn.colore.bleu{background:linear-gradient(135deg,#1F3A5F,#2E5C8A)}
 body.lv-ouvert{overflow:hidden}
 .recu-image img{display:block;width:100%;max-width:480px;margin:0 auto 10px;border-radius:10px;box-shadow:0 2px 10px #0002}.logo-cadre{display:flex;align-items:center;justify-content:center;min-height:120px;background:#f4f6fb;border-radius:12px;margin-bottom:10px}.logo-cadre img{max-width:160px;max-height:160px;object-fit:contain}
-.gros.video{background:linear-gradient(135deg,#6a1b9a,#c2185b)}.rangee-guides{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.rangee-guides .btn{flex:1 1 200px;margin:0}
+.gros.video{background:linear-gradient(135deg,#6a1b9a,#c2185b)}.gros.payer{background:linear-gradient(135deg,#1b7a3a,#2fae5a);grid-column:1/-1;text-decoration:none}.gros.telecharger{background:linear-gradient(135deg,#0d47a1,#1e88e5);grid-column:1/-1;text-decoration:none}.gros.large .nom{font-size:30px}.rangee-guides{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.rangee-guides .btn{flex:1 1 200px;margin:0}
 .btn.guide{background:#fff3e0;border-color:#ef6c00;color:#8a3d00;font-weight:700}
 #guideV{position:fixed;inset:0;z-index:61;display:flex;flex-direction:column;background:#0d1230;color:#fff}
 #guideV .lv-haut button{margin-left:4px}.g-scene{display:flex;align-items:center;justify-content:center;background:#e9ecf5}
@@ -657,7 +657,7 @@ function ouvrirMenu() {
     astuces: () => aller(page(ecranAstuces, "Astuces"), "Astuces"),
     annonces: () => aller(page(ecranAnnonces, "Annonces"), "Annonces"),
     reglages: () => aller(page(ecranReglages, "Réglages"), "Réglages"),
-    telech: () => aller(page(() => { ecran(`<button class="btn guide principal" data-guide="telech">🎬 Vidéo : comment télécharger l'APK et payer</button>` + boutonsTelecharger()); brancherTelecharger(); }, "Télécharger"), "Télécharger"),
+    telech: () => aller(page(ecranTelecharger, "Télécharger"), "Télécharger"),
     sortir: () => API.deconnecter(),
     atelier: () => aller(page(CARNET_PLUS3.ecranChangerAtelier, "Changer d'atelier"), "Changer d'atelier"),
     recu: () => aller(page(CARNET_PLUS3.ecranModeleRecu, "Modèle reçu"), "Modèle reçu"),
@@ -802,24 +802,37 @@ function ecranAccueil() {
     ${blocRecherche()}
     ${bandeauDurees()}
     <div class="gros-boutons">
-      <button class="gros tap" id="espTap"><span class="ico">✂</span><span class="nom">TAP</span><span class="sous">Traçage des patrons</span><span class="etat">${etatTap}</span></button>
-      <button class="gros carnet" id="espCarnet"><span class="ico">📒</span><span class="nom">Carnet IA</span><span class="sous">Gestion de l'atelier</span><span class="etat">${texteCarnet}</span></button>
-      <button class="gros pack" id="espPack"><span class="ico">🎁</span><span class="nom">TAP + Carnet IA</span><span class="sous">Les deux applications ensemble</span><span class="etat">−10 % · dès 4 500 F / mois</span></button>
-      <button class="gros video" id="espGuidePay"><span class="ico">🎬</span><span class="nom">Télécharger et payer</span><span class="sous">Vidéo : l'APK pour chaque téléphone, le mobile money et la carte</span><span class="etat">▶ Regarder la vidéo</span></button>
+      <a class="gros payer large" id="espPayer" data-ab="payerMM" href="../payer/"><span class="ico">💳</span><span class="nom">Payer vos abonnements</span><span class="sous">Orange Money, Moov Money ou Wave</span><span class="etat">TAP · Carnet IA · les deux ensemble</span></a>
+      <button class="gros tap" id="espTap"><span class="ico">✂</span><span class="nom">Application TAP</span><span class="sous">Traçage des patrons</span><span class="etat">${etatTap}</span></button>
+      <button class="gros carnet" id="espCarnet"><span class="ico">📒</span><span class="nom">Application Carnet IA</span><span class="sous">Gestion de l'atelier</span><span class="etat">${texteCarnet}</span></button>
+      <button class="gros pack" id="espPack"><span class="ico">🎁</span><span class="nom">TAP et Carnet IA ensemble</span><span class="sous">Les deux applications réunies</span><span class="etat">−10 % · dès 4 500 F / mois</span></button>
+      <button class="gros telecharger large" id="espTelech"><span class="ico">📥</span><span class="nom">Télécharger</span><span class="sous">TAP et Carnet IA : Play Store ou APK</span></button>
     </div>
     <div class="rangee-guides"><button class="btn guide" data-guide="tap">🎬 Guide vidéo TAP</button><button class="btn guide" data-guide="carnet">🎬 Guide vidéo Carnet IA</button></div>
     <button class="btn" id="accAnnonces" style="margin-top:10px">📣 Annonces et nouveautés (TAP et Carnet IA)</button>
-    ${boutonsTelecharger()}
     <button class="btn" id="sortir">Se déconnecter</button>`);
-  brancherTelecharger();
   brancherDurees();
   brancherRecherche();
   $("#accAnnonces").onclick = () => aller(page(ecranAnnonces, "Annonces"), "Annonces");
   $("#espPack").onclick = () => aller(page(ecranPack, "TAP + Carnet IA"), "TAP + Carnet IA");
-  $("#espGuidePay").onclick = () => lancerGuide("telech");
+  $("#espTelech").onclick = () => aller(page(ecranTelecharger, "Télécharger"), "Télécharger");
   $("#espTap").onclick = () => aller(page(ecranEspaceTap, "TAP"), "TAP");
   $("#espCarnet").onclick = () => aller(page(ecranEspaceCarnet, "Carnet IA"), "Carnet IA");
   $("#sortir").onclick = () => API.deconnecter();
+}
+
+// 31 déc. 2026 : TÉLÉCHARGER — les deux applications, et pour chacune le Play Store et l'APK
+function ecranTelecharger() {
+  const carte = (nom, ico, cls, play, apk, sous) => `<div class="carte"><h3>${ico} ${nom}</h3><p class="doux" style="margin-top:0">${sous}</p><span class="doux" id="v${cls === "tap" ? "Tap" : "Carnet"}"></span>
+    <div class="gros-telech" style="margin-top:8px"><a class="telech ${cls}" data-ab="playStore" href="${play}" target="_blank" rel="noopener"><span class="ico">▶</span><span><b>Télécharger sur Play Store</b><small>Google Play</small></span></a>
+    <a class="telech ${cls}" data-ab="apk" href="${apk}" target="_blank" rel="noopener" style="filter:saturate(.75)"><span class="ico">📦</span><span><b>Télécharger l'APK</b><small>Téléphone sans Play Store</small></span></a></div></div>`;
+  ecran(`${SUR_IPHONE ? `<div class="carte"><h3>📱 Sur iPhone</h3><p>TAP et Carnet IA fonctionnent ici, dans le site, sans rien télécharger. Pour l'ouvrir comme une application : touchez le bouton <b>Partager</b> de Safari (le carré avec une flèche ↑), puis <b>« Sur l'écran d'accueil »</b>.</p></div>` : ""}
+    ${carte("TAP", "✂", "tap", "https://play.google.com/store/apps/details?id=com.wahabcouture.tap", APK_TAP, "Traçage automatique des patrons")}
+    ${carte("Carnet IA", "📒", "carnet", "https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia", APK_CARNET, "Gestion de l'atelier")}
+    <div class="carte"><h3>📦 Installer l'APK</h3><ol class="doux" style="margin:0;padding-left:20px"><li>Touchez « Télécharger l'APK ». Google Drive affiche un petit message : touchez « Télécharger quand même ».</li><li>Ouvrez le fichier. Si le téléphone le demande, autorisez « Installer des applications inconnues ».</li><li>Touchez « Installer », puis ouvrez l'application et créez votre compte.</li></ol></div>
+    <button class="btn guide" id="telGuide">🎬 Vidéo : télécharger et payer</button>`);
+  brancherTelecharger();
+  $("#telGuide").onclick = () => lancerGuide("telech");
 }
 
 // ---------------- LA RECHERCHE PARTOUT (comme RechercheAccueil de Carnet IA) ----------------
