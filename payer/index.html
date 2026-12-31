@@ -101,6 +101,7 @@ details.secours{margin-bottom:14px}details.secours summary{font-size:15px;backgr
   <label class="note" for="compte">Le numéro (ou l'e-mail) de votre compte TAP / Carnet IA, s'il est différent</label>
   <input id="compte" type="text" placeholder="laissez vide si c'est le même numéro" autocomplete="off">
   <p class="err" id="erreurNumero" hidden></p>
+  <p class="note" id="avantOrange" style="background:#fff3e0;border-radius:10px;padding:10px;color:#333;font-size:15px"><b>Orange Money va s'ouvrir.</b> Touchez <b>Appeler</b>, puis tapez seulement <b>votre code secret</b> et touchez <b>OK</b>.</p>
   <button class="envoyer" id="payerFinal" type="button" data-ab="payerFinal">Payer</button>
   <button class="envoyer" id="retourAbo" type="button" style="background:#757575;margin-top:8px">← Changer d'abonnement</button>
 </section>
@@ -465,7 +466,7 @@ try { const q = new URLSearchParams(location.search).get("app"); if (q === "carn
 // =====================================================================
 // 31 déc. 2026 : PAYER EN UN TOUCHER — le client tape son numéro, choisit Orange, Moov ou Wave.
 //  - Orange Money : le code officiel d'Orange Mali (orangemali.com, transfert national)
-//    #144#1*1*NUMÉRO*MONTANT*1*CODE SECRET# s'ouvre déjà rempli ; le client tape seulement son code secret et #.
+//    #144#1*1*NUMÉRO*MONTANT*1# s'ouvre ; le client touche Appeler, puis Orange demande son code secret.
 //  - Moov Money et Wave : pas de code de transfert officiel trouvé ; le numéro est copié (sans l'afficher).
 //  - La demande est gardée (statut « attente_sms ») : le Vérificateur la rapprochera du SMS reçu
 //    (numéro qui a payé + montant). L'ancienne saisie de la référence reste en secours.
@@ -476,8 +477,9 @@ const erreurP = (id, t) => { $(id).textContent = t; $(id).hidden = !t; };
 function ouvrirPaiement(op, total){
   const num = local8(NUMEROS[op]);
   if (op === "Orange") {
-    location.href = "tel:" + encodeURIComponent("#144#1*1*" + num + "*" + Math.round(total) + "*1*");
-    return `<b>1.</b> Le téléphone ouvre l'appel avec le code Orange Money déjà rempli (montant : <b>${francs(total)}</b>).<br><b>2.</b> Tapez à la fin <b>votre code secret</b>, puis <b>#</b>.<br><b>3.</b> Appelez, et attendez le SMS d'Orange Money.`;
+    // 31 déc. (Abdou) : le code finit par « # » : le client touche seulement Appeler, puis Orange lui demande son code secret.
+    location.href = "tel:" + encodeURIComponent("#144#1*1*" + num + "*" + Math.round(total) + "*1#");
+    return `<b>1.</b> Le téléphone ouvre Orange Money (montant : <b>${francs(total)}</b>). Touchez <b>Appeler</b>.<br><b>2.</b> La fenêtre d'Orange Money demande <b>votre code secret</b> : tapez-le, puis touchez <b>OK</b>.<br><b>3.</b> Attendez le SMS d'Orange Money.`;
   }
   const appli = op === "Wave" ? "l'application Wave" : "Moov Money (votre menu Moov Money ou l'application Moov)";
   let copie = false;
@@ -520,6 +522,7 @@ function majBoutons(){
   $("versNumero").textContent = t > 0 ? `Payer ${francs(t)} avec ${nom}` : "Choisissez un abonnement";
   $("versNumero").disabled = !(t > 0);
   $("payerFinal").textContent = `Payer ${francs(t)} avec ${nom}`;
+  if ($("avantOrange")) $("avantOrange").hidden = reseau !== "Orange";
 }
 document.querySelectorAll(".reseau").forEach(b => b.onclick = () => { reseau = b.dataset.op; montrerEcran(2); });
 $("offres").addEventListener("change", () => majBoutons());
