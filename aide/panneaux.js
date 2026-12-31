@@ -672,10 +672,10 @@ A S'il manque de l'argent, envoyez le reste : depuis le même téléphone, le d�
   def("s:payer", `
 T 📱 Payer l'abonnement | 📱 Pay the subscription
 P Payer TAP, Carnet IA ou le pack TAP + Carnet IA par Orange Money, Moov Money ou Wave. | Pay TAP, Carnet IA or the TAP + Carnet IA pack with Orange Money, Moov Money or Wave.
-D 1. Choisir l'application, puis la formule : le total s'affiche. | 1. Choose the app, then the plan: the total is shown.
-D 2. Écrire le numéro qui va payer. | 2. Write the number that will pay.
-D 3. Toucher Orange Money, Moov Money ou Wave. Orange : le code s'ouvre déjà rempli, tapez seulement votre code secret puis #. Moov et Wave : le numéro est copié, collez-le dans le transfert. | 3. Tap Orange Money, Moov Money or Wave. Orange: the code opens already filled in, just type your secret code then #. Moov and Wave: the number is copied, paste it in the transfer.
-D 4. Envoyer exactement le total. Le compte se débloque tout seul. | 4. Send exactly the total. The account unlocks by itself.
+D 1. Toucher Orange Money, Moov Money ou Wave. | 1. Tap Orange Money, Moov Money or Wave.
+D 2. Choisir l'application et l'abonnement, puis toucher « Payer ». | 2. Choose the app and the plan, then tap « Pay ».
+D 3. Écrire le numéro qui paie, puis toucher « Payer ». | 3. Write the number that pays, then tap « Pay ».
+D 4. Orange : le code s'ouvre déjà rempli, tapez seulement votre code secret puis #. Moov et Wave : le numéro est copié, collez-le dans le transfert. Le compte se débloque tout seul. | 4. Orange: the code opens already filled in, just type your secret code then #. Moov and Wave: the number is copied, paste it in the transfer. The account unlocks by itself.
 O Le numéro qui paie. | The number that pays.
 A Payé depuis le téléphone d'un proche ? Tapez la référence du SMS en bas de la page. | Paid from a relative's phone? Type the SMS reference at the bottom of the page.
 A Une question ? WhatsApp. | A question? WhatsApp.

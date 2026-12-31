@@ -53,13 +53,23 @@ details.secours{margin-bottom:14px}details.secours summary{font-size:15px;backgr
 </header>
 <main>
 
-<section style="background:#E8F5E9">
+<section id="intro" style="background:#E8F5E9">
   <p style="margin:0">Payez votre abonnement <b>par Orange Money, Moov ou Wave</b>. Votre compte est débloqué <b>automatiquement</b>, quelques minutes après le paiement.</p>
   <p class="note" style="margin:6px 0 0" id="pasAppli">Vous n'avez pas encore l'application ? Installez-la depuis le Play Store :
     <a href="https://play.google.com/store/apps/details?id=com.wahabcouture.carnetia">Carnet IA</a> ·
     <a href="https://play.google.com/store/apps/details?id=com.wahabcouture.tap">TAP</a>, puis créez votre compte.</p>
 </section>
 
+<section id="etapePayer">
+  <h2>Payer avec</h2>
+  <div class="reseaux">
+    <button class="reseau orange" type="button" data-op="Orange" data-ab="payerOrange"><span class="r">🟠</span><span>Orange Money<small>le code s'ouvre tout seul, vous tapez seulement votre code secret</small></span></button>
+    <button class="reseau moov" type="button" data-op="Moov" data-ab="payerMoov"><span class="r">🔵</span><span>Moov Money<small>le numéro est copié pour vous</small></span></button>
+    <button class="reseau wave" type="button" data-op="Wave" data-ab="payerWave"><span class="r">🌊</span><span>Wave<small>le numéro est copié pour vous</small></span></button>
+  </div>
+  <p class="err" id="erreurPayer" hidden></p>
+  <p class="note">Touchez votre réseau, puis choisissez votre abonnement.</p>
+</section>
 <section id="etape1">
   <h2><span class="n">1</span>Pour quelle application ?</h2>
   <div class="choix">
@@ -74,29 +84,27 @@ details.secours{margin-bottom:14px}details.secours summary{font-size:15px;backgr
   <div id="offres"></div>
 </section>
 
-<section>
+<section id="etapeTotal">
   <h2><span class="n">3</span>Total à payer</h2>
   <div class="total" id="total">0 F</div>
   <div class="note" id="detail"></div>
 </section>
 
+<section id="etapeSuite" hidden>
+  <button class="envoyer" id="versNumero" type="button">Payer</button>
+  <button class="envoyer" id="changerReseau" type="button" style="background:#757575;margin-top:8px">← Changer de réseau</button>
+</section>
 <section id="etapeNumero">
-  <h2><span class="n">4</span>Votre numéro</h2>
+  <h2>Votre numéro</h2>
   <label class="note" for="payeur">Le numéro Orange, Moov ou Wave qui va payer</label>
   <input id="payeur" type="tel" placeholder="ex. 76 00 00 00" autocomplete="tel">
   <label class="note" for="compte">Le numéro (ou l'e-mail) de votre compte TAP / Carnet IA, s'il est différent</label>
   <input id="compte" type="text" placeholder="laissez vide si c'est le même numéro" autocomplete="off">
+  <p class="err" id="erreurNumero" hidden></p>
+  <button class="envoyer" id="payerFinal" type="button" data-ab="payerFinal">Payer</button>
+  <button class="envoyer" id="retourAbo" type="button" style="background:#757575;margin-top:8px">← Changer d'abonnement</button>
 </section>
-<section id="etapePayer">
-  <h2><span class="n">5</span>Payer avec</h2>
-  <div class="reseaux">
-    <button class="reseau orange" type="button" data-op="Orange" data-ab="payerOrange"><span class="r">🟠</span><span>Orange Money<small>le code s'ouvre tout seul, vous tapez seulement votre code secret</small></span></button>
-    <button class="reseau moov" type="button" data-op="Moov" data-ab="payerMoov"><span class="r">🔵</span><span>Moov Money<small>le numéro est copié pour vous</small></span></button>
-    <button class="reseau wave" type="button" data-op="Wave" data-ab="payerWave"><span class="r">🌊</span><span>Wave<small>le numéro est copié pour vous</small></span></button>
-  </div>
-  <p class="err" id="erreurPayer" hidden></p>
-  <p class="note">Envoyez <b>exactement</b> le total. Votre compte est débloqué automatiquement après le paiement.</p>
-</section>
+
 <section id="apres" hidden>
   <h2 id="apresTitre">Terminez le paiement</h2>
   <div class="etapeApres" id="apresTexte"></div>
@@ -390,7 +398,7 @@ async function envoyer(){
 }
 
 function suivre(){
-  ["etape1","etape2","etapeNumero","etapePayer","apres","secours"].forEach(id => $(id).hidden = true);
+  montrerEcran(0);
   $("etat").hidden = false;
   if (ecoute) ecoute();
   ecoute = db.collection("demandesPaiement").doc(demandeId).onSnapshot(s => {
@@ -441,14 +449,14 @@ $("envoyerComplement").onclick = async () => {
 $("corriger").onclick = () => {
   if (ecoute) ecoute(); demandeId = null;
   try { localStorage.removeItem("demandePaiement"); } catch(e) {}
-  ["etape1","etape2","etapeNumero","etapePayer","secours"].forEach(id => $(id).hidden = false); $("apres").hidden = true; $("etat").hidden = true;
+  $("etat").hidden = true; montrerEcran(1);
   $("identifiant").focus();
   majTelephone();
 };
 $("nouveau").onclick = () => {
   if (ecoute) ecoute(); demandeId = null;
   try { localStorage.removeItem("demandePaiement"); } catch(e) {}
-  ["etape1","etape2","etapeNumero","etapePayer","secours"].forEach(id => $(id).hidden = false); $("apres").hidden = true; $("etat").hidden = true;
+  $("etat").hidden = true; montrerEcran(1);
   $("reference").value = "";
 };
 
@@ -483,7 +491,7 @@ function payerAvec(op){
   const payeur = local8($("payeur").value);
   const compte = $("compte").value.trim() || $("payeur").value.trim();
   if (!a.length || total <= 0) return erreurP("erreurPayer", "Choisissez ce que vous voulez (étape 2).");
-  if (payeur.length < 8) { $("payeur").focus(); return erreurP("erreurPayer", "Écrivez le numéro qui va payer (étape 4)."); }
+  if (payeur.length < 8) { $("payeur").focus(); return erreurP("erreurPayer", "Écrivez le numéro qui va payer."); }
   if (compte.length < 4) return erreurP("erreurPayer", "Écrivez le numéro ou l'e-mail de votre compte.");
   dernierOp = op;
   // on garde la demande, sans attendre : l'écran d'appel s'ouvre tout de suite
@@ -494,12 +502,34 @@ function payerAvec(op){
   // la saisie de secours est préremplie
   $("identifiant").value = compte; $("telephone").value = payeur; $("operateur").value = op;
   $("apresTitre").textContent = "Terminez le paiement · " + (op === "Orange" ? "Orange Money" : op === "Moov" ? "Moov Money" : "Wave");
-  ["etapeNumero","etapePayer"].forEach(id => $(id).hidden = true); $("apres").hidden = false;
+  montrerEcran(4);
   $("apresTexte").innerHTML = ouvrirPaiement(op, total);
 }
-document.querySelectorAll(".reseau").forEach(b => b.onclick = () => payerAvec(b.dataset.op));
+// 31 déc. 2026 (Abdou) : 1) les 3 boutons Orange / Moov / Wave seulement ; 2) l'abonnement et le total, bouton Payer ;
+// 3) le numéro qui paie, bouton Payer ; 4) terminer le paiement.
+let reseau = null;
+const NOMS_RESEAU = { Orange: "Orange Money", Moov: "Moov Money", Wave: "Wave" };
+function montrerEcran(n){
+  const vus = { 0: [], 1: ["intro","etapePayer","secours"], 2: ["etape1","etape2","etapeTotal","etapeSuite"], 3: ["etapeTotal","etapeNumero"], 4: ["etapeTotal","apres"] }[n];
+  ["intro","etapePayer","etape1","etape2","etapeTotal","etapeSuite","etapeNumero","apres","secours"].forEach(id => { const e = $(id); if (e) e.hidden = !vus.includes(id); });
+  if (n === 2 || n === 3) majBoutons();
+  window.scrollTo(0, 0);
+}
+function majBoutons(){
+  const t = calculer(), nom = NOMS_RESEAU[reseau] || "";
+  $("versNumero").textContent = t > 0 ? `Payer ${francs(t)} avec ${nom}` : "Choisissez un abonnement";
+  $("versNumero").disabled = !(t > 0);
+  $("payerFinal").textContent = `Payer ${francs(t)} avec ${nom}`;
+}
+document.querySelectorAll(".reseau").forEach(b => b.onclick = () => { reseau = b.dataset.op; montrerEcran(2); });
+$("offres").addEventListener("change", () => majBoutons());
+["bTap","bCarnet","bPack"].forEach(id => $(id).addEventListener("click", () => setTimeout(majBoutons, 0)));
+$("versNumero").onclick = () => { if (calculer() > 0) { montrerEcran(3); $("payeur").focus(); } };
+$("changerReseau").onclick = () => montrerEcran(1);
+$("retourAbo").onclick = () => montrerEcran(2);
+$("payerFinal").onclick = () => { payerAvec(reseau); if (!$("erreurPayer").hidden) { $("erreurNumero").textContent = $("erreurPayer").textContent; $("erreurNumero").hidden = false; } else $("erreurNumero").hidden = true; };
 $("refaire").onclick = () => { if (dernierOp) $("apresTexte").innerHTML = ouvrirPaiement(dernierOp, calculer()); };
-$("autreChoix").onclick = () => { ["etapeNumero","etapePayer"].forEach(id => $(id).hidden = false); $("apres").hidden = true; };
+$("autreChoix").onclick = () => montrerEcran(1);
 $("envoyerApres").onclick = async () => {
   erreurP("erreurApres", "");
   if (extraireRef($("refApres").value).length < 5) return erreurP("erreurApres", "Écrivez la référence du SMS de confirmation.");
@@ -509,6 +539,7 @@ $("envoyerApres").onclick = async () => {
 
 afficherNumeros();
 afficherOffres();
+montrerEcran(1);
 // ?app=pack&f=premium : le pack Premium déjà choisi (bouton du site)
 try { if (new URLSearchParams(location.search).get("f") === "premium") { const r = document.querySelector('input[name=formule][value=pack_premium]') || document.querySelector('input[name=formule][value=tap_premium]'); if (r) { r.checked = true; calculer(); } } } catch(e) {}
 try {
@@ -538,6 +569,6 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "Mac
   if (pa) pa.innerHTML = 'Pas encore de compte ? Sur iPhone, créez-le dans le site : <a href="../app/">TAP et Carnet IA</a> (« ➕ Créer un compte »).';
 }
 </script>
-<script src="../aide/panneaux.js?v=20261231c" data-page="s:payer"></script>
+<script src="../aide/panneaux.js?v=20261231d" data-page="s:payer"></script>
 </body>
 </html>
