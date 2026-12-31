@@ -790,7 +790,7 @@ A La suppression est définitive. | Deletion is final.
 #aidePanneau .ap-btns button{flex:1;border:0;border-radius:12px;padding:13px 10px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}
 #aidePanneau .ap-ok{background:#16237d;color:#fff}
 #aidePanneau .ap-non{background:#e7e9f0;color:#333}
-.ap-flottant{position:fixed;left:14px;bottom:18px;z-index:9000;width:52px;height:52px;border-radius:50%;border:0;background:#16237d;color:#fff;font-size:24px;box-shadow:0 6px 18px #0004;cursor:pointer}
+.ap-flottant{position:fixed;right:10px;top:10px;z-index:9000;height:36px;padding:0 14px;border-radius:18px;border:2px solid #fff;background:#16237d;color:#fff;font-size:15px;font-weight:700;box-shadow:0 3px 10px #0004;cursor:pointer}
 `;
   let styleMis = false;
   function mettreStyle() {
@@ -859,14 +859,14 @@ A La suppression est définitive. | Deletion is final.
   let minuterie = null, courante = null;
   /** Une page s'ouvre : son panneau s'affiche tout seul (sauf retour, guide vidéo, assistant, « ne plus afficher »). */
   function page(cle, retour) {
+    // 31 déc. 2026 (demande d'Abdou) : plus d'ouverture automatique ; l'explication s'ouvre seulement par le bouton « ? Explication »
     courante = cle; majBoutonEntete();
     clearTimeout(minuterie);
-    if (!cle || retour || !actif() || cache(cle)) return;
-    minuterie = setTimeout(() => { if (courante === cle && !occupe()) montrer(cle); }, 250);
   }
   function majBoutonEntete() {
     const b = document.getElementById("btnAide"); if (!b) return;
     b.classList.toggle("cache", !(courante && P[courante]));
+    b.textContent = en() ? "? Help" : "? Explication";
     b.setAttribute("aria-label", MOTS[en() ? "en" : "fr"].aide); b.title = b.getAttribute("aria-label");
   }
 
@@ -876,7 +876,7 @@ A La suppression est définitive. | Deletion is final.
     if (laisserPasser) return;
     const el = ev.target && ev.target.closest ? ev.target.closest("[data-ab]") : null; if (!el) return;
     const cle = "b:" + el.dataset.ab;
-    if (!P[cle] || !actif() || cache(cle) || el.disabled) return;
+    if (true || !P[cle] || !actif() || cache(cle) || el.disabled) return;   // 31 déc. 2026 : plus de panneau avant un bouton
     ev.preventDefault(); ev.stopImmediatePropagation(); ev.stopPropagation();
     montrer(cle, { continuer: () => { laisserPasser = true; try { el.click(); } finally { laisserPasser = false; } } });
   }, true);
@@ -888,7 +888,7 @@ A La suppression est définitive. | Deletion is final.
     const lancer = () => {
       mettreStyle();
       const b = document.createElement("button");
-      b.className = "ap-flottant"; b.type = "button"; b.textContent = "❓"; b.setAttribute("data-nt", "1");
+      b.className = "ap-flottant"; b.type = "button"; b.textContent = en() ? "? Help" : "? Explication"; b.setAttribute("data-nt", "1");
       b.setAttribute("aria-label", MOTS[en() ? "en" : "fr"].aide); b.title = b.getAttribute("aria-label");
       b.onclick = () => montrer(pageSimple);
       document.body.appendChild(b);
@@ -900,7 +900,7 @@ A La suppression est définitive. | Deletion is final.
   window.AIDE = {
     montrer, page, clePage, majBoutonEntete,
     /** Panneau d'une fenêtre (ex. le menu ☰) : seulement s'il n'a pas été caché. */
-    montrerSiBesoin: (cle) => { if (actif() && !cache(cle)) setTimeout(() => { if (!occupe()) montrer(cle); }, 200); },
+    montrerSiBesoin: () => {},   // 31 déc. 2026 : plus d'ouverture automatique
     courante: () => courante,
     existe: (cle) => !!P[cle],
     actif, activer: (oui) => ecrire(CLE_OFF, !oui),
