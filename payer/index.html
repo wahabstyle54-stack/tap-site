@@ -286,6 +286,8 @@ function afficherOffres(){
     });
     h += `<p class="note" style="margin-top:12px"><b>Ou choisissez des modèles</b> (à vie) : de 5 à 9 modèles −10 %, 10 et plus −15 % ; ` +
          `jamais plus cher que le pack. <b>Les vidéos que vous avez déjà sont déduites. Si vous avez payé trop, la différence vous est rendue.</b></p>`;
+    const nbModeles = ["Homme","Femme"].reduce((s, cat) => s + Object.keys(MODELES[cat]).reduce((t, v) => t + MODELES[cat][v].length, 0), 0);
+    h += `<details><summary>Vidéos de modèles (${nbModeles}) · à vie</summary>`;
     ["Homme","Femme"].forEach(cat => Object.keys(MODELES[cat]).forEach(v => {
       const cles = MODELES[cat][v].map(m => `${cat}|${v}|${m}`);
       h += `<details><summary>${esc(cat + " · " + v)} (${cles.length})</summary>` +
@@ -294,6 +296,7 @@ function afficherOffres(){
           : `<label class="l" style="opacity:.55"><input type="checkbox" disabled><span><b>${esc(c.split("|")[2])}</b><small>⏳ Bientôt disponible</small></span><span class="prix">${francs(prixModele(c))}</span></label>`
         ).join("") + `</details>`;
     }));
+    h += `</details>`;
   } else if (app === "pack") {
     const pA = TAP_ABONNEMENT + FORMULES_CARNET[0].prix, pP = TAP_PREMIUM + FORMULES_CARNET[0].prix;
     h += ligne("radio","formule","pack_abo","Abonnement TAP + Carnet IA · 1 mois", `25 patrons TAP + tout Carnet IA · au lieu de ${francs(pA)}`, francs(pA - remisePack(["tap_abonnement","carnet_mensuel"])), true);
@@ -302,8 +305,9 @@ function afficherOffres(){
   } else {
     h += ligne("radio","formule","","Rien (seulement des formules vidéo)","", "", true);
     FORMULES_CARNET.forEach(f => h += ligne("radio","formule","carnet_"+f.id,f.nom,"", francs(f.prix)));
-    h += `<p class="note" style="margin-top:12px"><b>Formules en vidéo</b> (à vie)</p>`;
+    h += `<details><summary>Formules en vidéo (${GROUPES_CARNET.length}) · à vie</summary>`;
     GROUPES_CARNET.forEach(([id,nom,prix]) => h += ligne("checkbox","groupe","carnet_formule:"+id,nom,"",francs(prix)));
+    h += `</details>`;
   }
   $("offres").innerHTML = h;
   $("offres").querySelectorAll("input").forEach(i => i.addEventListener("change", calculer));
